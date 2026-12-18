@@ -4,6 +4,8 @@ const CONTENT_TYPE_JSON: string = 'application/json';
 const MCP_ACCEPT_HEADER: string = 'application/json, text/event-stream';
 export const DATA_PREFIX: string = 'data: ';
 const NO_EXTRA_HEADERS: Readonly<Record<string, string>> = {};
+/** Prefix of the error thrown when the server answers a POST with a non-2xx status. */
+const SERVER_REFUSED_PREFIX: string = 'Server refused';
 
 function buildMcpHeaders(sessionId: string | null): Headers {
   const headers: Headers = new Headers();
@@ -42,7 +44,9 @@ export async function postJsonRequest(
     headers,
     method: 'POST',
   });
-  return response.text();
+  const text: string = await response.text();
+  if (!response.ok) { throw new Error(`${SERVER_REFUSED_PREFIX} (${String(response.status)}): ${text}`); }
+  return text;
 }
 
 export async function checkServerAvailable(baseUrl: string): Promise<boolean> {

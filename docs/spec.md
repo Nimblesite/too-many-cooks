@@ -322,7 +322,7 @@ Right-clicking a lock row (File Locks view or under an agent) offers **Copy File
 
 #### `[VSIX-RESET-KEY]` — Give a lost key back without exposing stored keys
 
-Right-clicking an agent offers **Reset Agent Key (copy new key)…**. A modal confirm warns that the current key stops working. On confirm, the VSIX calls `/admin/reset-key`, copies the new key to the clipboard and logs `key: present` (never the key). The VSIX never reads or shows stored keys. Cancelling, or a row without an agent, changes nothing. Issue #13.
+Right-clicking an agent offers **Reset Agent Key (copy new key)…**. A modal confirm warns that the current key stops working. On confirm, the VSIX calls `/admin/reset-key`, copies the new key to the clipboard and logs `key: present` (never the key). The VSIX never reads or shows stored keys. Cancelling, or a row without an agent, changes nothing. If the server refuses (for example, the agent was deleted after the tree rendered), the VSIX shows the error, copies nothing and claims no success; every admin POST that gets a non-2xx reply fails this way. Issue #13.
 
 #### `[VSIX-PRUNE]` — One-click prune of inactive agents and old messages
 
