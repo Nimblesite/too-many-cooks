@@ -1,314 +1,241 @@
-/// Cloud connection E2E test — proves VSIX cloud mode works with encryption.
+/// [SWITCHER-CLOUD-DECRYPT] Cloud-mode status goes through the injected
+/// StatusDecryptor before it reaches the store.
 ///
-/// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
-///
-/// Tests the StatusDecryptor interface (pure, no network).
-/// Edge function connectivity tests are SKIPPED when Supabase is not running.
-/// All test agents use unique timestamped names to avoid DB pollution.
+/// Drives the real StoreManager against a local stub of the cloud API: it
+/// serves `/admin/status` with ciphertext and the `/admin/events` session.
+/// Each case refreshes and asserts what the store holds. The live cloud
+/// round-trips are covered by the cloud backend's own suites.
 
-import { describe, it, before, after } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert';
+import type http from 'node:http';
 import type { AgentPlan, FileLock, Message } from '../../src/state/types';
-import type { StatusDecryptor } from '../../src/services/storeManager';
+import { StoreManager, type StatusDecryptor } from '../../src/services/storeManager';
 import type { CloudTarget, LocalTarget } from '../../src/services/connectionTypes';
-import { makeCloudTarget, makeFileLock, makeLocalTarget, makeMessage, makePlan, requireRecord } from './testSupport';
+import { makeCloudTarget, makeLocalTarget, requireRecord, useHttpTestServer } from './testSupport';
 
-/** Edge function URL (local Supabase). */
-const EDGE_FN_URL = 'http://127.0.0.1:54321/functions/v1/tmc-api';
+const TEST_PORT: number = 19883;
+const BASE_URL: string = `http://localhost:${String(TEST_PORT)}`;
+const API_KEY: string = 'stub-api-key';
+const EXPECTED_AUTH: string = `Bearer ${API_KEY}`;
+const DEFAULT_PORT: number = 4040;
+const HTTP_OK: number = 200;
+const HTTP_UNAUTHORIZED: number = 401;
+const HTTP_NOT_FOUND: number = 404;
+const CONTENT_TYPE_JSON: string = 'application/json';
+const CONTENT_TYPE_SSE: string = 'text/event-stream';
+const SESSION_HEADER: string = 'mcp-session-id';
+const SESSION_ID: string = 'cloud-decrypt-session';
+const JSON_RPC_VERSION: string = '2.0';
+const STATUS_PATH: string = '/admin/status';
+const EVENTS_PATH: string = '/admin/events';
+const CIPHER_PREFIX: string = 'ENC:';
 
-/** Supabase anon key (local dev). */
-const ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0';
+const AGENT_A: string = 'cloud-agent-a';
+const AGENT_B: string = 'cloud-agent-b';
+const LOCK_FILE: string = '/src/secret.ts';
+const LOCK_REASON: string = 'rotating keys';
+const MESSAGE_ID: string = 'cloud-msg-1';
+const MESSAGE_TEXT: string = 'deploy at noon';
+const PLAN_GOAL: string = 'ship encryption';
+const PLAN_TASK: string = 'write the decryptor';
+const REGISTERED_AT: number = 1000;
+const LAST_ACTIVE: number = 1500;
+const ACQUIRED_AT: number = 2000;
+const EXPIRES_AT: number = 3000;
+const LOCK_VERSION: number = 4;
+const CREATED_AT: number = 5000;
+const UPDATED_AT: number = 6000;
 
-/** Test tenant/workspace UUIDs. */
-const TENANT_ID = 'cf000000-0000-4000-8000-000000000001';
-const WORKSPACE_ID = 'cf000000-0000-4000-8000-000000000002';
-const TEST_PASSPHRASE = 'cloud-switcher-test-passphrase';
+/** What `/admin/status` answers: every content field is ciphertext. */
+const CIPHER_STATUS: Readonly<Record<string, unknown>> = {
+  agents: [{ active: true, agent_name: AGENT_A, last_active: LAST_ACTIVE, registered_at: REGISTERED_AT }],
+  locks: [{
+    acquired_at: ACQUIRED_AT, agent_name: AGENT_A, expires_at: EXPIRES_AT,
+    file_path: LOCK_FILE, reason: `${CIPHER_PREFIX}${LOCK_REASON}`, version: LOCK_VERSION,
+  }],
+  messages: [{
+    content: `${CIPHER_PREFIX}${MESSAGE_TEXT}`, created_at: CREATED_AT, from_agent: AGENT_A,
+    id: MESSAGE_ID, read_at: null, to_agent: AGENT_B,
+  }],
+  plans: [{
+    agent_name: AGENT_A, current_task: `${CIPHER_PREFIX}${PLAN_TASK}`,
+    goal: `${CIPHER_PREFIX}${PLAN_GOAL}`, updated_at: UPDATED_AT,
+  }],
+};
 
-/** Auth header. */
-const AUTH_HEADER = `Bearer ${ANON_KEY}`;
-
-/** Content-Type JSON. */
-const CT_JSON = 'application/json';
-
-/** Default port. */
-const DEFAULT_PORT = 4040;
-
-/** Unique test run prefix to avoid DB pollution. */
-const TEST_RUN_ID = `cstest-${Date.now()}`;
-
-/** Call edge function. */
-async function edgeCall(
-  method: string,
-  body: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
-  const resp = await fetch(`${EDGE_FN_URL}/${method}`, {
-    method: 'POST',
-    headers: {
-      Authorization: AUTH_HEADER,
-      'X-Tenant-Id': TENANT_ID,
-      'X-Workspace-Id': WORKSPACE_ID,
-      'Content-Type': CT_JSON,
-    },
-    body: JSON.stringify(body),
-  });
-  const json: unknown = await resp.json();
-  return typeof json === 'object' && json !== null ? json as Record<string, unknown> : {};
+/** Write a JSON body, optionally with the MCP session header. */
+function sendJson(res: http.ServerResponse, payload: unknown, session: boolean): void {
+  const headers: Record<string, string> = { 'content-type': CONTENT_TYPE_JSON };
+  if (session) { headers[SESSION_HEADER] = SESSION_ID; }
+  res.writeHead(HTTP_OK, headers);
+  res.end(JSON.stringify(payload));
 }
 
-/** Check if edge function is available AND test workspace exists. */
-async function edgeFnAvailable(): Promise<boolean> {
-  try {
-    // Test register — proves both API connectivity and workspace exists
-    const testName = `avail-check-${Date.now()}`;
-    const resp = await edgeCall('register', { name: testName });
-    if (resp.ok === true) {
-      // Clean up the probe agent
-      await edgeCall('adminDeleteAgent', { agentName: testName });
-      return true;
-    }
-    return false;
-  } catch {
-    return false;
+/** Answer the admin event session: initialize, initialized, then an idle stream. */
+function handleEvents(req: http.IncomingMessage, body: string, res: http.ServerResponse): void {
+  if (req.method === 'GET') {
+    res.writeHead(HTTP_OK, { 'content-type': CONTENT_TYPE_SSE });
+    res.flushHeaders();
+    return;
   }
+  const rpc: Record<string, unknown> = requireRecord(JSON.parse(body), 'jsonrpc request');
+  sendJson(res, { id: rpc.id, jsonrpc: JSON_RPC_VERSION, result: { capabilities: {} } }, true);
 }
 
-/** Log skip message when edge functions unavailable. */
-const SKIP_MSG = '[SKIP] Edge functions or test workspace not available';
+/** Status requests seen, with their Authorization header. */
+const statusAuth: (string | undefined)[] = [];
 
-/** Shape every StatusDecryptor method returns. */
-interface DecryptOutcome<T> {
-  readonly ok: boolean;
-  readonly value?: readonly T[];
+/** Stub cloud API. A cloud status read without the bearer key is refused. */
+function handleRequest(req: http.IncomingMessage, body: string, res: http.ServerResponse): void {
+  const url: string = req.url ?? '/';
+  if (url === EVENTS_PATH) { handleEvents(req, body, res); return; }
+  if (url !== STATUS_PATH) { res.writeHead(HTTP_NOT_FOUND); res.end(); return; }
+  const auth: string | undefined = req.headers.authorization;
+  statusAuth.push(auth);
+  if (auth !== undefined && auth !== EXPECTED_AUTH) { res.writeHead(HTTP_UNAUTHORIZED); res.end(); return; }
+  sendJson(res, CIPHER_STATUS, false);
 }
 
-/**
- * Assert a decrypt result succeeded and return its first element.
- * [SWITCHER-CLOUD-DECRYPT] All three decryptor methods share this contract.
- */
-function requireDecrypted<T>(result: DecryptOutcome<T>, label: string): T {
-  assert.strictEqual(result.ok, true, `${label} decrypt must succeed`);
-  const first: T | undefined = result.value?.[0];
-  if (first === undefined) { throw new Error(`${label} decrypt returned no value`); }
-  return first;
+/** Strip the cipher prefix; anything without it is undecryptable. */
+function unwrap(value: string): string | null {
+  return value.startsWith(CIPHER_PREFIX) ? value.substring(CIPHER_PREFIX.length) : null;
 }
 
-/** Require a string field on a JSON record. */
-function requireStringField(record: Record<string, unknown>, key: string): string {
-  const value: unknown = record[key];
-  if (typeof value !== 'string') { throw new Error(`Expected string field: ${key}`); }
-  return value;
-}
-
-/** Every status record holds these arrays. */
-const STATUS_ARRAY_FIELDS: readonly string[] = ['agents', 'locks', 'plans', 'messages'];
-
-/** Assert each named field of a status record is an array. */
-function assertStatusArrays(record: Record<string, unknown>): void {
-  for (const key of STATUS_ARRAY_FIELDS) {
-    assert.ok(Array.isArray(record[key]), `Must have ${key} array`);
+/** Decrypt every row with `fn`, or fail the whole collection. */
+function decryptAll<T>(rows: readonly T[], fn: (row: T) => T | null): { readonly ok: boolean; readonly value?: readonly T[] } {
+  const out: T[] = [];
+  for (const row of rows) {
+    const next: T | null = fn(row);
+    if (next === null) { return { ok: false }; }
+    out.push(next);
   }
+  return { ok: true, value: out };
 }
 
-/** Read one status array as JSON records. */
-function statusItems(record: Record<string, unknown>, key: string): readonly Record<string, unknown>[] {
-  const value: unknown = record[key];
-  if (!Array.isArray(value)) { throw new Error(`Expected ${key} array`); }
-  const items: Record<string, unknown>[] = [];
-  value.forEach((entry: unknown): void => { items.push(requireRecord(entry, key)); });
-  return items;
+function decryptLock(lock: FileLock): FileLock | null {
+  const reason: string | null = lock.reason === null ? null : unwrap(lock.reason);
+  return reason === null ? null : { ...lock, reason };
 }
 
-describe('Cloud Connection Switcher E2E', () => {
-  let available = false;
+function decryptMessage(msg: Message): Message | null {
+  const content: string | null = unwrap(msg.content);
+  return content === null ? null : { ...msg, content };
+}
 
-  before(async () => {
-    available = await edgeFnAvailable();
-    if (!available) {
-      console.log('[SKIP] Supabase edge functions not running — skipping cloud E2E tests');
-      return;
-    }
-    await edgeCall('adminReset', {});
+function decryptPlan(plan: AgentPlan): AgentPlan | null {
+  const goal: string | null = unwrap(plan.goal);
+  const currentTask: string | null = unwrap(plan.currentTask);
+  return goal === null || currentTask === null ? null : { ...plan, currentTask, goal };
+}
+
+/** A working workspace decryptor. */
+const WORKING: StatusDecryptor = {
+  decryptLocks: (locks: readonly FileLock[]) => decryptAll(locks, decryptLock),
+  decryptMessages: (msgs: readonly Message[]) => decryptAll(msgs, decryptMessage),
+  decryptPlans: (plans: readonly AgentPlan[]) => decryptAll(plans, decryptPlan),
+};
+
+/** Wrong key for messages only: that collection fails, the rest decrypt. */
+const MESSAGES_FAIL: StatusDecryptor = { ...WORKING, decryptMessages: () => ({ ok: false }) };
+
+/** Wrong key for everything. */
+const ALL_FAIL: StatusDecryptor = {
+  decryptLocks: () => ({ ok: false }),
+  decryptMessages: () => ({ ok: false }),
+  decryptPlans: () => ({ ok: false }),
+};
+
+/** The single row of a collection the stub always serves one of. */
+function only<T>(rows: readonly T[], label: string): T {
+  assert.strictEqual(rows.length, 1, `${label}: exactly one row, never dropped`);
+  const [row]: readonly T[] = rows;
+  if (row === undefined) { throw new Error(`${label}: missing row`); }
+  return row;
+}
+
+/** Plaintext (identity) fields are never touched by decryption. */
+function assertIdentityFields(sm: StoreManager): void {
+  const lock: FileLock = only(sm.state.locks, 'locks');
+  assert.deepStrictEqual(
+    [lock.filePath, lock.agentName, lock.acquiredAt, lock.expiresAt, lock.version],
+    [LOCK_FILE, AGENT_A, ACQUIRED_AT, EXPIRES_AT, LOCK_VERSION],
+  );
+  const msg: Message = only(sm.state.messages, 'messages');
+  assert.deepStrictEqual(
+    [msg.id, msg.fromAgent, msg.toAgent, msg.createdAt, msg.readAt],
+    [MESSAGE_ID, AGENT_A, AGENT_B, CREATED_AT, null],
+  );
+  const plan: AgentPlan = only(sm.state.plans, 'plans');
+  assert.deepStrictEqual([plan.agentName, plan.updatedAt], [AGENT_A, UPDATED_AT]);
+  assert.strictEqual(only(sm.state.agents, 'agents').agentName, AGENT_A);
+}
+
+/** The content fields the store holds: [lock reason, message, goal, task]. */
+function contentFields(sm: StoreManager): readonly (string | null)[] {
+  const plan: AgentPlan = only(sm.state.plans, 'plans');
+  return [only(sm.state.locks, 'locks').reason, only(sm.state.messages, 'messages').content, plan.goal, plan.currentTask];
+}
+
+const CIPHER_FIELDS: readonly string[] =
+  [`${CIPHER_PREFIX}${LOCK_REASON}`, `${CIPHER_PREFIX}${MESSAGE_TEXT}`, `${CIPHER_PREFIX}${PLAN_GOAL}`, `${CIPHER_PREFIX}${PLAN_TASK}`];
+const PLAIN_FIELDS: readonly string[] = [LOCK_REASON, MESSAGE_TEXT, PLAN_GOAL, PLAN_TASK];
+
+describe('[SWITCHER-CLOUD-DECRYPT] cloud status decryption', () => {
+  const logs: string[] = [];
+  const sm: StoreManager = new StoreManager('/tmp/cloud-decrypt', (line: string): void => { logs.push(line); });
+  // Hooks run in registration order: close the event stream before the stub
+  // server closes (it waits for open connections), and boot the stub first.
+  after((): void => { sm.disconnect(); });
+  useHttpTestServer(TEST_PORT, handleRequest);
+  before(async (): Promise<void> => {
+    sm.setTarget(makeCloudTarget({ apiKey: API_KEY, apiUrl: BASE_URL }));
+    await sm.connect();
   });
 
-  after(async () => {
-    if (available) {
-      await edgeCall('adminReset', {});
-    }
-  });
-
-  // ─── Pure type tests (always run, no network) ──────────────────────
-
-  it('ConnectionTarget types have all required fields and discriminate correctly', () => {
-    const cloud: CloudTarget = makeCloudTarget({
-      apiKey: ANON_KEY,
-      apiUrl: EDGE_FN_URL,
-      passphrase: TEST_PASSPHRASE,
-      tenantId: TENANT_ID,
-      workspaceId: WORKSPACE_ID,
-    });
-    assert.strictEqual(cloud.mode, 'cloud');
-    assert.strictEqual(cloud.apiUrl, EDGE_FN_URL);
-    assert.strictEqual(cloud.apiKey, ANON_KEY);
-    assert.strictEqual(cloud.tenantId, TENANT_ID);
-    assert.strictEqual(cloud.workspaceId, WORKSPACE_ID);
-    assert.strictEqual(cloud.passphrase, TEST_PASSPHRASE);
-    assert.strictEqual(cloud.transport, 'stdio');
-
+  it('ConnectionTarget types discriminate cloud from local', () => {
+    const cloud: CloudTarget = makeCloudTarget({ apiKey: API_KEY, apiUrl: BASE_URL });
+    assert.deepStrictEqual([cloud.mode, cloud.apiUrl, cloud.apiKey, cloud.transport], ['cloud', BASE_URL, API_KEY, 'stdio']);
     const local: LocalTarget = makeLocalTarget();
-    assert.strictEqual(local.mode, 'local');
-    assert.strictEqual(local.port, DEFAULT_PORT);
-    assert.strictEqual(local.transport, 'http-streamable');
+    assert.deepStrictEqual([local.mode, local.port, local.transport], ['local', DEFAULT_PORT, 'http-streamable']);
   });
 
-  it('StatusDecryptor decrypts all encrypted fields and preserves plaintext fields', () => {
-    const encMsg: Message = makeMessage({
-      id: 'msg-1', fromAgent: 'a', toAgent: 'b',
-      content: 'ENCRYPTED', createdAt: 1000,
-    });
-    const encPlan: AgentPlan = makePlan({
-      agentName: 'p', goal: 'ENC_GOAL', currentTask: 'ENC_TASK', updatedAt: 2000,
-    });
-    const encLock: FileLock = makeFileLock({
-      filePath: '/f.ts', agentName: 'l', acquiredAt: 3000,
-      expiresAt: 4000, reason: 'ENC_REASON',
-    });
-
-    const decryptor: StatusDecryptor = {
-      decryptLocks: (locks) => ({
-        ok: true,
-        value: locks.map((l) => ({ ...l, reason: 'DEC_REASON' })),
-      }),
-      decryptMessages: (msgs) => ({
-        ok: true,
-        value: msgs.map((m) => ({ ...m, content: 'DECRYPTED' })),
-      }),
-      decryptPlans: (plans) => ({
-        ok: true,
-        value: plans.map((p) => ({ ...p, currentTask: 'DEC_TASK', goal: 'DEC_GOAL' })),
-      }),
-    };
-
-    // Decrypt messages
-    const msg = requireDecrypted(decryptor.decryptMessages([encMsg]), 'Message');
-    assert.strictEqual(msg.content, 'DECRYPTED', 'Content decrypted');
-    assert.strictEqual(msg.fromAgent, 'a', 'fromAgent preserved');
-    assert.strictEqual(msg.toAgent, 'b', 'toAgent preserved');
-    assert.strictEqual(msg.id, 'msg-1', 'id preserved');
-    assert.strictEqual(msg.readAt, null, 'readAt preserved');
-
-    // Decrypt plans
-    const plan = requireDecrypted(decryptor.decryptPlans([encPlan]), 'Plan');
-    assert.strictEqual(plan.goal, 'DEC_GOAL', 'Goal decrypted');
-    assert.strictEqual(plan.currentTask, 'DEC_TASK', 'Task decrypted');
-    assert.strictEqual(plan.agentName, 'p', 'agentName preserved');
-    assert.strictEqual(plan.updatedAt, 2000, 'updatedAt preserved');
-
-    // Decrypt locks
-    const lock = requireDecrypted(decryptor.decryptLocks([encLock]), 'Lock');
-    assert.strictEqual(lock.reason, 'DEC_REASON', 'Reason decrypted');
-    assert.strictEqual(lock.filePath, '/f.ts', 'filePath preserved');
-    assert.strictEqual(lock.agentName, 'l', 'agentName preserved');
-    assert.strictEqual(lock.version, 1, 'version preserved');
-    assert.strictEqual(lock.acquiredAt, 3000, 'acquiredAt preserved');
-    assert.strictEqual(lock.expiresAt, 4000, 'expiresAt preserved');
+  it('connects in cloud mode, sends the bearer key, and shows ciphertext until a decryptor is set', () => {
+    assert.strictEqual(sm.isConnected, true);
+    assert.strictEqual(sm.getConnectionMode(), 'cloud');
+    assert.ok(statusAuth.includes(EXPECTED_AUTH), 'status read carries the cloud bearer key');
+    assert.deepStrictEqual(contentFields(sm), CIPHER_FIELDS);
+    assertIdentityFields(sm);
   });
 
-  it('StatusDecryptor failure returns ok=false and no value', () => {
-    const decryptor: StatusDecryptor = {
-      decryptLocks: () => ({ ok: false }),
-      decryptMessages: () => ({ ok: false }),
-      decryptPlans: () => ({ ok: false }),
-    };
-    const msgResult = decryptor.decryptMessages([]);
-    const planResult = decryptor.decryptPlans([]);
-    const lockResult = decryptor.decryptLocks([]);
-
-    assert.strictEqual(msgResult.ok, false, 'Message decrypt fails');
-    assert.strictEqual(msgResult.value, undefined, 'No value on failure');
-    assert.strictEqual(planResult.ok, false, 'Plan decrypt fails');
-    assert.strictEqual(planResult.value, undefined, 'No value on failure');
-    assert.strictEqual(lockResult.ok, false, 'Lock decrypt fails');
-    assert.strictEqual(lockResult.value, undefined, 'No value on failure');
+  it('decrypts lock reason, message content, plan goal and task; identity fields untouched', async () => {
+    sm.setDecryptor(WORKING);
+    await sm.refreshStatus();
+    assert.deepStrictEqual(contentFields(sm), PLAIN_FIELDS);
+    assertIdentityFields(sm);
   });
 
-  // ─── Edge function tests (skipped when Supabase not running) ───────
-
-  it('Edge function register + status round-trip with unique agent names', async () => {
-    if (!available) { console.log(SKIP_MSG); return; }
-
-    const agentName = `${TEST_RUN_ID}-agent`;
-    const resp = await edgeCall('register', { name: agentName });
-    assert.strictEqual(resp.ok, true, 'Register must succeed');
-    const value = requireRecord(resp.value, 'register');
-    assert.strictEqual(typeof value.agentName, 'string', 'Must return agentName');
-    assert.strictEqual(typeof value.agentKey, 'string', 'Must return agentKey');
-    assert.strictEqual(value.agentName, agentName, 'agentName must match');
-    assert.ok(requireStringField(value, 'agentKey').length > 0, 'agentKey must be non-empty');
-
-    // Status must include the new agent
-    const status = await edgeCall('status', {});
-    assert.strictEqual(status.ok, true, 'Status must succeed');
-    const statusValue = requireRecord(status.value, 'status');
-    assertStatusArrays(statusValue);
-
-    const agents = statusItems(statusValue, 'agents');
-    const found = agents.some((a) => a.agent_name === agentName);
-    assert.ok(found, `Agent ${agentName} must appear in status`);
+  it('a failing collection keeps its original rows while the others still decrypt', async () => {
+    sm.setDecryptor(MESSAGES_FAIL);
+    await sm.refreshStatus();
+    assert.deepStrictEqual(contentFields(sm), [LOCK_REASON, `${CIPHER_PREFIX}${MESSAGE_TEXT}`, PLAN_GOAL, PLAN_TASK]);
+    assertIdentityFields(sm);
   });
 
-  it('Edge function message + plan round-trip with unique names', async () => {
-    if (!available) { console.log(SKIP_MSG); return; }
-
-    const sender = `${TEST_RUN_ID}-sender`;
-    const receiver = `${TEST_RUN_ID}-receiver`;
-    const msgContent = `test-msg-${TEST_RUN_ID}`;
-    const planGoal = `goal-${TEST_RUN_ID}`;
-    const planTask = `task-${TEST_RUN_ID}`;
-
-    // Register agents
-    const senderResp = await edgeCall('register', { name: sender });
-    assert.strictEqual(senderResp.ok, true);
-    const senderKey = requireStringField(requireRecord(senderResp.value, 'register'), 'agentKey');
-    await edgeCall('register', { name: receiver });
-
-    // Send message
-    const sendResp = await edgeCall('sendMessage', {
-      fromAgent: sender, fromKey: senderKey,
-      toAgent: receiver, content: msgContent,
-    });
-    assert.strictEqual(sendResp.ok, true, 'Send must succeed');
-
-    // Update plan
-    const planResp = await edgeCall('updatePlan', {
-      agentName: sender, agentKey: senderKey,
-      goal: planGoal, currentTask: planTask,
-    });
-    assert.strictEqual(planResp.ok, true, 'Plan update must succeed');
-
-    // Verify via status
-    const status = await edgeCall('status', {});
-    const sv = requireRecord(status.value, 'status');
-    const messages = statusItems(sv, 'messages');
-    const plans = statusItems(sv, 'plans');
-
-    assert.ok(messages.some((m) => m.content === msgContent), 'Message must be in status');
-    assert.ok(plans.some((p) => p.goal === planGoal), 'Plan goal must be in status');
-    assert.ok(plans.some((p) => p.current_task === planTask), 'Plan task must be in status');
+  it('a decryptor that fails everything keeps every row as served', async () => {
+    sm.setDecryptor(ALL_FAIL);
+    await sm.refreshStatus();
+    assert.deepStrictEqual(contentFields(sm), CIPHER_FIELDS);
+    assertIdentityFields(sm);
   });
 
-  it('Admin reset clears all test data', async () => {
-    if (!available) { console.log(SKIP_MSG); return; }
-
-    const resetResp = await edgeCall('adminReset', {});
-    assert.strictEqual(resetResp.ok, true, 'Reset must succeed');
-    const resetValue = requireRecord(resetResp.value, 'reset');
-    assert.strictEqual(resetValue.reset, true, 'Reset value must be true');
-
-    const status = await edgeCall('status', {});
-    const sv = requireRecord(status.value, 'status');
-    for (const key of STATUS_ARRAY_FIELDS) {
-      assert.strictEqual(statusItems(sv, key).length, 0, `${key} empty after reset`);
-    }
+  it('clearing the decryptor returns to the raw rows, and re-setting it decrypts again', async () => {
+    sm.setDecryptor(null);
+    await sm.refreshStatus();
+    assert.deepStrictEqual(contentFields(sm), CIPHER_FIELDS);
+    sm.setDecryptor(WORKING);
+    await sm.refreshStatus();
+    assert.deepStrictEqual(contentFields(sm), PLAIN_FIELDS);
+    assert.ok(logs.some((line: string): boolean => line.includes('refreshStatus: 1 agents, 1 locks, 1 msgs, 1 plans')));
   });
 });

@@ -357,7 +357,7 @@ The chosen target is saved and restored on activation. A failure shows an error 
 If the configured port is already held, Start Local Server fails loudly. The error names the port and the occupying process, and says whether that process answers as a Too Many Cooks server. The extension never spawns a doomed server or latches onto the occupant. Test: `connectionManagerPortInUse.test.ts`.
 
 ### `[SWITCHER-CLOUD-DECRYPT]` — Cloud status is decrypted before display
-In cloud mode, `/admin/status` locks, messages and plans pass through the workspace decryptor before reaching the store. Each of the three decryptor methods shares one contract: a decrypt failure keeps the original rows rather than dropping them. Test: `connectionSwitcherCloud.test.ts`.
+In cloud mode, `/admin/status` locks, messages and plans pass through the workspace decryptor injected with `StoreManager.setDecryptor` before reaching the store. Lock reasons, message content and plan goals and tasks are decrypted; names, ids and timestamps are never touched. Each of the three decryptor methods shares one contract: a collection that fails to decrypt keeps its original rows rather than dropping them, and the other collections still decrypt. With no decryptor, rows are stored as served. Test: `too_many_cooks_vscode_extension/test/pure/connectionSwitcherCloud.test.ts`.
 
 ## Session Identity `[SESSION-IDENTITY]`
 
