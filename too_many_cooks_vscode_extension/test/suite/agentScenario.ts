@@ -64,6 +64,12 @@ export async function acquireLock(agent: RegisteredAgent, filePath: string): Pro
   assertOk(!raw.includes('"error"'), `Acquire ${filePath} by ${agent.name} failed: ${raw}`);
 }
 
+/** Renew a lock the agent holds, pushing its expiry out by the full timeout. */
+export async function renewLock(agent: RegisteredAgent, filePath: string): Promise<void> {
+  const raw = await callToolString(getTestAPI(), 'lock', { action: 'renew', agent_key: agent.key, agent_name: agent.name, file_path: filePath });
+  assertOk(!raw.includes('"error"'), `Renew ${filePath} by ${agent.name} failed: ${raw}`);
+}
+
 export async function sendMessage(
   from: RegisteredAgent,
   toAgentName: string,

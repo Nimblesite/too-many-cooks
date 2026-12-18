@@ -84,10 +84,15 @@ export class LocksTreeProvider extends StoreTreeProviderBase<LockTreeItem> {
     const { state }: Readonly<StoreManager> = this.storeManager;
     const now: number = Date.now();
 
-    return section.select(state).map((lock: Readonly<FileLock>): LockTreeItem => {
+    return [...section.select(state)].sort(bySoonestExpiry).map((lock: Readonly<FileLock>): LockTreeItem => {
       return createLockItem(lock, now);
     });
   }
+}
+
+/** [VSIX-SORT] Locks: soonest to expire first, ties by file path. */
+function bySoonestExpiry(left: Readonly<FileLock>, right: Readonly<FileLock>): number {
+  return left.expiresAt - right.expiresAt || left.filePath.localeCompare(right.filePath);
 }
 
 function createCategoryItem(
