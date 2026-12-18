@@ -463,6 +463,7 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 | Process isolation `[SERVER-NO-KILL]` / `[SERVER-PORT-CONFLICT]` | `too-many-cooks/packages/too-many-cooks/test/server_no_cross_kill_test.ts` |
 | Single instance per folder `[SERVER-SINGLE-INSTANCE]` | `too-many-cooks/packages/too-many-cooks/test/server_single_instance_test.ts` |
 | Tree-view sort order `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/agentsTreeSort.test.ts` |
+| Connection picker cloud prompts `[VSIX-CONNECTION-SWITCHER]` | `too_many_cooks_vscode_extension/test/suite/connectionPickerCloud.test.ts` |
 | Admin REST routes `[ADMIN-HTTP]` | `too-many-cooks/packages/too-many-cooks/test/admin_http_e2e_test.ts` |
 | Prune inactive `[ADMIN-PRUNE]` / `[VSIX-PRUNE]` | `too-many-cooks/packages/core/src/db-contract/prune.test.ts`, `too_many_cooks_vscode_extension/test/suite/pruneInactive.test.ts` |
 | Agent Messages node `[VSIX-AGENT-MESSAGES]` | `too_many_cooks_vscode_extension/test/suite/agentMessagesNode.test.ts` |
