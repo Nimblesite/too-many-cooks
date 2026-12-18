@@ -23,6 +23,15 @@ import {
 /** Logger name for admin push events. */
 const ADMIN_LOGGER_NAME: string = "too-many-cooks-admin";
 
+/** [ADMIN-PRUNE] Route, body field and push event for pruning. */
+const PRUNE_PATH: string = "/admin/prune";
+const PRUNE_BEFORE_FIELD: string = "before";
+const PRUNE_EVENT: string = "state_pruned";
+
+/** HTTP status codes used by admin routes. */
+const HTTP_BAD_REQUEST: number = 400;
+const HTTP_SERVER_ERROR: number = 500;
+
 /** Admin event hub - manages Streamable HTTP transports for pushing real-time events to the VSIX. */
 export type AdminEventHub = {
   readonly transports: Map<string, StreamableHTTPServerTransport>;
@@ -242,6 +251,24 @@ const registerResetRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventHub
   });
 };
 
+/** [ADMIN-PRUNE] Register POST /admin/prune route. */
+const registerPruneRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventHub): void => {
+  app.post(PRUNE_PATH, async (req: Request, res: Response) => {
+    const before: unknown = extractBody(req)[PRUNE_BEFORE_FIELD];
+    if (typeof before !== "number" || !Number.isFinite(before)) {
+      sendError(res, HTTP_BAD_REQUEST, `${PRUNE_BEFORE_FIELD} required`);
+      return;
+    }
+    const result: Result<void, DbError> = await db.adminPrune(before);
+    if (!result.ok) {
+      sendDbError(res, HTTP_SERVER_ERROR, result.error);
+      return;
+    }
+    hub.pushEvent(PRUNE_EVENT, { before });
+    res.send(JSON.stringify({ pruned: true }));
+  });
+};
+
 /** Register all admin routes on an Express app. */
 export const registerAdminRoutes = (app: Express, db: TooManyCooksDb, hub: AdminEventHub): void => {
   app.use(express.json());
@@ -251,4 +278,5 @@ export const registerAdminRoutes = (app: Express, db: TooManyCooksDb, hub: Admin
   registerResetKeyRoute(app, db);
   registerSendMessageRoute(app, db, hub);
   registerResetRoute(app, db, hub);
+  registerPruneRoute(app, db, hub);
 };

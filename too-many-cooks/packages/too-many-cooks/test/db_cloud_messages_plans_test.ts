@@ -20,6 +20,7 @@ const ERR_MSG = "nope";
 const NETWORK_CODE = "NETWORK_ERROR";
 const UNKNOWN_MSG = "Unknown API error";
 const OVERVIEW_LIMIT = 5;
+const PRUNE_CUTOFF = 1_700_000_000_000;
 
 /** Fake cloud API, db-under-test and transport assertion ([CLOUD-API-CONTRACT]). */
 const contract: CloudContract = bindCloudContract();
@@ -186,6 +187,7 @@ describe("db-cloud plan and admin endpoint contract", () => {
     assertTransport("adminSendMessage", { content: "hello", fromAgent: "sys", toAgent: "a" });
 
     await scriptedVoid(contract, "adminReset", async () => await db.adminReset(), {});
+    await scriptedVoid(contract, "adminPrune", async () => await db.adminPrune(PRUNE_CUTOFF), { before: PRUNE_CUTOFF });
   });
 });
 

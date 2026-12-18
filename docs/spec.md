@@ -268,6 +268,20 @@ Every tree view renders in a **defined, deterministic order** — never raw inse
 
 Sort comparators are shared across providers (no per-view duplication). The chosen sort persists across reactive refreshes (`[VSIX behavior]`) and across reloads.
 
+#### `[VSIX-AGENT-MESSAGES]` — An agent's Messages node expands to its messages
+
+Under each agent, the `Messages` summary node (`N sent, M received (K unread)`) is collapsible. Expanding it lists every message that agent sent or received (including broadcasts), newest first, rendered exactly like rows in the Messages view (same label, content description, tooltip, unread marker and copy context menu).
+
+#### `[VSIX-PRUNE]` — One-click prune of inactive agents and old messages
+
+The Agents view title bar has a **Prune Inactive** button (`tooManyCooks.pruneInactive`). It needs no typing:
+
+1. A quick pick offers fixed idle windows (1 hour, 6 hours, 1 day, 1 week). Each option shows how many agents and messages it would remove.
+2. A modal confirm repeats the counts. Cancelling either step changes nothing.
+3. On confirm the VSIX calls `/admin/prune` (`[ADMIN-PRUNE]`) with `before = now - window` and reports the result.
+
+When nothing is older than the chosen window, it shows "Nothing to prune" and skips the server call. Callers may pass an absolute `before` timestamp (ms) as the command argument to skip the quick pick.
+
 ---
 
 ## Session Identity
@@ -286,8 +300,18 @@ Admin operations are exposed as REST endpoints on the server, **not** as MCP too
 | `/admin/delete-agent` | POST | `{ agentName }` | Delete agent and all associated data |
 | `/admin/reset-key` | POST | `{ agentName }` | Generate new key for agent |
 | `/admin/send-message` | POST | `{ fromAgent, toAgent, content }` | Send message on behalf of agent (no auth) |
+| `/admin/prune` | POST | `{ before }` | Prune inactive agents and old messages (`[ADMIN-PRUNE]`) |
 | `/admin/status` | GET | — | Full status (agents, locks, messages, plans) |
 | `/admin/events` | GET (Streamable HTTP) | — | Streamable HTTP stream pushing all state changes to the VSIX in real-time |
+
+### `[ADMIN-PRUNE]` — Prune inactive agents and old messages
+
+`before` is an epoch-ms cutoff. In one transaction the server:
+
+1. Deletes every identity whose `last_active < before`, except the `*` broadcast sentinel. The schema's `ON DELETE CASCADE` foreign keys remove that agent's locks, plans, message reads and every message it sent or received. Nothing is deleted by hand, so a dropped FK breaks the contract tests.
+2. Deletes every remaining message whose `created_at < before`, even between agents that are still active.
+
+A non-numeric `before` is a 400. On success it pushes `state_pruned` and returns `{ "pruned": true }`.
 
 ---
 
