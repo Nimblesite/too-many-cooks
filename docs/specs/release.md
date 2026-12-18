@@ -7,6 +7,8 @@ version runner-local with `scripts/stamp-version.sh` (every `package.json` and
 the `shipwright.json` product version) — the same script the tests exercise
 ([SWR-VERSION-BUILD-STAMPING]).
 
+`[CI-RELEASE]`: the release workflow stamps the tag's version (with `jq`, never `sed` on structured files) before any build. Every artifact then reports exactly that version. Tests: `release_version_stamp_test.ts`, `release_stamped_version_reported_test.ts`.
+
 ## Channels
 
 A single `v*` tag fans out to every channel from one workflow:

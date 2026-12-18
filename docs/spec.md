@@ -72,6 +72,8 @@ This is the single source of truth for "is TMC already running here". It does no
 
 > `Port <port> is already in use by another process — stepping aside. Too Many Cooks never kills the process holding a port. Set TMC_PORT to run on a different port.`
 
+The server logs `Server listening` only once the port is actually bound. Express 5 also calls the `listen` callback with the bind error, and that path must never claim to be listening.
+
 To run Too Many Cooks for two folders at once, give each folder its own port via `TMC_PORT` (or the `tooManyCooks.port` VS Code setting). The default `4040` is shared, so the second folder on the default port will step aside until it is given a distinct port.
 
 ### `[SERVER-STATE-ISOLATION]` — All state lives in `.too_many_cooks/`
@@ -94,6 +96,26 @@ Because the folder *is* the isolation boundary, no other instance can read or co
 - **On shutdown** (`SIGTERM`, `SIGINT`, or normal `exit`): delete `server.lock`, but **only if it still records our own PID** — never remove a lock another instance has since taken.
 
 Stale-lock recovery is mandatory: a server that was `SIGKILL`ed leaves a lock behind, and the next start in that folder must reclaim it.
+
+### `[SERVER-CLI]` — The binary's command-line contract
+
+`too-many-cooks --version` (or `-V`) prints exactly `too-many-cooks <semver>` on stdout and exits `0`. `--version --json` prints the Shipwright version manifest. Neither starts a server. If the backend cannot be created, the binary exits non-zero with a fatal log. `SIGINT`/`SIGTERM` shut it down cleanly. Test: `server_bin_cli_test.ts`.
+
+### `[SERVER-DEFAULTS]` — Zero-argument construction
+
+`createTooManyCooksServer()` with no arguments uses `defaultConfig` and a silent logger. Test: `server_defaults_test.ts`.
+
+### `[SERVER-ROUTE-SESSIONS]` — One session plumbing for `/mcp` and `/admin/events`
+
+Both Streamable HTTP endpoints share one implementation (`bin/session_routes.ts`). Each `initialize` creates a transport keyed by its session ID. Later requests must carry a known `mcp-session-id`. Closing a transport removes it from its session map.
+
+### `[SESSION-LIFECYCLE]` — Session edge cases on the wire
+
+These rules apply to the real spawned binary:
+- A request without a session ID, or with an unknown one, gets an exact JSON-RPC error body.
+- `DELETE` with a session ID terminates that session and frees its transport.
+
+Test: `server_bin_session_lifecycle_test.ts`.
 
 ### `[SERVER-EPIPE]` — A broken pipe must never loop into the logger
 
@@ -175,6 +197,20 @@ Inter-agent messaging.
 - `send`: requires to_agent, content (`maxLength: 200`). Use `*` for broadcast.
 - `get`: returns messages (unread_only defaults true)
 
+#### `[MSG-PRIVACY]` — An agent sees only its own messages and broadcasts
+Every read path (`get`, `status`) returns only messages sent to the caller, sent by the caller, or broadcast (`*`). Visibility is a SQL `WHERE` clause, never an in-memory filter over every row. Issue #11.
+
+#### `[MSG-AUTO-READ]` — Fetching marks messages read
+`get` returns the caller's unread direct messages plus the broadcasts it has not yet read, newest first, then marks every returned message read. A direct message records `read_at`. A broadcast inserts a per-agent row into `message_reads`, so one agent reading a broadcast never marks it read for the others. A failure to mark is logged, never thrown.
+
+#### `[MCP-TOOL-LIMITS]` — Length limits are impossible to miss
+The `message` content limit and the `plan` goal/current_task limits come from the server's configuration, never hard-coded literals. Each limit appears in three places:
+- the tool description, as its first line
+- the JSON Schema `maxLength`
+- the rejection message, which states the actual length and the limit (`content is 201 characters; the limit is 200. Shorten it and resend.`)
+
+Test: `tool_limits_wire_test.ts`.
+
 ### `plan`
 Agent plans (what you're doing and why).
 - Actions: `update`, `get`, `list`
@@ -183,6 +219,14 @@ Agent plans (what you're doing and why).
 
 ### `status`
 System overview: agents, locks, plans, recent messages. No auth required.
+
+#### `[STATUS-BOUNDED]` — `status` is an overview, not a message dump
+The `messages` section is `{ total, unread, recent }`:
+- `total` and `unread` are counts.
+- `recent` holds at most 20 of the caller's most recent **unread** message headers (`id`, `from_agent`, `to_agent`, `created_at`), never bodies.
+- The DB answers with one bounded, `[MSG-PRIVACY]`-filtered query (`getMessageOverview`), so the payload size does not grow with message history. Full bodies come only from `message get`.
+
+Issues #41/#42. Test: `status_bounded_payload_test.ts`.
 
 ---
 
@@ -284,6 +328,21 @@ When nothing is older than the chosen window, it shows "Nothing to prune" and sk
 
 ---
 
+### `[VSIX-REFRESH-SURFACE]` — A failed refresh is never silent
+A non-ok `/admin/status` response throws from `refreshStatus`. The UI then reports the failure instead of keeping stale, pre-delete data on screen. Issue #43.
+
+### `[VSIX-REMOVE-AGENT]` — The store mirrors the DB cascade
+Removing an agent drops it from the store along with every lock, plan, and message it sent or received. That matches the schema's `ON DELETE CASCADE`. A DB whose `messages` table predates the `to_agent` cascade is repaired on open. Issue #43.
+
+### `[CONN-LOCAL-SPAWN]` — Start Local Server from a clean machine
+**Choose Connection Mode → Start Local Server** spawns the server binary bundled in the VSIX. That server creates its own database. The extension then writes the agent MCP config and connects. Nothing else may have started a server first. Test: `startLocalServerPicker.test.ts`.
+
+### `[CONN-LOCAL-PORT-IN-USE]` — Name the port occupant
+If the configured port is already held, Start Local Server fails loudly. The error names the port and the occupying process, and says whether that process answers as a Too Many Cooks server. The extension never spawns a doomed server or latches onto the occupant. Test: `connectionManagerPortInUse.test.ts`.
+
+### `[SWITCHER-CLOUD-DECRYPT]` — Cloud status is decrypted before display
+In cloud mode, `/admin/status` locks, messages and plans pass through the workspace decryptor before reaching the store. Each of the three decryptor methods shares one contract: a decrypt failure keeps the original rows rather than dropping them. Test: `connectionSwitcherCloud.test.ts`.
+
 ## Session Identity
 
 After calling `register`, the server stores the agent's name and key in per-connection session state. Subsequent tool calls (lock, message, plan) use the session identity automatically — agents don't pass `agent_name`/`agent_key` on every call.
@@ -355,6 +414,22 @@ A non-numeric `before` is a 400. On success it pushes `state_pruned` and returns
 
 Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, verify results. No mocking internals.
 
+**Backend contracts:**
+- `[DB-ERROR-PATHS]`: every public SQLite DB method returns an exact `DbError` on validation failures, misses, corrupt rows, an unwritable path, or use after `close()`. It never throws. Test: `db_sqlite_error_paths_test.ts`.
+- `[CLOUD-API-CONTRACT]`: the cloud DB client (`db-cloud.ts`) sends each `TooManyCooksDb` call to its endpoint with the exact body, and maps each response or error envelope back exactly. Tests: `db_cloud_api_contract_test.ts`, `db_cloud_messages_plans_test.ts`.
+- `[BACKEND-E2E]`: through `createBackend` in cloud mode, everything the cloud receives is ciphertext, everything read back is plaintext, and an undecryptable payload surfaces as `DECRYPTION_FAILED`. Test: `backend_cloud_e2e_test.ts`.
+
+**Shared test helpers** (one implementation each, never copied):
+- `[TEST-HTTP-SERVER]`: the throwaway HTTP server for pure VSIX suites.
+- `[TEST-MESSAGE-ROW]`: the messages-tree row contract.
+- `[TEST-RECONNECT-RESTORE]`: rehydrating server state after a reconnect.
+- `[TEST-SUITE-SESSION]`: the suite-scoped agent's setup and teardown.
+- `[TEST-WAIT-EACH]`: waiting for every row.
+- `[MODEL-PARSE-RECORD]`: the parser-module record contract.
+- `[TEST-SUPPORT]`: website test support.
+
+**External IDs.** `[SWR-*]` IDs are defined by the [Shipwright](https://github.com/Nimblesite/Shipwright) deployment contract. `[MAKE-*]`, `[GITHUB-*]`, `[GITIGNORE-RULES]`, `[TEST-RULES]` and `[COVERAGE-THRESHOLDS-JSON]` are defined by the AgentPMO repo standards. Bracketed log prefixes such as `[TEST-SUITE]`, `[UNIT-*]` and `[AGENT-PUSH]` are log tags, not spec IDs.
+
 | Test suite | Location |
 |------------|----------|
 | Data layer | `too-many-cooks/test/` |
@@ -363,4 +438,7 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 | VSCode extension | `too_many_cooks_vscode_extension/test/suite/` |
 | Process isolation `[SERVER-NO-KILL]` / `[SERVER-PORT-CONFLICT]` | `too-many-cooks/test/server_no_cross_kill_test.ts` |
 | Single instance per folder `[SERVER-SINGLE-INSTANCE]` | `too-many-cooks/test/server_single_instance_test.ts` |
-| Tree-view sort order `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/` |
+| Tree-view sort order `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/agentsTreeSort.test.ts` |
+| Prune inactive `[ADMIN-PRUNE]` / `[VSIX-PRUNE]` | `packages/core/src/db-contract/prune.test.ts`, `test/suite/pruneInactive.test.ts` |
+| Agent Messages node `[VSIX-AGENT-MESSAGES]` | `too_many_cooks_vscode_extension/test/suite/agentMessagesNode.test.ts` |
+| Homepage film `[WEB-VIDEO]` | `website/tests/home-video.spec.js` |
