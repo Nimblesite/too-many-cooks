@@ -320,6 +320,10 @@ Under each agent, the `Messages` summary node (`N sent, M received (K unread)`) 
 
 Right-clicking a lock row (File Locks view or under an agent) offers **Copy File Path**, **Copy File Name** and **Copy Lock Holder**. With several rows selected, each command copies the distinct values in selection order, one per line. A row without a lock copies nothing and shows "Nothing to copy". Issue #15.
 
+#### `[VSIX-RESET-KEY]` — Give a lost key back without exposing stored keys
+
+Right-clicking an agent offers **Reset Agent Key (copy new key)…**. A modal confirm warns that the current key stops working. On confirm, the VSIX calls `/admin/reset-key`, copies the new key to the clipboard and logs `key: present` (never the key). The VSIX never reads or shows stored keys. Cancelling, or a row without an agent, changes nothing. Issue #13.
+
 #### `[VSIX-PRUNE]` — One-click prune of inactive agents and old messages
 
 The Agents view title bar has a **Prune Inactive** button (`tooManyCooks.pruneInactive`). It needs no typing:
@@ -456,4 +460,5 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 | Locks tree sort `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/locksTreeSort.test.ts` |
 | Selectable sort `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/sortCommands.test.ts` |
 | Copy from lock rows `[VSIX-COPY-LOCK]` | `too_many_cooks_vscode_extension/test/suite/copyLockCommands.test.ts` |
+| Reset agent key `[VSIX-RESET-KEY]` | `too_many_cooks_vscode_extension/test/suite/resetAgentKey.test.ts` |
 | Homepage film `[WEB-VIDEO]` | `website/tests/home-video.spec.js` |

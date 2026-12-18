@@ -19,6 +19,11 @@ import {
 } from './testHelpers';
 import type { TestAPI, TreeItemSnapshot } from '../../src/testApi';
 
+/** A tool result is accepted when it carries neither an `error` nor a DB error `code`. */
+export function accepted(raw: string): boolean {
+  return !raw.includes('"error"') && !raw.includes('"code"');
+}
+
 export interface RegisteredAgent {
   readonly name: string;
   readonly key: string;
@@ -28,7 +33,7 @@ export async function register(label: string): Promise<RegisteredAgent> {
   const api = getTestAPI();
   const name = uniqueName(label);
   const raw = await callToolString(api, 'register', { name });
-  assertOk(!raw.includes('"error"'), `Register ${name} failed: ${raw}`);
+  assertOk(accepted(raw), `Register ${name} failed: ${raw}`);
   const key = extractKeyFromResult(raw);
   assertOk(key.length > 0, `Register ${name} returned empty key`);
   return { key, name };
@@ -63,13 +68,13 @@ export async function waitForMessagesInTree(contents: readonly string[]): Promis
 export async function acquireLock(agent: RegisteredAgent, filePath: string): Promise<void> {
   const api = getTestAPI();
   const raw = await acquireLockToolCall(api, filePath, agent.name, agent.key, `edit-${filePath}`);
-  assertOk(!raw.includes('"error"'), `Acquire ${filePath} by ${agent.name} failed: ${raw}`);
+  assertOk(accepted(raw), `Acquire ${filePath} by ${agent.name} failed: ${raw}`);
 }
 
 /** Renew a lock the agent holds, pushing its expiry out by the full timeout. */
 export async function renewLock(agent: RegisteredAgent, filePath: string): Promise<void> {
   const raw = await callToolString(getTestAPI(), 'lock', { action: 'renew', agent_key: agent.key, agent_name: agent.name, file_path: filePath });
-  assertOk(!raw.includes('"error"'), `Renew ${filePath} by ${agent.name} failed: ${raw}`);
+  assertOk(accepted(raw), `Renew ${filePath} by ${agent.name} failed: ${raw}`);
 }
 
 export async function sendMessage(
@@ -79,7 +84,7 @@ export async function sendMessage(
 ): Promise<void> {
   const api = getTestAPI();
   const raw = await sendMessageToolCall(api, from.name, from.key, toAgentName, content);
-  assertOk(!raw.includes('"error"'), `Send "${content}" from ${from.name} to ${toAgentName} failed: ${raw}`);
+  assertOk(accepted(raw), `Send "${content}" from ${from.name} to ${toAgentName} failed: ${raw}`);
 }
 
 export async function updatePlan(
@@ -89,7 +94,7 @@ export async function updatePlan(
 ): Promise<void> {
   const api = getTestAPI();
   const raw = await updatePlanToolCall(api, agent.name, agent.key, goal, currentTask);
-  assertOk(!raw.includes('"error"'), `Plan for ${agent.name} failed: ${raw}`);
+  assertOk(accepted(raw), `Plan for ${agent.name} failed: ${raw}`);
 }
 
 /** Clock barrier: resolve once the wall clock has moved past `after` (ms). */

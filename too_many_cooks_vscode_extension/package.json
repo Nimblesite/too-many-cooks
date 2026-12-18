@@ -144,6 +144,11 @@
         "icon": "$(list-ordered)"
       },
       {
+        "command": "tooManyCooks.resetAgentKey",
+        "title": "Reset Agent Key (copy new key)…",
+        "category": "Too Many Cooks"
+      },
+      {
         "command": "tooManyCooks.copyLockPath",
         "title": "Copy File Path",
         "category": "Too Many Cooks"
@@ -262,6 +267,11 @@
           "command": "tooManyCooks.copyAgentName",
           "when": "view == tooManyCooksAgents && viewItem == deletableAgent",
           "group": "1_copy@1"
+        },
+        {
+          "command": "tooManyCooks.resetAgentKey",
+          "when": "view == tooManyCooksAgents && viewItem == deletableAgent",
+          "group": "2_actions@2"
         },
         {
           "command": "tooManyCooks.sendMessage",

@@ -8,11 +8,13 @@
 import type { AgentIdentity, AgentPlan, AppState, FileLock, Message } from '../state/types';
 import type { ConnectionMode, ConnectionTarget } from './connectionTypes';
 import { LOCAL_BASE_URL_PREFIX, buildAuthHeaders, buildBaseUrl, ensureStatusOk, fetchWithAuth, postJsonWithAuth } from './storeManagerHelpers';
-import { checkServerAvailable, isRecord } from './httpClient';
+import { checkServerAvailable, isRecord, parseStreamableHttpResponse } from './httpClient';
 import { extractToolResultText, initMcpSession, mcpJsonRpcRequest } from './mcpProtocol';
+import type { AgentRegistration } from '../state/types.gen';
 import type { LogFn } from './logging';
 import type { StatusData } from './statusParser';
 import { Store } from '../state/store';
+import { parseAgentRegistration } from '../state/modelParsers';
 import { parseStatusResponse } from './statusParser';
 import { startAdminEventStream } from './adminEventStream';
 
@@ -246,6 +248,12 @@ export class StoreManager {
   /** [ADMIN-PRUNE] Delete agents idle before `before` and messages created before it. */
   public async pruneInactive(before: number): Promise<void> {
     await this.postAdmin('/admin/prune', { before });
+  }
+
+  /** [VSIX-RESET-KEY] Issue a fresh key for `agentName`; its old key stops working. */
+  public async resetAgentKey(agentName: string): Promise<AgentRegistration> {
+    const text: string = await postJsonWithAuth(`${this.baseUrl}/admin/reset-key`, { agentName }, this.authHeaders);
+    return parseAgentRegistration(parseStreamableHttpResponse(text));
   }
 
   public async sendMessage(fromAgent: string, toAgent: string, content: string): Promise<void> {
