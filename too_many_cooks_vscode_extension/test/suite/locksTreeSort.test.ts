@@ -4,14 +4,15 @@
 import {
   acquireLock,
   expectRows,
+  freshPair,
   lockRows,
-  missingAgent,
   passMillisecond,
-  registerAgents,
   renewLock,
   useLiveServerSuite,
 } from './agentScenario';
-import { assertEqual, resetAndDrainAgents } from './testHelpers';
+import {
+  assertEqual,
+} from './testHelpers';
 
 const LOCK_EARLY = '/sort/zeta-early.ts';
 const LOCK_MIDDLE = '/sort/alpha-middle.ts';
@@ -21,8 +22,7 @@ suite('Locks tree — sorted by expiry', () => {
   useLiveServerSuite();
 
   test('soonest-to-expire lock is first and a renew moves it to the end', async () => {
-    const api = await resetAndDrainAgents();
-    const [owner = missingAgent('owner'), other = missingAgent('other')] = await registerAgents(['lock-sort-a', 'lock-sort-b']);
+    const { api, agents: [owner, other] } = await freshPair(['lock-sort-a', 'lock-sort-b']);
 
     // Acquired in expiry order; paths deliberately NOT alphabetical, so a path sort would fail.
     await acquireLock(owner, LOCK_EARLY);

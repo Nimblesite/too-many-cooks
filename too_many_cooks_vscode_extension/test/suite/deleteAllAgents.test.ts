@@ -15,13 +15,14 @@
 
 import {
   acquireLock,
+  freshTrio,
   missingAgent,
   register,
   registerAgents,
   sendMessage,
   updatePlan,
-  waitForMessagesInTree,
   useLiveServerSuite,
+  waitForMessagesInTree,
 } from './agentScenario';
 import {
   assertAgentsInTree,
@@ -173,11 +174,8 @@ suite('Delete Agent — Referential Integrity (cascade proof)', () => {
   });
 
   test('deleting the recipient of a message removes that message (the exact bug from the user\'s screenshot)', async () => {
-    const api = await resetAndDrainAgents();
-
-    const [sender = missingAgent('sender'), doomed = missingAgent('doomed'),
-      witness = missingAgent('witness')] =
-      await registerAgents(['orphan-sender', 'orphan-doomed-recipient', 'orphan-witness']);
+    const { api, agents: [sender, doomed, witness] } =
+      await freshTrio(['orphan-sender', 'orphan-doomed-recipient', 'orphan-witness']);
 
     for (const content of ORPHAN_MESSAGES) {
       await sendMessage(sender, doomed.name, content);
@@ -212,11 +210,8 @@ suite('Delete Agent — Referential Integrity (cascade proof)', () => {
   });
 
   test('deleteAllAgents wipes every agent, every lock, every plan, and every message in one shot', async () => {
-    const api = await resetAndDrainAgents();
-
     // Stand up a small population with locks, plans, direct + broadcast msgs.
-    const [a = missingAgent('a'), b = missingAgent('b'), c = missingAgent('c')] =
-      await registerAgents(['all-delete-a', 'all-delete-b', 'all-delete-c']);
+    const { api, agents: [a, b, c] } = await freshTrio(['all-delete-a', 'all-delete-b', 'all-delete-c']);
 
     await acquireLock(a, '/all/a1.ts');
     await acquireLock(a, '/all/a2.ts');
