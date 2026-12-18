@@ -33,36 +33,38 @@ export function mockQuickPick(response: string | undefined): void { queueAnswer(
 
 export function mockInputBox(response: string | undefined): void { queueAnswer(inputBoxResponses, response); }
 
+/** Mock that records the shown message and answers from `answers` (or nothing). */
+function recordShown(
+  name: string,
+  shown: string[],
+  answers: (string | undefined)[] | null,
+): (message: string) => Promise<string | undefined> {
+  return async (message: string): Promise<string | undefined> => {
+    shown.push(message);
+    const val = answers?.shift();
+    console.log(`[MOCK] ${name}: ${message} -> ${String(val)}`);
+    return val;
+  };
+}
+
+/** Mock that answers from a queue of canned responses. */
+function answerFrom(name: string, answers: (string | undefined)[]): () => Promise<string | undefined> {
+  return async (): Promise<string | undefined> => {
+    const val = answers.shift();
+    console.log(`[MOCK] ${name} returning: ${String(val)}`);
+    return val;
+  };
+}
+
 export function installDialogMocks(): void {
   if (mocksInstalled) { return; }
 
   setDialogService({
-    showErrorMessage: async (message: string): Promise<string | undefined> => {
-      shownErrorMessages.push(message);
-      console.log(`[MOCK] showErrorMessage: ${message}`);
-      return undefined;
-    },
-    showInformationMessage: async (message: string): Promise<string | undefined> => {
-      shownInformationMessages.push(message);
-      console.log(`[MOCK] showInformationMessage: ${message}`);
-      return undefined;
-    },
-    showInputBox: async (): Promise<string | undefined> => {
-      const val = inputBoxResponses.shift();
-      console.log(`[MOCK] showInputBox returning: ${val}`);
-      return val;
-    },
-    showQuickPick: async (): Promise<string | undefined> => {
-      const val = quickPickResponses.shift();
-      console.log(`[MOCK] showQuickPick returning: ${val}`);
-      return val;
-    },
-    showWarningMessage: async (message: string): Promise<string | undefined> => {
-      shownWarningMessages.push(message);
-      const val = warningMessageResponses.shift();
-      console.log(`[MOCK] showWarningMessage returning: ${val}`);
-      return val;
-    },
+    showErrorMessage: recordShown('showErrorMessage', shownErrorMessages, null),
+    showInformationMessage: recordShown('showInformationMessage', shownInformationMessages, null),
+    showInputBox: answerFrom('showInputBox', inputBoxResponses),
+    showQuickPick: answerFrom('showQuickPick', quickPickResponses),
+    showWarningMessage: recordShown('showWarningMessage', shownWarningMessages, warningMessageResponses),
   });
 
   mocksInstalled = true;
