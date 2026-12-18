@@ -7,22 +7,15 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert";
 
-import { buildBaseUrl, resetServerViaAdmin } from "./support/server_process.js";
-import { type McpHttpClient, clientFactory, type ClientInfo } from "./support/mcp_http.js";
+import { resetServerViaAdmin } from "./support/server_process.js";
+import type { McpHttpClient } from "./support/mcp_http.js";
 import { type SseEventCollector, extractEventType, parseJsonRecord } from "./support/sse.js";
 import { getStringField, isRecord } from "./support/json.js";
-import {
-  bindSpawnedServer,
-  connectAdminEventsStream,
-  eventWaiter,
-  firstStreamEvent,
-  firstStreamEventJson,
-} from "./support/streaming.js";
+import { firstStreamEvent, firstStreamEventJson, streamingSuite } from "./support/streaming.js";
 
-const TEST_PORT = 4043;
-const BASE_URL = buildBaseUrl(TEST_PORT);
 const EVENT_TIMEOUT_MS = 1000;
-const TMP_PREFIX = "/tmp/tmc-streaming-e2e-";
+const STREAMING = streamingSuite({ eventTimeoutMs: EVENT_TIMEOUT_MS, name: "streaming-e2e", port: 4043, tmpPrefix: "/tmp/tmc-streaming-e2e-" });
+const { baseUrl: BASE_URL, connectAdminStream, newMcpClient, waitForEvents } = STREAMING;
 const TEST_FILE_PATH = "/stream/e2e.dart";
 const ROUND_TRIP_FILE_PATH = "/roundtrip/test.dart";
 const SECOND_AGENT = "stream-all-2";
@@ -36,16 +29,10 @@ const EVENT_LOCK_RELEASED = "lock_released";
 const EVENT_PLAN_UPDATED = "plan_updated";
 const EVENT_MESSAGE_SENT = "message_sent";
 
-const ADMIN_CLIENT_INFO: ClientInfo = { name: "streaming-e2e-test", version: "1.0.0" };
-const MCP_CLIENT_INFO: ClientInfo = { name: "streaming-e2e-mcp", version: "1.0.0" };
 
 // ============================================================
 // Helpers
 // ============================================================
-
-/** Opens the admin GET /admin/events notification stream. */
-const connectAdminStream = async (): Promise<SseEventCollector> =>
-  connectAdminEventsStream(BASE_URL, ADMIN_CLIENT_INFO);
 
 /** Registers `name` through `client`; returns the parsed payload. */
 const registerOn = async (
@@ -55,10 +42,6 @@ const registerOn = async (
   parseJsonRecord(await client.callTool("register", { name }));
 
 /** Waits for events with this suite's shorter timeout budget. */
-const waitForEvents = eventWaiter(EVENT_TIMEOUT_MS);
-
-const newMcpClient = clientFactory(BASE_URL, MCP_CLIENT_INFO);
-
 const adminPost = async (
   path: string,
   body: Record<string, unknown>,
@@ -152,7 +135,7 @@ const runStreamedSteps = async (
 };
 
 describe("Streaming E2E - Events Over Streamable HTTP", () => {
-  bindSpawnedServer(TEST_PORT, TMP_PREFIX, BASE_URL);
+  STREAMING.bind();
   let mcpClient: McpHttpClient;
 
   beforeEach(async () => {

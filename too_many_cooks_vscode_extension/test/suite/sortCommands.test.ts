@@ -5,6 +5,9 @@
 import * as vscode from 'vscode';
 import {
   acquireLock,
+  agentRows,
+  expectRows,
+  lockRows,
   missingAgent,
   passMillisecond,
   registerAgents,
@@ -12,7 +15,7 @@ import {
   useLiveServerSuite,
 } from './agentScenario';
 import { runAndAcceptFirst } from './quickPick';
-import { assertEqual, resetAndDrainAgents, waitForCondition } from './testHelpers';
+import { resetAndDrainAgents } from './testHelpers';
 import type { TestAPI, TreeItemSnapshot } from '../../src/testApi';
 
 const SORT_AGENTS = 'tooManyCooks.sortAgents';
@@ -24,23 +27,8 @@ const LOCK_A = '/sortcmd/a-second.ts';
 const MSG_OLD = 'sortcmd-old';
 const MSG_NEW = 'sortcmd-new';
 
-function agentRows(api: TestAPI): readonly string[] {
-  return api.getAgentsTreeSnapshot().map((row: TreeItemSnapshot) => row.label);
-}
-
-function lockRows(api: TestAPI): readonly string[] {
-  return api.getLocksTreeSnapshot().flatMap((category: TreeItemSnapshot) => (category.children ?? []).map((row: TreeItemSnapshot) => row.label));
-}
-
 function messageRows(api: TestAPI): readonly string[] {
   return api.getMessagesTreeSnapshot().flatMap((row: TreeItemSnapshot) => [MSG_OLD, MSG_NEW].filter((marker: string) => (row.description ?? '').includes(marker)));
-}
-
-/** Wait until `rows` shows exactly `expected`, then assert it. */
-async function expectRows(rows: () => readonly string[], expected: readonly string[], label: string): Promise<void> {
-  const want = JSON.stringify(expected);
-  await waitForCondition(() => JSON.stringify(rows()) === want, `${label}: ${want} (got ${JSON.stringify(rows())})`);
-  assertEqual(JSON.stringify(rows()), want, label);
 }
 
 suite('Sort commands — user-selectable order per view', () => {

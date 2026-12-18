@@ -10,6 +10,7 @@ import assert from "node:assert";
 
 import {
   type SpawnedServer,
+  buildBaseUrl,
   killServer,
   spawnServer,
   waitForServer,
@@ -19,6 +20,8 @@ import {
   ADMIN_EVENTS_PATH,
   MCP_PATH,
   SESSION_ID_HEADER,
+  type McpHttpClient,
+  clientFactory,
   initAdminEventsSession,
   type ClientInfo,
 } from "./mcp_http.js";
@@ -99,4 +102,31 @@ export const bindSpawnedServer = (
     killServer(serverProcess);
     if (spawned !== undefined) { removeTree(spawned.workspace); }
   });
+};
+
+/** One spawned-server streaming suite's wiring, built from its port and name. */
+export type StreamingSuite = {
+  readonly baseUrl: string;
+  readonly bind: () => void;
+  readonly connectAdminStream: () => Promise<SseEventCollector>;
+  readonly newMcpClient: () => McpHttpClient;
+  readonly waitForEvents: EventWaiter;
+};
+
+/** Base URL, server lifecycle, admin stream, MCP client factory and event waiter for one suite. */
+export const streamingSuite = (cfg: {
+  readonly eventTimeoutMs: number;
+  readonly name: string;
+  readonly port: number;
+  readonly tmpPrefix: string;
+}): StreamingSuite => {
+  const baseUrl: string = buildBaseUrl(cfg.port);
+  return {
+    baseUrl,
+    bind: (): void => { bindSpawnedServer(cfg.port, cfg.tmpPrefix, baseUrl); },
+    connectAdminStream: async (): Promise<SseEventCollector> =>
+      await connectAdminEventsStream(baseUrl, { name: `${cfg.name}-admin`, version: "1.0.0" }),
+    newMcpClient: clientFactory(baseUrl, { name: `${cfg.name}-mcp`, version: "1.0.0" }),
+    waitForEvents: eventWaiter(cfg.eventTimeoutMs),
+  };
 };

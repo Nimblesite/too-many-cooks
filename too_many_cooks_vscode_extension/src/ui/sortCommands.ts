@@ -24,11 +24,21 @@ interface SortTarget {
   readonly view: SortedView;
 }
 
-function targetFor<T>(base: Pick<SortTarget, 'commandId' | 'refresh' | 'view'>, options: ReadonlyArray<SortOption<T>>): SortTarget {
+/** The key and label of a sort option, whatever rows it compares. */
+type SortLabel = Pick<SortOption<unknown>, 'key' | 'label'>;
+
+/** Each view's Sort… command and its options (first = default). */
+const SORT_VIEWS: ReadonlyArray<{ readonly commandId: string; readonly options: readonly SortLabel[]; readonly view: SortedView }> = [
+  { commandId: 'tooManyCooks.sortAgents', options: AGENT_SORTS, view: 'agents' },
+  { commandId: 'tooManyCooks.sortMessages', options: MESSAGE_SORTS, view: 'messages' },
+  { commandId: 'tooManyCooks.sortLocks', options: LOCK_SORTS, view: 'locks' },
+];
+
+function targetFor(base: Pick<SortTarget, 'commandId' | 'refresh' | 'view'>, options: readonly SortLabel[]): SortTarget {
   return {
     ...base,
-    keys: options.map((option: SortOption<T>): string => { return option.key; }),
-    labels: options.map((option: SortOption<T>): string => { return option.label; }),
+    keys: options.map((option: SortLabel): string => { return option.key; }),
+    labels: options.map((option: SortLabel): string => { return option.label; }),
   };
 }
 
@@ -51,17 +61,11 @@ function registerSortCommand(target: SortTarget, sorts: TreeSorts): vscode.Dispo
   });
 }
 
-/** Providers the sort commands re-render. */
-export interface SortableProviders {
-  readonly agents: { readonly refresh: () => void };
-  readonly locks: { readonly refresh: () => void };
-  readonly messages: { readonly refresh: () => void };
-}
+/** Providers the sort commands re-render, by view. */
+export type SortableProviders = Readonly<Record<SortedView, { readonly refresh: () => void }>>;
 
 export function registerSortCommands(sorts: TreeSorts, providers: SortableProviders): readonly vscode.Disposable[] {
-  return [
-    registerSortCommand(targetFor({ commandId: 'tooManyCooks.sortAgents', refresh: (): void => { providers.agents.refresh(); }, view: 'agents' }, AGENT_SORTS), sorts),
-    registerSortCommand(targetFor({ commandId: 'tooManyCooks.sortMessages', refresh: (): void => { providers.messages.refresh(); }, view: 'messages' }, MESSAGE_SORTS), sorts),
-    registerSortCommand(targetFor({ commandId: 'tooManyCooks.sortLocks', refresh: (): void => { providers.locks.refresh(); }, view: 'locks' }, LOCK_SORTS), sorts),
-  ];
+  return SORT_VIEWS.map(({ commandId, options, view }): vscode.Disposable => {
+    return registerSortCommand(targetFor({ commandId, refresh: (): void => { providers[view].refresh(); }, view }, options), sorts);
+  });
 }

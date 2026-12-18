@@ -27,6 +27,7 @@ import type { ConnectionManager, LocalLaunchSpec } from '../../src/services/conn
 import type { ConnectionTarget } from '../../src/services/connectionTypes';
 import { checkServerAvailable, isRecord } from '../../src/services/httpClient';
 import { removeDir } from '../pure/testSupport';
+import { assertEqual, assertOk, delay } from './testHelpers';
 
 /** Port distinct from the suite's shared 4040 server, so the two never clash. */
 const TEST_PORT: number = 4141;
@@ -64,20 +65,6 @@ const STATUS_KEYS: readonly string[] = ['agents', 'locks', 'plans', 'messages'];
 const TEST_TIMEOUT_MS: number = 60000;
 const DOWN_POLL_TIMEOUT_MS: number = 10000;
 const DOWN_POLL_INTERVAL_MS: number = 100;
-
-function assertOk(value: unknown, message: string): void {
-  if (!value) { throw new Error(`Assertion failed: ${message}`); }
-}
-
-function assertEqual<T>(actual: T, expected: T, message: string): void {
-  if (actual !== expected) {
-    throw new Error(`Assertion failed: ${message} (expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)})`);
-  }
-}
-
-async function delay(ms: number): Promise<void> {
-  await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, ms); });
-}
 
 /** Poll until the server stops responding (proves the spawned child was killed). */
 async function waitForServerDown(baseUrl: string = BASE_URL): Promise<boolean> {

@@ -3,6 +3,7 @@
 
 import {
   acquireLockToolCall,
+  assertEqual,
   assertOk,
   callToolString,
   ensureServerReady,
@@ -16,6 +17,7 @@ import {
   waitForCondition,
   waitForMessageInTree,
 } from './testHelpers';
+import type { TestAPI, TreeItemSnapshot } from '../../src/testApi';
 
 export interface RegisteredAgent {
   readonly name: string;
@@ -109,4 +111,21 @@ export function useLiveServerSuite(): void {
     await api.refreshStatus();
   });
   suiteTeardown(async () => { await safeDisconnect(); });
+}
+
+/** Agent rows in Agents-tree order (labels only). */
+export function agentRows(api: TestAPI): readonly string[] {
+  return api.getAgentsTreeSnapshot().map((row: TreeItemSnapshot) => row.label);
+}
+
+/** Lock rows in File-Locks-tree order (file paths, across categories). */
+export function lockRows(api: TestAPI): readonly string[] {
+  return api.getLocksTreeSnapshot().flatMap((category: TreeItemSnapshot) => (category.children ?? []).map((row: TreeItemSnapshot) => row.label));
+}
+
+/** Wait until `rows()` is exactly `expected`, top to bottom, then assert it. */
+export async function expectRows(rows: () => readonly string[], expected: readonly string[], label: string): Promise<void> {
+  const want = JSON.stringify(expected);
+  await waitForCondition(() => JSON.stringify(rows()) === want, `${label}: ${want} (got ${JSON.stringify(rows())})`);
+  assertEqual(JSON.stringify(rows()), want, label);
 }
