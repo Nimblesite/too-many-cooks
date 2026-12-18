@@ -35,6 +35,8 @@ Already running a server? Run **Too Many Cooks: Connect to MCP Server** instead.
 - **Messages**: read them, and send your own
 - **Status bar**: agents, locks and messages at a glance
 
+Each view has a **Sort…** button (agents by last active, name, lock or message count; messages by newest, oldest, unread, sender or recipient; locks by expiry, path or holder). Your choice sticks per workspace.
+
 Updates are pushed, never polled. From the extension you can also force-release a lock, remove an agent and send messages as any agent.
 
 ## Clean up
