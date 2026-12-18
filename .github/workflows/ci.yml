@@ -17,17 +17,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-lint-test:
-    name: Build, Lint & Test
+  # PR CI phases: build + lint (cached build) -> parallel coverage test jobs on
+  # that build -> coverage gate. Each step is the same make target developers run.
+  build:
+    name: Build & Lint
     runs-on: ubuntu-latest
-    # TIMEOUT EXCEPTION: Full E2E suite spins up MCP server, VSIX, and Playwright; needs more than 10 min.
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           lfs: true
           persist-credentials: false
-
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -37,22 +37,153 @@ jobs:
             too-many-cooks/package-lock.json
             too_many_cooks_vscode_extension/package-lock.json
             website/package-lock.json
-
-      # Same entry points developers run locally — no duplicated steps.
-      # make test computes coverage AND enforces coverage-thresholds.json.
       - name: Install dependencies
-        run: make setup
+        run: make _setup_mcp _setup_vsix _setup_website
 
       - name: Lint
         run: make lint
 
-      - name: Test (fail-fast + coverage gate)
-        uses: coactions/setup-xvfb@b6b4fcfb9f5a895edadc3bc76318fae0ac17c8b3 # v1.0.1
-        with:
-          run: make test
-
       - name: Build
         run: make build
+
+      - name: Pack the build for the test jobs
+        run: >-
+          tar -czf build.tgz
+          too-many-cooks/packages/core/build
+          too-many-cooks/packages/too-many-cooks/build
+          too-many-cooks/packages/too-many-cooks/dataprovider
+          too_many_cooks_vscode_extension/out
+          too_many_cooks_vscode_extension/bin
+          too_many_cooks_vscode_extension/shipwright.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build
+          path: build.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  test-mcp:
+    name: Test MCP server
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: too-many-cooks/package-lock.json
+
+      - run: make _setup_mcp
+      # A tarball keeps the executable bits upload-artifact would drop.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build
+      - name: Unpack the cached build
+        run: tar -xzf build.tgz && rm build.tgz
+
+      - run: make _test_mcp
+      - name: Upload mcp coverage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-mcp
+          path: too-many-cooks/packages/too-many-cooks/coverage/coverage-summary.json
+          if-no-files-found: error
+
+  test-vsix:
+    name: Test VS Code extension
+    needs: build
+    runs-on: ubuntu-latest
+    # TIMEOUT EXCEPTION: the E2E suite boots VS Code and the MCP server per suite.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            too-many-cooks/package-lock.json
+            too_many_cooks_vscode_extension/package-lock.json
+
+      - run: make _setup_mcp _setup_vsix
+      # A tarball keeps the executable bits upload-artifact would drop.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build
+      - name: Unpack the cached build
+        run: tar -xzf build.tgz && rm build.tgz
+
+      - name: E2E + coverage
+        uses: coactions/setup-xvfb@b6b4fcfb9f5a895edadc3bc76318fae0ac17c8b3 # v1.0.1
+        with:
+          run: make _test_vsix
+      - name: Upload vsix coverage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-vsix
+          path: too_many_cooks_vscode_extension/coverage-integration/coverage-summary.json
+          if-no-files-found: error
+
+  test-website:
+    name: Test website
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: website/package-lock.json
+
+      - run: make _setup_website _setup_browsers
+      - run: make _test_website
+      - name: Upload website coverage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-website
+          path: website/coverage/coverage-summary.json
+          if-no-files-found: error
+
+  # The ruleset's required check: one gate over every coverage report.
+  coverage:
+    name: Build, Lint & Test
+    needs: [test-mcp, test-vsix, test-website]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: coverage-mcp
+          path: too-many-cooks/packages/too-many-cooks/coverage
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: coverage-vsix
+          path: too_many_cooks_vscode_extension/coverage-integration
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: coverage-website
+          path: website/coverage
+      - name: Coverage gate (coverage-thresholds.json)
+        run: make _coverage_check
 
   # [SWR-VSIX-PACKAGE] Build, boot and package the per-platform VSIX on all four
   # native runners for every PR, so the release path is proven before a tag.
