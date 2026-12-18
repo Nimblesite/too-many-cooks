@@ -1,4 +1,4 @@
-/// E2E agent streaming test — spawn MCP server, open Streamable HTTP
+/// E2E agent streaming test — spawn MCP server, open Streamable HTTP [EVENTS-PUSH] [EVENTS-NO-POLL]
 /// stream on /mcp for an AGENT session, trigger state changes from
 /// another agent, ASSERT that notifications arrive over the
 /// agent's stream.

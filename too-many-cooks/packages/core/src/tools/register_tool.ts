@@ -1,4 +1,4 @@
-/// Register tool - agent registration and reconnection.
+/// Register tool - agent registration and reconnection. [TOOL-REGISTER] [SESSION-IDENTITY]
 
 import { z } from "zod";
 

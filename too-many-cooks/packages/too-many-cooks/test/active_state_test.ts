@@ -1,4 +1,4 @@
-/// Tests for activate/deactivate agent state.
+/// Tests for activate/deactivate agent state. [CONN-LIFECYCLE] [CONN-ACTIVE]
 
 import { describe, it } from "node:test";
 import assert from "node:assert";

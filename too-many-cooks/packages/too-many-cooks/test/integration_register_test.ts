@@ -1,4 +1,4 @@
-/// Integration tests — register tool reconnect flows (key-only,
+/// Integration tests — register tool reconnect flows (key-only, [TOOL-REGISTER]
 /// name+key rejection, invalid key) and message mark_read.
 
 import { describe, it } from "node:test";

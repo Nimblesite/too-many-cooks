@@ -1,4 +1,4 @@
-/// Plan tool - agent plan management.
+/// Plan tool - agent plan management. [TOOL-PLAN]
 
 import { z } from "zod";
 

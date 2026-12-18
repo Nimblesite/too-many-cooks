@@ -1,5 +1,5 @@
 /**
- * Notification system for push-based updates.
+ * Notification system for push-based updates. [EVENTS-PUSH] [CONN-LIFECYCLE]
  *
  * All events are pushed automatically to every connected client
  * (agents + VSIX). There is no subscribe tool — subscriptions

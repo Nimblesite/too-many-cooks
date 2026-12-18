@@ -1,4 +1,4 @@
-/// Tests for plan tool handler (direct import, not via spawned server).
+/// Tests for plan tool handler (direct import, not via spawned server). [TOOL-PLAN]
 
 import { describe, it } from "node:test";
 import assert from "node:assert";

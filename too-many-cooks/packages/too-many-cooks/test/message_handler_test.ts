@@ -1,4 +1,4 @@
-/// Tests for message tool handler (direct import, not via spawned server).
+/// Tests for message tool handler (direct import, not via spawned server). [TOOL-MESSAGE]
 
 import { describe, it } from "node:test";
 import assert from "node:assert";

@@ -1,4 +1,4 @@
-/// Lock tool - file lock management.
+/// Lock tool - file lock management. [TOOL-LOCK]
 
 import { z } from "zod";
 
