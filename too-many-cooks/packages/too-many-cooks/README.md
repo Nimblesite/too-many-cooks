@@ -18,7 +18,7 @@ npx -y too-many-cooks@latest
 
 It listens on `http://localhost:4040`. Override the port with `TMC_PORT=5050 npx -y too-many-cooks@latest`, and set `TMC_WORKSPACE` to target a specific workspace folder (defaults to `process.cwd()`).
 
-**Or start it from the VSCode extension:** open the Command Palette and run **Too Many Cooks: Choose Connection Mode** → **Start Local Server**. The extension launches the same `npx` server for you.
+**Or start it from the VSCode extension:** open the Command Palette and run **Too Many Cooks: Choose Connection Mode** → **Start Local Server**. The extension runs the server bundled inside it, at the same version as the extension, so it needs no Node.js or `npx`.
 
 ### 2. Connect your agent
 

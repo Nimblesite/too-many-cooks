@@ -13,7 +13,8 @@
     "schema",
     "dataprovider",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "!**/*.tsbuildinfo"
   ],
   "repository": {
     "type": "git",
@@ -27,7 +28,8 @@
     "pretest": "node ../../../scripts/fetch-dataprovider.mjs",
     "test": "node --import tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=../../../bail-reporter.mjs --test-reporter-destination=stderr test/*.ts",
     "pretest:coverage": "node ../../../scripts/fetch-dataprovider.mjs",
-    "test:coverage": "c8 --reporter=text --reporter=html --reporter=lcov --reporter=json-summary --reports-dir=coverage --src=src node --import tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=../../../bail-reporter.mjs --test-reporter-destination=stderr test/*.ts"
+    "test:coverage": "c8 --reporter=text --reporter=html --reporter=lcov --reporter=json-summary --reports-dir=coverage --src=src node --import tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=../../../bail-reporter.mjs --test-reporter-destination=stderr test/*.ts",
+    "prepublishOnly": "node ../../../scripts/publish-guard.mjs"
   },
   "dependencies": {
     "@nimblesite/shipwright-mcp": "^0.11.0",

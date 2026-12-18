@@ -48,6 +48,7 @@ export const createInMemoryDb = (
     adminResetKey: notImplemented,
     adminSendMessage: notImplemented,
     adminReset: notImplemented,
+    adminPrune: notImplemented,
   };
   return { ...base, ...overrides };
 };

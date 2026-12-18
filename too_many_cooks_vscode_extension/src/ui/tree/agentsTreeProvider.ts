@@ -1,44 +1,53 @@
 // TreeDataProvider for agents view.
 
 import * as vscode from 'vscode';
+import { AGENT_SORTS, type TreeSorts, sortOption } from './treeSort';
 import type { AgentDetails, FileLock, Message } from '../../state/types';
 import { AgentTreeItem } from './agentTreeItem';
 import type { LockTiming } from './lockTiming';
+import { MessageTreeItem } from './messageTreeItem';
 import type { StoreManager } from '../../services/storeManager';
 import { StoreTreeProviderBase } from './storeTreeProviderBase';
+import { createMessageItems } from './messagesTreeProvider';
 import { getLockTiming } from './lockTiming';
 import { selectAgentDetails } from '../../state/selectors';
 
-export class AgentsTreeProvider extends StoreTreeProviderBase<AgentTreeItem> {
-  public constructor(storeManager: Readonly<StoreManager>) {
+/** Agents view rows: agent tree items plus message rows under each agent's Messages node. */
+export type AgentsViewItem = AgentTreeItem | MessageTreeItem;
+
+export class AgentsTreeProvider extends StoreTreeProviderBase<AgentsViewItem> {
+  public constructor(storeManager: Readonly<StoreManager>, private readonly sorts: TreeSorts) {
     super(storeManager);
   }
 
  
-  public getChildren(element?: AgentTreeItem): AgentTreeItem[] {
-    const { state }: Readonly<StoreManager> = this.storeManager;
-    const details: readonly AgentDetails[] = selectAgentDetails(state);
-
+  public getChildren(element?: AgentsViewItem): AgentsViewItem[] {
+    const details: readonly AgentDetails[] = selectAgentDetails(this.storeManager.state);
     if (typeof element === 'undefined') {
-      return details.map((detail: Readonly<AgentDetails>): AgentTreeItem => {
-        return createAgentItem(detail);
-      });
+      return [...details].sort(sortOption(AGENT_SORTS, this.sorts.get('agents')).compare).map((detail: Readonly<AgentDetails>): AgentTreeItem => { return createAgentItem(detail); });
     }
-
-    if (element.itemType === 'agent' && typeof element.agentName === 'string') {
-      const found: AgentDetails | undefined = details.find(
-        (detail: Readonly<AgentDetails>): boolean => {
-          return detail.agent.agentName === element.agentName;
-        },
-      );
-      if (typeof found === 'undefined') {
-        return [];
-      }
-      return createAgentChildren(found);
-    }
-
-    return [];
+    if (element instanceof MessageTreeItem) { return []; }
+    const found: AgentDetails | undefined = details.find(
+      (detail: Readonly<AgentDetails>): boolean => { return detail.agent.agentName === element.agentName; },
+    );
+    if (typeof found === 'undefined') { return []; }
+    return agentItemChildren(element, found);
   }
+}
+
+function agentItemChildren(element: Readonly<AgentTreeItem>, detail: Readonly<AgentDetails>): AgentsViewItem[] {
+  switch (element.itemType) {
+    case 'agent': return createAgentChildren(detail);
+    case 'messageSummary': return createMessageItems(agentMessages(detail));
+    default: return [];
+  }
+}
+
+/** [VSIX-AGENT-MESSAGES] Every message the agent sent or received, once each. */
+function agentMessages(detail: Readonly<AgentDetails>): Message[] {
+  const byId: Map<string, Message> = new Map<string, Message>();
+  for (const msg of [...detail.sentMessages, ...detail.receivedMessages]) { byId.set(msg.id, msg); }
+  return [...byId.values()];
 }
 
 function formatCount(count: number, noun: string): string {
@@ -207,7 +216,7 @@ function appendMessageSummaryChild(
   }
   const item: AgentTreeItem = new AgentTreeItem({
     agentName: detail.agent.agentName,
-    collapsibleState: vscode.TreeItemCollapsibleState.None,
+    collapsibleState: vscode.TreeItemCollapsibleState.Collapsed,
     itemType: 'messageSummary',
     label: 'Messages',
   });

@@ -199,7 +199,7 @@ See what each agent is working on, their goals and current tasks.
 
 <h3 style="font-family:'JetBrains Mono',monospace;font-weight:600;">Admin Commands</h3>
 
-Force-release locks, delete agents, reset keys, send messages from the command palette.
+Force-release locks, delete one or all agents, prune inactive agents and old messages, reset an agent's key (the new key is copied for you), and send messages. Every view has a Sort… button, and a right-click copies agent names, messages and lock paths.
 
 </td>
 <td style="width:0.5rem;border:none;"></td>

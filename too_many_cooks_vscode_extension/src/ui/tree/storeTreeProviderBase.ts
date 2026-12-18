@@ -20,6 +20,11 @@ export abstract class StoreTreeProviderBase<TItem extends vscode.TreeItem>
     });
   }
 
+  /** Re-render without a store change, e.g. after the user picks a new sort. */
+  public refresh(): void {
+    this.changeEmitter.fire(null);
+  }
+
   public getTreeItem(element: TItem): vscode.TreeItem {
     return element;
   }

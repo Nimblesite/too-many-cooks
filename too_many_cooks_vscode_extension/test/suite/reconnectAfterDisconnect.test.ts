@@ -5,6 +5,7 @@
 // without attempting to reconnect. The user must manually reconnect.
 // Every action should attempt to reconnect if the server is available.
 
+import { accepted } from './agentScenario';
 import {
   assertOk,
   callToolString,
@@ -60,7 +61,7 @@ suite('Reconnection - auto-reconnect after disconnect', () => {
     //    Currently FAILS: returns {"error":"Not connected"} immediately.
     const result = await callToolString(api, 'status', {});
     assertOk(
-      !result.includes('"error"'),
+      accepted(result),
       `callTool should auto-reconnect and succeed, got: ${result}`,
     );
     assertOk(

@@ -85,6 +85,12 @@
         "icon": "$(clear-all)"
       },
       {
+        "command": "tooManyCooks.pruneInactive",
+        "title": "Prune Inactive Agents & Messages…",
+        "category": "Too Many Cooks",
+        "icon": "$(history)"
+      },
+      {
         "command": "tooManyCooks.copyMessageContent",
         "title": "Copy Message Content",
         "category": "Too Many Cooks"
@@ -117,6 +123,44 @@
       {
         "command": "tooManyCooks.copyAgentName",
         "title": "Copy Agent Name",
+        "category": "Too Many Cooks"
+      },
+      {
+        "command": "tooManyCooks.sortAgents",
+        "title": "Sort Agents…",
+        "category": "Too Many Cooks",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "tooManyCooks.sortMessages",
+        "title": "Sort Messages…",
+        "category": "Too Many Cooks",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "tooManyCooks.sortLocks",
+        "title": "Sort Locks…",
+        "category": "Too Many Cooks",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "tooManyCooks.resetAgentKey",
+        "title": "Reset Agent Key (copy new key)…",
+        "category": "Too Many Cooks"
+      },
+      {
+        "command": "tooManyCooks.copyLockPath",
+        "title": "Copy File Path",
+        "category": "Too Many Cooks"
+      },
+      {
+        "command": "tooManyCooks.copyLockFileName",
+        "title": "Copy File Name",
+        "category": "Too Many Cooks"
+      },
+      {
+        "command": "tooManyCooks.copyLockHolder",
+        "title": "Copy Lock Holder",
         "category": "Too Many Cooks"
       }
     ],
@@ -153,6 +197,26 @@
           "group": "navigation"
         },
         {
+          "command": "tooManyCooks.pruneInactive",
+          "when": "view == tooManyCooksAgents || view == tooManyCooksMessages",
+          "group": "navigation"
+        },
+        {
+          "command": "tooManyCooks.sortAgents",
+          "when": "view == tooManyCooksAgents",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tooManyCooks.sortMessages",
+          "when": "view == tooManyCooksMessages",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tooManyCooks.sortLocks",
+          "when": "view == tooManyCooksLocks",
+          "group": "navigation@9"
+        },
+        {
           "command": "tooManyCooks.deleteAllAgents",
           "when": "view == tooManyCooksAgents",
           "group": "navigation"
@@ -164,6 +228,21 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "tooManyCooks.copyLockPath",
+          "when": "view =~ /^tooManyCooks(Locks|Agents)$/ && viewItem == lock",
+          "group": "1_copy@1"
+        },
+        {
+          "command": "tooManyCooks.copyLockFileName",
+          "when": "view =~ /^tooManyCooks(Locks|Agents)$/ && viewItem == lock",
+          "group": "1_copy@2"
+        },
+        {
+          "command": "tooManyCooks.copyLockHolder",
+          "when": "view =~ /^tooManyCooks(Locks|Agents)$/ && viewItem == lock",
+          "group": "1_copy@3"
+        },
         {
           "command": "tooManyCooks.deleteLock",
           "when": "view == tooManyCooksLocks && viewItem == lock",
@@ -190,6 +269,11 @@
           "group": "1_copy@1"
         },
         {
+          "command": "tooManyCooks.resetAgentKey",
+          "when": "view == tooManyCooksAgents && viewItem == deletableAgent",
+          "group": "2_actions@2"
+        },
+        {
           "command": "tooManyCooks.sendMessage",
           "when": "view == tooManyCooksAgents && viewItem == deletableAgent",
           "group": "2_actions@1"
@@ -201,32 +285,32 @@
         },
         {
           "command": "tooManyCooks.copyMessageContent",
-          "when": "view == tooManyCooksMessages && viewItem == message",
+          "when": "view =~ /^tooManyCooks(Messages|Agents)$/ && viewItem == message",
           "group": "1_copy@1"
         },
         {
           "command": "tooManyCooks.copyMessageAsQuote",
-          "when": "view == tooManyCooksMessages && viewItem == message",
+          "when": "view =~ /^tooManyCooks(Messages|Agents)$/ && viewItem == message",
           "group": "1_copy@2"
         },
         {
           "command": "tooManyCooks.copyMessages",
-          "when": "view == tooManyCooksMessages && viewItem == message",
+          "when": "view =~ /^tooManyCooks(Messages|Agents)$/ && viewItem == message",
           "group": "1_copy@3"
         },
         {
           "command": "tooManyCooks.copyMessageSender",
-          "when": "view == tooManyCooksMessages && viewItem == message",
+          "when": "view =~ /^tooManyCooks(Messages|Agents)$/ && viewItem == message",
           "group": "2_metadata@1"
         },
         {
           "command": "tooManyCooks.copyMessageRecipient",
-          "when": "view == tooManyCooksMessages && viewItem == message",
+          "when": "view =~ /^tooManyCooks(Messages|Agents)$/ && viewItem == message",
           "group": "2_metadata@2"
         },
         {
           "command": "tooManyCooks.copyMessageId",
-          "when": "view == tooManyCooksMessages && viewItem == message",
+          "when": "view =~ /^tooManyCooks(Messages|Agents)$/ && viewItem == message",
           "group": "2_metadata@3"
         }
       ]

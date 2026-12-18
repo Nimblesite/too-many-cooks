@@ -1,7 +1,6 @@
 // Connection target types for the VSIX connection switcher.
 //
-// Spec: tmc-cloud/docs/vsix-connection-switcher-spec.md
-// Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
+// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
 
 /** MCP transport protocol. */
 export type Transport = 'http-streamable' | 'stdio';

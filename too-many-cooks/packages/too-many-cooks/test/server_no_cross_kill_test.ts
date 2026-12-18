@@ -19,6 +19,10 @@ import { STILL_RUNNING, spawnServer, stopAndRemove, stopAndRemoveAll, waitForExi
 const PORT_FOREIGN = 4070;
 const TMP_PREFIX = "/tmp/tmc-nocrosskill-";
 const STEP_ASIDE_TIMEOUT_MS = 10000;
+/** Log text proving the server gave up the port. */
+const STEP_ASIDE_LOG = "stepping aside";
+/** Log text that must only appear once the port is actually bound. */
+const LISTENING_LOG = "Server listening";
 const READY_TIMEOUT_MS = 10000;
 const SENTINEL_READY_MARKER = "LISTENING";
 
@@ -111,5 +115,12 @@ describe("server never kills a foreign process holding its port", () => {
       0,
       "TMC server MUST exit with a non-zero code when it cannot bind the port",
     );
+
+    // [SERVER-PORT-CONFLICT] The log tells the truth: it says it stepped aside
+    // and never claims to be listening (Express 5 calls the listen callback
+    // with the bind error, which used to log "Server listening").
+    const log: string = spawned.stderr.join("");
+    assert.ok(log.includes(STEP_ASIDE_LOG), `stderr MUST say the server stepped aside:\n${log}`);
+    assert.ok(!log.includes(LISTENING_LOG), `stderr MUST NOT claim "${LISTENING_LOG}" when the bind failed:\n${log}`);
   });
 });

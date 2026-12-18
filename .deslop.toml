@@ -5,6 +5,10 @@
 # among them cannot be fixed in place. report_hide keeps them in the analysis
 # and only hides a cluster whose members are ALL generated: hand-written code
 # that duplicates generated code is still reported.
+
+[threshold]
+max_duplication_percent = 1.21
+
 [defaults]
 report_hide = [
   "**/*.gen.ts",

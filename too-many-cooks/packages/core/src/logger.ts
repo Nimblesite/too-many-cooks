@@ -31,6 +31,13 @@ const LOG_LEVEL_NAMES: Record<LogLevel, string> = {
 /** Get display name for a log level. */
 export const logLevelName: (level: LogLevel) => string = (level: LogLevel): string => {return LOG_LEVEL_NAMES[level]};
 
+/** Formats `[LEVEL] message {structuredData}` — the body shared by every log transport. */
+export const formatLogBody: (message: LogMessage) => string = (message: LogMessage): string => {
+  const data: Record<string, unknown> | undefined = message.structuredData;
+  const dataStr: string = data !== undefined && Object.keys(data).length > 0 ? ` ${JSON.stringify(data)}` : "";
+  return `[${logLevelName(message.logLevel)}] ${message.message}${dataStr}`;
+};
+
 /** Log transport function. */
 export type LogFunction = (
   message: LogMessage,

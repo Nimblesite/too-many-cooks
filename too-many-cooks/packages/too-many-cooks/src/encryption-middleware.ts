@@ -228,7 +228,7 @@ const buildPlanMethods = (
 
 /** Admin methods: only adminSendMessage encrypts; the rest are passthroughs. */
 const buildAdminMethods = (db: TooManyCooksDb, currentKey: WorkspaceKey): AdminMethodGroup => {
-  const { adminDeleteAgent, adminDeleteLock, adminReset, adminResetKey } = db;
+  const { adminDeleteAgent, adminDeleteLock, adminPrune, adminReset, adminResetKey } = db;
   return {
     adminDeleteLock,
     adminDeleteAgent,
@@ -237,6 +237,7 @@ const buildAdminMethods = (db: TooManyCooksDb, currentKey: WorkspaceKey): AdminM
       return await db.adminSendMessage(from, to, encrypt(content, currentKey));
     },
     adminReset,
+    adminPrune,
   };
 };
 

@@ -8,6 +8,8 @@ description = Verify all admin endpoints reject invalid input with 400
 ./admin/delete-lock-missing-path.nap
 ./admin/delete-agent-missing-name.nap
 ./admin/reset-key-missing-name.nap
+./admin/prune-missing-before.nap
+./admin/prune-string-before.nap
 
 # Nonexistent resources
 ./admin/delete-lock-nonexistent.nap

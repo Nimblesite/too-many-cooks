@@ -9,6 +9,7 @@ import { runActivationTests, runAuthenticationTests, runRegistrationTests } from
 import { runLockTests } from "./locks.test.js";
 import { runMessageTests } from "./messages.test.js";
 import { runPlanTests } from "./plans.test.js";
+import { runPruneTests } from "./prune.test.js";
 import type { DbFactory } from "./setup.test.js";
 
 /**
@@ -24,4 +25,5 @@ export const runDbContractTests = (createTestDb: DbFactory): void => {
   runPlanTests(createTestDb);
   runActivationTests(createTestDb);
   runAdminTests(createTestDb);
+  runPruneTests(createTestDb);
 };

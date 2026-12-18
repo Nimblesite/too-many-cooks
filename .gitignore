@@ -84,3 +84,6 @@ too-many-cooks/packages/too-many-cooks/dataprovider/
 too-many-cooks/.sea-cache/
 too_many_cooks_vscode_extension/bin/
 too_many_cooks_vscode_extension/shipwright.json
+
+# Factory run state (deadline, log)
+.factory/

@@ -103,9 +103,11 @@ describe("Too Many Cooks MCP Server Integration", () => {
     const filePath = "/src/force_release_test.dart";
     await acquireFor(client, holder, filePath);
 
-    // Agent 1 tries to force release (should work for expired locks only)
+    // Agent 1 tries to force release a FRESH lock: refused, and the lock stays with the holder.
     const json = await callLock(client, "force_release", filePath, releaser);
-    // May fail if lock not expired, but exercises the code path
-    assert.ok("released" in json || "error" in json);
+    assert.strictEqual("released" in json, false, "a live lock must not be force-released");
+    assert.strictEqual(json.error, `Lock not expired, held by ${holder.name}`);
+    const query = await callLock(client, "query", filePath, releaser);
+    assert.strictEqual(query.locked, true, "lock still held after a refused force_release");
   });
 });

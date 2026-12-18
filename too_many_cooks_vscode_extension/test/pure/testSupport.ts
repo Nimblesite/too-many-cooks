@@ -2,6 +2,7 @@
 
 import assert from 'node:assert';
 import { readFileSync, rmSync } from 'node:fs';
+import http from 'node:http';
 import { after, before, describe, it } from 'node:test';
 import { isRecord } from '../../src/services/httpClient';
 import { Store } from '../../src/state/store';
@@ -80,13 +81,25 @@ export function countState(state: AppState, collection: StateCollection): number
   return state[collection].length;
 }
 
+/** Handles one fully-read request on a local test HTTP server. */
+export type TestRequestHandler = (req: http.IncomingMessage, body: string, res: http.ServerResponse) => void;
+
 /**
- * Register the hooks that boot and stop a local test HTTP server.
+ * Boot a local HTTP server on `port` before the suite and close it after.
  * [TEST-HTTP-SERVER] Every HTTP-backed pure suite used to copy this block.
  */
-export function useTestServer(start: () => Promise<void>, stop: () => Promise<void>): void {
-  before(async (): Promise<void> => { await start(); });
-  after(async (): Promise<void> => { await stop(); });
+export function useHttpTestServer(port: number, handle: TestRequestHandler): void {
+  const server: http.Server = http.createServer((req: http.IncomingMessage, res: http.ServerResponse): void => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer): void => { chunks.push(chunk); });
+    req.on('end', (): void => { handle(req, Buffer.concat(chunks).toString(), res); });
+  });
+  before(async (): Promise<void> => {
+    await new Promise<void>((resolve: () => void): void => { server.listen(port, resolve); });
+  });
+  after(async (): Promise<void> => {
+    await new Promise<void>((resolve: () => void): void => { server.close((): void => { resolve(); }); });
+  });
 }
 
 /** A store action case: actions applied to a fresh store, then a count assertion. */

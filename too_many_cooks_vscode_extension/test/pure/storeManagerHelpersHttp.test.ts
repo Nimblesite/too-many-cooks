@@ -1,8 +1,8 @@
 /// Tests for storeManagerHelpers URL/auth/HTTP helpers and httpClient parse failures.
 
-import { describe, it, before, after } from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import http from 'node:http';
+import type http from 'node:http';
 import {
   buildAuthHeaders,
   buildBaseUrl,
@@ -14,6 +14,7 @@ import {
   parseStreamableHttpResponse,
 } from '../../src/services/httpClient';
 import type { CloudTarget } from '../../src/services/connectionTypes';
+import { useHttpTestServer } from './testSupport';
 
 const CLOUD_API_URL = 'https://example.invalid/functions/v1/tmc-api';
 const CLOUD_API_KEY = 'test-api-key';
@@ -42,35 +43,21 @@ function makeCloudTarget(): CloudTarget {
   };
 }
 
-let server: http.Server | null = null;
-
-async function startServer(): Promise<void> {
-  await new Promise<void>((resolve: () => void): void => {
-    server = http.createServer((req: http.IncomingMessage, res: http.ServerResponse): void => {
-      const url: string = req.url ?? '/';
-      if (url === STATUS_PATH && req.method === 'GET') {
-        res.writeHead(200, { 'content-type': 'application/json' });
-        res.end('{"ok":true}');
-        return;
-      }
-      if (url === DELETE_LOCK_PATH && req.method === 'POST') {
-        res.writeHead(200, { 'content-type': 'text/plain' });
-        res.end(DELETE_LOCK_BODY);
-        return;
-      }
-      res.writeHead(404);
-      res.end('not found');
-    });
-    server.listen(LOCAL_SERVER_PORT, (): void => { resolve(); });
-  });
-}
-
-async function stopServer(): Promise<void> {
-  if (server === null) { return; }
-  await new Promise<void>((resolve: () => void): void => {
-    server?.close((): void => { resolve(); });
-  });
-  server = null;
+/** Mock server: routes each request by URL. */
+function handleRequest(req: http.IncomingMessage, _body: string, res: http.ServerResponse): void {
+  const url: string = req.url ?? '/';
+  if (url === STATUS_PATH && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end('{"ok":true}');
+    return;
+  }
+  if (url === DELETE_LOCK_PATH && req.method === 'POST') {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end(DELETE_LOCK_BODY);
+    return;
+  }
+  res.writeHead(404);
+  res.end('not found');
 }
 
 describe('storeManagerHelpers URL and auth helpers', () => {
@@ -90,8 +77,7 @@ describe('storeManagerHelpers URL and auth helpers', () => {
 });
 
 describe('storeManagerHelpers HTTP transport helpers', () => {
-  before(async (): Promise<void> => { await startServer(); });
-  after(async (): Promise<void> => { await stopServer(); });
+  useHttpTestServer(LOCAL_SERVER_PORT, handleRequest);
 
   it('fetchWithAuth injects non-empty headers and reaches the server', async () => {
     const target: CloudTarget = makeCloudTarget();

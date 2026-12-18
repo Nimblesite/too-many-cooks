@@ -5,10 +5,7 @@
 
 import type { MessageHeader } from "too-many-cooks-core";
 
-/** Type guard: value is a plain object (Record<string, unknown>). */
-export const isRecord: (val: unknown) => val is Record<string, unknown> = (
-  val: unknown
-): val is Record<string, unknown> => typeof val === "object" && val !== null && !Array.isArray(val);
+export { isRecord } from "too-many-cooks-core";
 
 /// [STATUS-BOUNDED] Issues #41/#42: parse a message header (no body) from a
 /// raw row/JSON. Never reads `content`.

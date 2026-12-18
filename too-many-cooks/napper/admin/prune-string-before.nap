@@ -1,0 +1,21 @@
+[meta]
+name = Prune Non-Numeric Before
+description = [ADMIN-PRUNE] Verify 400 when before is not a number
+
+[vars]
+baseUrl = http://localhost:4040
+
+[request]
+method = POST
+url = {{baseUrl}}/admin/prune
+
+[request.headers]
+Content-Type = application/json
+
+[request.body]
+"""
+{"before":"yesterday"}
+"""
+
+[assert]
+status = 400

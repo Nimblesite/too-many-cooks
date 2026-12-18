@@ -20,3 +20,7 @@ export const ERR_VALIDATION: string = "VALIDATION";
 
 /** Error code for database errors. */
 export const ERR_DATABASE: string = "DATABASE";
+
+/** Type guard: value is a plain object (Record<string, unknown>). */
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);

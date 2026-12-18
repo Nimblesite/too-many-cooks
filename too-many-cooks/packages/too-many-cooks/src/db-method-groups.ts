@@ -33,5 +33,5 @@ export type PlanMethodGroup = Pick<TooManyCooksDb, "getPlan" | "listPlans" | "up
 /** Admin methods. */
 export type AdminMethodGroup = Pick<
   TooManyCooksDb,
-  "adminDeleteAgent" | "adminDeleteLock" | "adminReset" | "adminResetKey" | "adminSendMessage"
+  "adminDeleteAgent" | "adminDeleteLock" | "adminPrune" | "adminReset" | "adminResetKey" | "adminSendMessage"
 >;

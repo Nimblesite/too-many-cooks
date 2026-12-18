@@ -13,7 +13,7 @@ import {
   LogLevel,
   createLoggerWithContext,
   createLoggingContext,
-  logLevelName,
+  formatLogBody,
   logTransport,
 } from "./logger.js";
 import type { EventPushFn, EventPushToAgentFn, NotificationEmitter } from "./notifications.js";
@@ -154,11 +154,5 @@ const logToConsole: (message: LogMessage, minimumLogLevel: LogLevel) => void = (
   minimumLogLevel: LogLevel,
 ): void => {
   if (message.logLevel < minimumLogLevel) {return;}
-  const level: string = logLevelName(message.logLevel);
-  const data: Record<string, unknown> | undefined = message.structuredData;
-  const dataStr: string =
-    data !== undefined && Object.keys(data).length > 0
-      ? ` ${JSON.stringify(data)}`
-      : "";
-  console.error(`${LOG_PREFIX} [${level}] ${message.message}${dataStr}`);
+  console.error(`${LOG_PREFIX} ${formatLogBody(message)}`);
 };

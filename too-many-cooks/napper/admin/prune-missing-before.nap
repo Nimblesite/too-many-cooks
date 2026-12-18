@@ -1,0 +1,21 @@
+[meta]
+name = Prune Missing Before
+description = [ADMIN-PRUNE] Verify 400 when before is missing
+
+[vars]
+baseUrl = http://localhost:4040
+
+[request]
+method = POST
+url = {{baseUrl}}/admin/prune
+
+[request.headers]
+Content-Type = application/json
+
+[request.body]
+"""
+{}
+"""
+
+[assert]
+status = 400

@@ -13,44 +13,26 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 
-import { buildBaseUrl, resetServerViaAdmin } from './support/server_process.js';
-import { clientFactory, type ClientInfo } from './support/mcp_http.js';
-import { type SseEventCollector, extractEventType } from './support/sse.js';
-import {
-  bindSpawnedServer,
-  connectAdminEventsStream,
-  eventWaiter,
-  firstStreamEvent,
-} from './support/streaming.js';
+import { resetServerViaAdmin } from './support/server_process.js';
+import { extractEventType } from './support/sse.js';
+import { firstStreamEvent, streamingSuite } from './support/streaming.js';
 
-const TEST_PORT = 4047;
-const BASE_URL = buildBaseUrl(TEST_PORT);
 const EVENT_TIMEOUT_MS = 2000;
-const TMP_PREFIX = '/tmp/tmc-admin-reset-stream-';
+const STREAMING = streamingSuite({ eventTimeoutMs: EVENT_TIMEOUT_MS, name: 'admin-reset-stream', port: 4047, tmpPrefix: '/tmp/tmc-admin-reset-stream-' });
+const { baseUrl: BASE_URL, connectAdminStream, newMcpClient, waitForEvents } = STREAMING;
 const EVENT_AGENT_REGISTERED = 'agent_registered';
 
-const ADMIN_CLIENT_INFO: ClientInfo = { name: 'admin-reset-stream-test', version: '1.0.0' };
-const MCP_CLIENT_INFO: ClientInfo = { name: 'admin-reset-mcp', version: '1.0.0' };
 
 // ============================================================
 // Helpers
 // ============================================================
-
-/** Opens the admin GET /admin/events notification stream. */
-const connectAdminStream = async (): Promise<SseEventCollector> =>
-  connectAdminEventsStream(BASE_URL, ADMIN_CLIENT_INFO);
-
-/** Waits for events with this suite's timeout budget. */
-const waitForEvents = eventWaiter(EVENT_TIMEOUT_MS);
-
-const newMcpClient = clientFactory(BASE_URL, MCP_CLIENT_INFO);
 
 // ============================================================
 // Tests
 // ============================================================
 
 describe('admin_reset_stream_test', () => {
-  bindSpawnedServer(TEST_PORT, TMP_PREFIX, BASE_URL);
+  STREAMING.bind();
 
   it('admin stream receives events AFTER /admin/reset', async () => {
     // 1. Open admin stream (like VSIX does on connect)

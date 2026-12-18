@@ -9,6 +9,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { TooManyCooksDb } from "./db-interface.js";
 import type { Result } from "./result.js";
+import { isRecord } from "./types.js";
 import { optionalString } from "./tools/tool_utils.js";
 import type { AgentIdentity, AgentPlan, AgentRegistration, DbError, FileLock, Message } from "./types.gen.js";
 import {
@@ -22,6 +23,19 @@ import {
 
 /** Logger name for admin push events. */
 const ADMIN_LOGGER_NAME: string = "too-many-cooks-admin";
+
+/** [ADMIN-PRUNE] Route, body field and push event for pruning. */
+const PRUNE_PATH: string = "/admin/prune";
+const PRUNE_BEFORE_FIELD: string = "before";
+const PRUNE_EVENT: string = "state_pruned";
+
+/** Push events for reset and admin-sent messages. */
+const RESET_EVENT: string = "state_reset";
+const MESSAGE_SENT_EVENT: string = "message_sent";
+
+/** HTTP status codes used by admin routes. */
+const HTTP_BAD_REQUEST: number = 400;
+const HTTP_SERVER_ERROR: number = 500;
 
 /** Admin event hub - manages Streamable HTTP transports for pushing real-time events to the VSIX. */
 export type AdminEventHub = {
@@ -55,10 +69,6 @@ const sendToServer = async (
     transports.delete(key);
   }
 };
-
-/** Type guard for a plain object record. */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Helper to safely extract body as Record. */
 const extractBody = (req: Request): Record<string, unknown> => {
@@ -110,7 +120,7 @@ const sendDbError = (res: Response, code: number, error: DbError): void => {
 const requireStringField = (res: Response, body: Record<string, unknown>, field: string): string | null => {
   const value: string | null = optionalString(body, field);
   if (value === null) {
-    sendError(res, 400, `${field} required`);
+    sendError(res, HTTP_BAD_REQUEST, `${field} required`);
   }
   return value;
 };
@@ -185,7 +195,7 @@ const registerDeleteRoute = (
       hub.pushEvent(event, payload(value));
       res.send(JSON.stringify({ deleted: true }));
     } else {
-      sendDbError(res, 400, result.error);
+      sendDbError(res, HTTP_BAD_REQUEST, result.error);
     }
   });
 };
@@ -199,7 +209,7 @@ const registerResetKeyRoute = (app: Express, db: TooManyCooksDb): void => {
     if (result.ok) {
       res.send(JSON.stringify(agentRegistrationToJson(result.value)));
     } else {
-      sendDbError(res, 400, result.error);
+      sendDbError(res, HTTP_BAD_REQUEST, result.error);
     }
   });
 };
@@ -212,19 +222,19 @@ const registerSendMessageRoute = (app: Express, db: TooManyCooksDb, hub: AdminEv
     const toAgent: string | null = optionalString(body, "toAgent");
     const content: string | null = optionalString(body, "content");
     if (fromAgent === null || toAgent === null || content === null) {
-      sendError(res, 400, "fromAgent, toAgent, content required");
+      sendError(res, HTTP_BAD_REQUEST, "fromAgent, toAgent, content required");
       return;
     }
     const result: Result<string, DbError> = await db.adminSendMessage(fromAgent, toAgent, content);
     if (result.ok) {
-      hub.pushEvent("message_sent", {
+      hub.pushEvent(MESSAGE_SENT_EVENT, {
         from_agent: fromAgent,
         to_agent: toAgent,
         message_id: result.value,
       });
       res.send(JSON.stringify({ sent: true, message_id: result.value }));
     } else {
-      sendDbError(res, 400, result.error);
+      sendDbError(res, HTTP_BAD_REQUEST, result.error);
     }
   });
 };
@@ -234,11 +244,29 @@ const registerResetRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventHub
   app.post("/admin/reset", async (_req: Request, res: Response) => {
     const result: Result<void, DbError> = await db.adminReset();
     if (result.ok) {
-      hub.pushEvent("state_reset", {});
+      hub.pushEvent(RESET_EVENT, {});
       res.send(JSON.stringify({ reset: true }));
     } else {
-      sendDbError(res, 500, result.error);
+      sendDbError(res, HTTP_SERVER_ERROR, result.error);
     }
+  });
+};
+
+/** [ADMIN-PRUNE] Register POST /admin/prune route. */
+const registerPruneRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventHub): void => {
+  app.post(PRUNE_PATH, async (req: Request, res: Response) => {
+    const before: unknown = extractBody(req)[PRUNE_BEFORE_FIELD];
+    if (typeof before !== "number" || !Number.isFinite(before)) {
+      sendError(res, HTTP_BAD_REQUEST, `${PRUNE_BEFORE_FIELD} required`);
+      return;
+    }
+    const result: Result<void, DbError> = await db.adminPrune(before);
+    if (!result.ok) {
+      sendDbError(res, HTTP_SERVER_ERROR, result.error);
+      return;
+    }
+    hub.pushEvent(PRUNE_EVENT, { before });
+    res.send(JSON.stringify({ pruned: true }));
   });
 };
 
@@ -251,4 +279,5 @@ export const registerAdminRoutes = (app: Express, db: TooManyCooksDb, hub: Admin
   registerResetKeyRoute(app, db);
   registerSendMessageRoute(app, db, hub);
   registerResetRoute(app, db, hub);
+  registerPruneRoute(app, db, hub);
 };

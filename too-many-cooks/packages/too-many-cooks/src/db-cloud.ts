@@ -87,6 +87,7 @@ const EP_ADMIN_DELETE_AGENT: string = "adminDeleteAgent";
 const EP_ADMIN_RESET_KEY: string = "adminResetKey";
 const EP_ADMIN_SEND_MESSAGE: string = "adminSendMessage";
 const EP_ADMIN_RESET: string = "adminReset";
+const EP_ADMIN_PRUNE: string = "adminPrune";
 
 /** API response shape matching Result<T, DbError>. */
 type ApiResponse = {
@@ -261,6 +262,8 @@ const buildAdminMethods = (call: ApiCaller): AdminMethodGroup => ({
   adminSendMessage: async (fromAgent: string, toAgent: string, content: string): Promise<Result<string, DbError>> =>
     await callExtract(call, EP_ADMIN_SEND_MESSAGE, { fromAgent, toAgent, content }, extractString),
   adminReset: async (): Promise<Result<void, DbError>> => await callExtract(call, EP_ADMIN_RESET, {}, extractVoid),
+  adminPrune: async (before: number): Promise<Result<void, DbError>> =>
+    await callExtract(call, EP_ADMIN_PRUNE, { before }, extractVoid),
 });
 
 /** Create a cloud-backed TooManyCooksDb that calls the Edge Function. */

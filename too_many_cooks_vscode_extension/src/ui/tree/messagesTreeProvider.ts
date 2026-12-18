@@ -1,6 +1,7 @@
 // TreeDataProvider for messages view.
 
 import * as vscode from 'vscode';
+import { type Comparator, MESSAGE_SORTS, type TreeSorts, sortOption } from './treeSort';
 import { getRelativeTime, getRelativeTimeShort } from './relativeTime';
 import type { Message } from '../../state/types';
 import { MessageTreeItem } from './messageTreeItem';
@@ -9,7 +10,7 @@ import { StoreTreeProviderBase } from './storeTreeProviderBase';
 import { selectMessages } from '../../state/selectors';
 
 export class MessagesTreeProvider extends StoreTreeProviderBase<MessageTreeItem> {
-  public constructor(storeManager: Readonly<StoreManager>) {
+  public constructor(storeManager: Readonly<StoreManager>, private readonly sorts: TreeSorts) {
     super(storeManager);
   }
 
@@ -25,19 +26,21 @@ export class MessagesTreeProvider extends StoreTreeProviderBase<MessageTreeItem>
       return [new MessageTreeItem('No messages', vscode.TreeItemCollapsibleState.None, null)];
     }
 
-    const sorted: Message[] = [...allMessages].sort(
-      (msgA: Readonly<Message>, msgB: Readonly<Message>): number => {
-        return msgB.createdAt - msgA.createdAt;
-      },
-    );
-
-    return sorted.map((msg: Readonly<Message>): MessageTreeItem => {
-      return createMessageItem(msg);
-    });
+    return createMessageItems(allMessages, sortOption(MESSAGE_SORTS, this.sorts.get('messages')).compare);
   }
 }
 
-function createMessageItem(msg: Readonly<Message>): MessageTreeItem {
+/** [VSIX-SORT] Sorted message rows (default newest first); shared by the Messages view and agent Messages nodes. */
+export function createMessageItems(
+  messages: readonly Message[],
+  compare: Comparator<Message> = sortOption(MESSAGE_SORTS, null).compare,
+): MessageTreeItem[] {
+  return [...messages]
+    .sort(compare)
+    .map((msg: Readonly<Message>): MessageTreeItem => { return createMessageItem(msg); });
+}
+
+export function createMessageItem(msg: Readonly<Message>): MessageTreeItem {
   let target: string;
   if (msg.toAgent === '*') {
     target = 'all';
