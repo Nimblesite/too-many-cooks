@@ -9,6 +9,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { TooManyCooksDb } from "./db-interface.js";
 import type { Result } from "./result.js";
+import { isRecord } from "./types.js";
 import { optionalString } from "./tools/tool_utils.js";
 import type { AgentIdentity, AgentPlan, AgentRegistration, DbError, FileLock, Message } from "./types.gen.js";
 import {
@@ -64,10 +65,6 @@ const sendToServer = async (
     transports.delete(key);
   }
 };
-
-/** Type guard for a plain object record. */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Helper to safely extract body as Record. */
 const extractBody = (req: Request): Record<string, unknown> => {
