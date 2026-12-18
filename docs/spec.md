@@ -328,7 +328,7 @@ Right-clicking an agent offers **Reset Agent Key (copy new key)…**. A modal co
 
 The Agents view title bar has a **Prune Inactive** button (`tooManyCooks.pruneInactive`). It needs no typing:
 
-1. A quick pick offers fixed idle windows (1 hour, 6 hours, 1 day, 1 week). Each option shows how many agents and messages it would remove.
+1. A quick pick offers fixed idle windows (1 hour, 6 hours, 1 day, 1 week). Each option shows how many agents and messages it would remove, using the same rule as `[ADMIN-PRUNE]`. Disconnected agents are not listed in `/admin/status`, so they are removed without being counted.
 2. A modal confirm repeats the counts. Cancelling either step changes nothing.
 3. On confirm the VSIX calls `/admin/prune` (`[ADMIN-PRUNE]`) with `before = now - window` and reports the result.
 
@@ -385,7 +385,7 @@ Admin operations are exposed as REST endpoints on the server, **not** as MCP too
 
 `before` is an epoch-ms cutoff. In one transaction the server:
 
-1. Deletes every identity whose `last_active < before`, except the `*` broadcast sentinel. The schema's `ON DELETE CASCADE` foreign keys remove that agent's locks, plans, message reads and every message it sent or received. Nothing is deleted by hand, so a dropped FK breaks the contract tests.
+1. Deletes every identity whose `last_active < before`, except the `*` broadcast sentinel and any agent that a message with `created_at >= before` was sent by or to. A prune therefore never loses a message newer than the cutoff; an idle agent that a recent message refers to is kept. The schema's `ON DELETE CASCADE` foreign keys remove that agent's locks, plans, message reads and every message it sent or received. Nothing is deleted by hand, so a dropped FK breaks the contract tests.
 2. Deletes every remaining message whose `created_at < before`, even between agents that are still active.
 
 A non-numeric `before` is a 400. On success it pushes `state_pruned` and returns `{ "pruned": true }`.

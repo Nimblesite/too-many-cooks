@@ -37,15 +37,15 @@ interface PruneCounts {
   readonly messages: number;
 }
 
-/** Mirror the server's [ADMIN-PRUNE] rule: idle agents, plus messages that are old or cascade with them. */
+/** Mirror the server's [ADMIN-PRUNE] rule: messages older than the cutoff, plus idle
+ *  agents that no newer message refers to (so pruning never loses a newer message). */
 export function countPrunable(state: Readonly<AppState>, before: number): PruneCounts {
-  const stale: ReadonlySet<string> = new Set(state.agents
-    .filter((agent: Readonly<AgentIdentity>): boolean => { return agent.lastActive < before; })
-    .map((agent: Readonly<AgentIdentity>): string => { return agent.agentName; }));
-  const messages: number = state.messages.filter((msg: Readonly<Message>): boolean => {
-    return msg.createdAt < before || stale.has(msg.fromAgent) || stale.has(msg.toAgent);
+  const kept: readonly Message[] = state.messages.filter((msg: Readonly<Message>): boolean => { return msg.createdAt >= before; });
+  const referenced: ReadonlySet<string> = new Set(kept.flatMap((msg: Readonly<Message>): readonly string[] => { return [msg.fromAgent, msg.toAgent]; }));
+  const agents: number = state.agents.filter((agent: Readonly<AgentIdentity>): boolean => {
+    return agent.lastActive < before && !referenced.has(agent.agentName);
   }).length;
-  return { agents: stale.size, messages };
+  return { agents, messages: state.messages.length - kept.length };
 }
 
 export function describeCounts(counts: Readonly<PruneCounts>): string {

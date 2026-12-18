@@ -25,6 +25,13 @@ const OLD_MESSAGES: readonly string[] = ["stale-to-live", "live-to-stale", "old-
 /** Message created after the cutoff between live agents; must survive. */
 const NEW_MESSAGE: string = "new-live-chatter";
 
+/** Unregistered recipient: auto-created by its first (old) admin message, never active. */
+const GHOST_PEER: string = "ghost-peer";
+
+/** Messages created after the cutoff to idle recipients; both must survive. */
+const NEW_TO_STALE: string = "new-to-stale";
+const NEW_TO_GHOST: string = "new-to-ghost";
+
 /** Broadcast sent after the prune proves the `*` sentinel survived. */
 const POST_PRUNE_BROADCAST: string = "post-prune-broadcast";
 
@@ -128,6 +135,23 @@ export const runPruneTests = (createTestDb: DbFactory): void => {
       assert.deepStrictEqual(await agentNames(inst), ["live", "live2"]);
       assert.deepStrictEqual(await messageContents(inst), [NEW_MESSAGE]);
       await assertLiveKept(inst, agents);
+    });
+
+    it("adminPrune never cascades away a message newer than the cutoff", async (): Promise<void> => {
+      const inst: DbInstance = getInst();
+      const idle: AgentRegistration = await registerAgent(inst, "idle");
+      const active: AgentRegistration = await registerAgent(inst, "active");
+      unwrap(await inst.db.adminSendMessage(active.agentName, GHOST_PEER, "old-to-ghost"));
+      const cutoff: number = Date.now();
+      await passCutoff(cutoff);
+      await send(inst, active, idle.agentName, NEW_TO_STALE);
+      unwrap(await inst.db.adminSendMessage(active.agentName, GHOST_PEER, NEW_TO_GHOST));
+
+      assertOk(await inst.db.adminPrune(cutoff + 1));
+
+      assert.deepStrictEqual(await messageContents(inst), [NEW_TO_GHOST, NEW_TO_STALE]);
+      assertOk(await inst.db.authenticate(idle.agentName, idle.agentKey));
+      assertOk(await inst.db.authenticate(active.agentName, active.agentKey));
     });
   });
 };

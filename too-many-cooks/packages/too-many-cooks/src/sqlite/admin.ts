@@ -42,8 +42,11 @@ const SQL_RELEASE_AGENT_LOCKS: string = "DELETE FROM locks WHERE agent_name = ?"
 /** Admin: rotate an agent's key. */
 const SQL_UPDATE_AGENT_KEY: string = "UPDATE identity SET agent_key = ?, last_active = ? WHERE agent_name = ?";
 
-/** [ADMIN-PRUNE] Delete idle agents; FK cascade removes their locks, plans and messages. */
-const SQL_PRUNE_AGENTS: string = "DELETE FROM identity WHERE last_active < ? AND agent_name <> ?";
+/** [ADMIN-PRUNE] Delete idle agents no message at/after the cutoff refers to; FK cascade
+ *  removes their locks, plans and (older) messages, so no newer message is ever lost. */
+const SQL_PRUNE_AGENTS: string = `DELETE FROM identity WHERE last_active < ? AND agent_name <> ?
+  AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.created_at >= ?
+    AND (m.from_agent = identity.agent_name OR m.to_agent = identity.agent_name))`;
 
 /** [ADMIN-PRUNE] Delete messages older than the cutoff, whoever sent them. */
 const SQL_PRUNE_MESSAGES: string = "DELETE FROM messages WHERE created_at < ?";
@@ -130,7 +133,7 @@ const adminReset = (db: Database.Database, log: Logger): Result<void, DbError> =
 const adminPrune = (db: Database.Database, log: Logger, before: number): Result<void, DbError> =>
   attempt((): Result<void, DbError> => {
     db.transaction((): void => {
-      const agents: Database.RunResult = db.prepare(SQL_PRUNE_AGENTS).run(before, BROADCAST_RECIPIENT);
+      const agents: Database.RunResult = db.prepare(SQL_PRUNE_AGENTS).run(before, BROADCAST_RECIPIENT, before);
       const messages: Database.RunResult = db.prepare(SQL_PRUNE_MESSAGES).run(before);
       log.warn(`Admin pruned ${String(agents.changes)} agents, ${String(messages.changes)} more messages before ${String(before)}`);
     })();
