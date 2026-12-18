@@ -85,6 +85,17 @@ suite('Sort commands — user-selectable order per view', () => {
     const senderOrder = amy.name.localeCompare(zed.name) < 0 ? [MSG_NEW, MSG_OLD] : [MSG_OLD, MSG_NEW];
     await expectRows(() => messageRows(api), senderOrder, 'messages by sender');
 
+    // Recipient: MSG_OLD went to amy, MSG_NEW to zed.
+    await vscode.commands.executeCommand(SORT_MESSAGES, 'recipient');
+    const recipientOrder = amy.name.localeCompare(zed.name) < 0 ? [MSG_OLD, MSG_NEW] : [MSG_NEW, MSG_OLD];
+    await expectRows(() => messageRows(api), recipientOrder, 'messages by recipient');
+    // Unread first: both are unread, so the newest-first tie-break decides.
+    await vscode.commands.executeCommand(SORT_MESSAGES, 'unread');
+    await expectRows(() => messageRows(api), [MSG_NEW, MSG_OLD], 'unread first, ties newest first');
+    // Message count: each agent sent one and received one, so the name tie-break decides.
+    await vscode.commands.executeCommand(SORT_AGENTS, 'messages');
+    await expectRows(() => agentRows(api), byName, 'equal message counts fall back to name');
+
     // Back to the defaults — agents via the real quick pick: Enter on its first row (Last active).
     await vscode.commands.executeCommand(SORT_AGENTS, 'name');
     await expectRows(() => agentRows(api), byName, 'agents by name again');
