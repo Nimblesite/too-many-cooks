@@ -127,21 +127,21 @@ describe("Types", () => {
         reason: undefined,
         version: 1,
       },
-      error: undefined,
+      error: null,
     };
     assert.strictEqual(result.acquired, true);
     assert.notStrictEqual(result.lock, undefined);
-    assert.strictEqual(result.error, undefined);
+    assert.strictEqual(result.error, null);
   });
 
   it("LockResult acquired false with error", () => {
     const result = {
       acquired: false,
-      lock: undefined,
+      lock: null,
       error: "Lock held by another agent",
     };
     assert.strictEqual(result.acquired, false);
-    assert.strictEqual(result.lock, undefined);
+    assert.strictEqual(result.lock, null);
     assert.strictEqual(result.error, "Lock held by another agent");
   });
 
@@ -152,13 +152,13 @@ describe("Types", () => {
       toAgent: "agent2",
       content: "Hello!",
       createdAt: 1000,
-      readAt: undefined,
+      readAt: null,
     };
     assert.strictEqual(msg.id, "msg-123");
     assert.strictEqual(msg.fromAgent, "agent1");
     assert.strictEqual(msg.toAgent, "agent2");
     assert.strictEqual(msg.content, "Hello!");
-    assert.strictEqual(msg.readAt, undefined);
+    assert.strictEqual(msg.readAt, null);
   });
 
   it("Message with readAt", () => {

@@ -4,7 +4,6 @@
 
 export * from "./result.js";
 export * from "./logger.js";
-export * from "./types.gen.js";
 export * from "./types.js";
 export * from "./config.js";
 export * from "./mcp-types.js";

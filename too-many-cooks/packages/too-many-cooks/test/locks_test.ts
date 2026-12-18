@@ -76,7 +76,7 @@ describe("locks", () => {
     assert.strictEqual(acquiredLock.filePath, "/path/to/file.dart");
     assert.strictEqual(acquiredLock.agentName, agentName);
     assert.strictEqual(acquiredLock.reason, "editing");
-    assert.strictEqual(lockResult.error, undefined);
+    assert.strictEqual(lockResult.error, null);
   });
 
   it("acquireLock fails when held by another agent", async () => {
@@ -87,7 +87,7 @@ describe("locks", () => {
     await acquireFor(db, "/contested/file.dart", { agentName, agentKey });
     const lockResult = await acquireFor(db, "/contested/file.dart", reg2);
     assert.strictEqual(lockResult.acquired, false);
-    assert.strictEqual(lockResult.lock, undefined);
+    assert.strictEqual(lockResult.lock, null);
     const denial = assertNonNullish(lockResult.error, "denied acquire must explain why");
     assert.ok(denial.includes("Held by"));
   });

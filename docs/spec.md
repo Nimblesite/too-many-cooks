@@ -107,7 +107,7 @@ Stale-lock recovery is mandatory: a server that was `SIGKILL`ed leaves a lock be
 
 ### `[SERVER-ROUTE-SESSIONS]` — One session plumbing for `/mcp` and `/admin/events`
 
-Both Streamable HTTP endpoints share one implementation (`bin/session_routes.ts`). Each `initialize` creates a transport keyed by its session ID. Later requests must carry a known `mcp-session-id`. Closing a transport removes it from its session map.
+Both Streamable HTTP endpoints share one implementation (`too-many-cooks/packages/too-many-cooks/bin/session_routes.ts`). Each `initialize` creates a transport keyed by its session ID. Later requests must carry a known `mcp-session-id`. Closing a transport removes it from its session map.
 
 ### `[SESSION-LIFECYCLE]` — Session edge cases on the wire
 
@@ -130,7 +130,7 @@ Defense in depth: even one un-guarded write to a dead pipe must not be able to s
 
 ## Database Schema (DataProvider — SQLite) [DB-MIGRATE]
 
-Schema defined in `packages/too-many-cooks/schema/tmc-schema.yaml` — the single source of truth. **No hand-written DDL.** On startup the server runs the bundled [DataProviderMigrate](https://dataprovider.tech/docs/migrations/) CLI (pinned in `scripts/dataprovider-version`, fetched and SHA256-verified by `scripts/fetch-dataprovider.mjs`, shipped in the npm package under `dataprovider/<platform>-<arch>/`). It diffs the live DB against the YAML and applies only the difference, so a fresh DB is created and drift is repaired in place. The binary is spawned by absolute path — no npx, no PATH lookup. If migration still fails, the DB file is deleted and recreated (no legacy DB support).
+Schema defined in `too-many-cooks/packages/too-many-cooks/schema/tmc-schema.yaml` — the single source of truth. **No hand-written DDL.** On startup the server runs the bundled [DataProviderMigrate](https://dataprovider.tech/docs/migrations/) CLI (pinned in `scripts/dataprovider-version`, fetched and SHA256-verified by `scripts/fetch-dataprovider.mjs`, shipped in the npm package under `dataprovider/<platform>-<arch>/`). It diffs the live DB against the YAML and applies only the difference, so a fresh DB is created and drift is repaired in place. The binary is spawned by absolute path — no npx, no PATH lookup. If migration still fails, the DB file is deleted and recreated (no legacy DB support).
 
 > The same schema runs on SQLite and PostgreSQL.
 
@@ -310,7 +310,7 @@ Every tree view renders in a **defined, deterministic order** — never raw inse
 | Messages | **`createdAt` descending** (newest first) | oldest first, unread first, sender, recipient | `id` |
 | Locks / files | **`expiresAt` ascending** (soonest to expire first) | file path, holder (Active and Expired stay separate sections) | `filePath` ascending |
 
-Sort comparators are shared across providers (no per-view duplication) in `src/ui/tree/treeSort.ts`. The `Sort…` title-bar commands (`tooManyCooks.sortAgents`, `sortMessages`, `sortLocks`) open a quick pick with the current order checked; a key argument applies it directly and an unknown key changes nothing. The choice is stored in workspace state, so it survives reactive refreshes (`[VSIX behavior]`) and reloads. An agent's Messages node always lists newest first.
+Sort comparators are shared across providers (no per-view duplication) in `too_many_cooks_vscode_extension/src/ui/tree/treeSort.ts`. The `Sort…` title-bar commands (`tooManyCooks.sortAgents`, `sortMessages`, `sortLocks`) open a quick pick with the current order checked; a key argument applies it directly and an unknown key changes nothing. The choice is stored in workspace state, so it survives reactive refreshes (`[VSIX behavior]`) and reloads. An agent's Messages node always lists newest first.
 
 #### `[VSIX-AGENT-MESSAGES]` — An agent's Messages node expands to its messages
 
@@ -458,13 +458,13 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 |------------|----------|
 | Data layer | `too-many-cooks/test/` |
 | MCP server (integration) | `too-many-cooks/test/` |
-| Tool schemas | `too-many-cooks/test/tool_schemas_test.ts` |
+| Tool schemas | `too-many-cooks/packages/too-many-cooks/test/tool_schemas_test.ts` |
 | VSCode extension | `too_many_cooks_vscode_extension/test/suite/` |
-| Process isolation `[SERVER-NO-KILL]` / `[SERVER-PORT-CONFLICT]` | `too-many-cooks/test/server_no_cross_kill_test.ts` |
-| Single instance per folder `[SERVER-SINGLE-INSTANCE]` | `too-many-cooks/test/server_single_instance_test.ts` |
+| Process isolation `[SERVER-NO-KILL]` / `[SERVER-PORT-CONFLICT]` | `too-many-cooks/packages/too-many-cooks/test/server_no_cross_kill_test.ts` |
+| Single instance per folder `[SERVER-SINGLE-INSTANCE]` | `too-many-cooks/packages/too-many-cooks/test/server_single_instance_test.ts` |
 | Tree-view sort order `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/agentsTreeSort.test.ts` |
 | Admin REST routes `[ADMIN-HTTP]` | `too-many-cooks/packages/too-many-cooks/test/admin_http_e2e_test.ts` |
-| Prune inactive `[ADMIN-PRUNE]` / `[VSIX-PRUNE]` | `packages/core/src/db-contract/prune.test.ts`, `test/suite/pruneInactive.test.ts` |
+| Prune inactive `[ADMIN-PRUNE]` / `[VSIX-PRUNE]` | `too-many-cooks/packages/core/src/db-contract/prune.test.ts`, `too_many_cooks_vscode_extension/test/suite/pruneInactive.test.ts` |
 | Agent Messages node `[VSIX-AGENT-MESSAGES]` | `too_many_cooks_vscode_extension/test/suite/agentMessagesNode.test.ts` |
 | Locks tree sort `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/locksTreeSort.test.ts` |
 | Selectable sort `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/sortCommands.test.ts` |

@@ -129,7 +129,7 @@ describe("db-cloud lock endpoint contract", () => {
         filePath: "/tmp/a.ts", agentName: "alpha", acquiredAt: 10,
         expiresAt: 20, reason: "why", version: 3,
       },
-      error: undefined,
+      error: null,
     });
     assertTransport("acquireLock", {
       filePath: "/tmp/a.ts", agentName: "alpha", agentKey: "k",

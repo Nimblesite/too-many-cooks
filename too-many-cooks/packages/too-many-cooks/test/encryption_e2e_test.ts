@@ -142,7 +142,7 @@ const createStorageDb = (): TooManyCooksDb => {
       toAgent: to,
       content,
       createdAt: FIXED_TS,
-      readAt: undefined,
+      readAt: null,
     });
     return id;
   };
@@ -158,7 +158,7 @@ const createStorageDb = (): TooManyCooksDb => {
         version: LOCK_VERSION,
       };
       locks.set(fp, lock);
-      return success({ acquired: true, lock, error: undefined });
+      return success({ acquired: true, lock, error: null });
     },
     releaseLock: async (fp) => {
       locks.delete(fp);

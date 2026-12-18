@@ -19,7 +19,7 @@ import {
   dbErrorToJson,
   fileLockToJson,
   messageToJson,
-} from "./types.gen.js";
+} from "./types-json.js";
 
 /** Logger name for admin push events. */
 const ADMIN_LOGGER_NAME: string = "too-many-cooks-admin";

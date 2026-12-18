@@ -148,7 +148,7 @@ const autoMarkRead = (
   agentName: string,
   messages: readonly Message[]
 ): void => {
-  const unread: readonly Message[] = messages.filter((msg: Message): boolean => msg.readAt === undefined);
+  const unread: readonly Message[] = messages.filter((msg: Message): boolean => msg.readAt === null);
   if (unread.length === 0) {
     return;
   }
