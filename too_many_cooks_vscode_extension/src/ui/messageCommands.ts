@@ -1,17 +1,19 @@
-// Context-menu copy commands for the Messages and Agents tree views.
+// Context-menu copy commands for the Messages, Agents and File Locks tree views.
 // Each command accepts the clicked item plus the full selection so that
 // Multi-select context-menu invocations copy the whole selection.
 
+import * as path from 'path';
 import * as vscode from 'vscode';
+import type { FileLock, Message } from '../state/types';
 import { collectDistinct, pickSelection } from './treeSelection';
 import type { DialogService } from '../services/dialogService';
-import type { Message } from '../state/types';
 import { getDialogService } from '../services/dialogService';
 
 const BROADCAST_TARGET: string = '*';
 const BROADCAST_LABEL: string = 'all';
 const MESSAGE_KEY: string = 'message';
 const AGENT_NAME_KEY: string = 'agentName';
+const LOCK_KEY: string = 'lock';
 
 function isString(value: unknown): value is string {
   return typeof value === 'string';
@@ -197,4 +199,32 @@ export function registerCopyAgentNameCommand(): vscode.Disposable {
       await copyToClipboard(names.join('\n'), `Copied ${String(names.length)} agent name(s)`);
     },
   );
+}
+
+function isFileLock(value: unknown): value is FileLock {
+  const record: Readonly<Record<string, unknown>> | null = asRecord(value);
+  return record !== null && hasPrimitiveProp(record, 'filePath', 'string') && hasPrimitiveProp(record, 'agentName', 'string');
+}
+
+/** [VSIX-COPY-LOCK] Copy one field of every selected lock row, distinct, one per line. */
+function registerLockCopyCommand(
+  commandId: string,
+  extract: (lock: Readonly<FileLock>) => string,
+  successLabel: string,
+): vscode.Disposable {
+  return vscode.commands.registerCommand(commandId, async (item?: unknown, selection?: readonly unknown[]): Promise<void> => {
+    const values: readonly string[] = collectDistinct(pickSelection(item, selection), (candidate: unknown): string | null => {
+      const lock: FileLock | null = extractField(candidate, LOCK_KEY, isFileLock);
+      return lock === null ? null : extract(lock);
+    });
+    await copyToClipboard(values.join('\n'), `Copied ${String(values.length)} ${successLabel}`);
+  });
+}
+
+export function registerCopyLockCommands(): readonly vscode.Disposable[] {
+  return [
+    registerLockCopyCommand('tooManyCooks.copyLockPath', (lock: Readonly<FileLock>): string => { return lock.filePath; }, 'file path(s)'),
+    registerLockCopyCommand('tooManyCooks.copyLockFileName', (lock: Readonly<FileLock>): string => { return path.basename(lock.filePath); }, 'file name(s)'),
+    registerLockCopyCommand('tooManyCooks.copyLockHolder', (lock: Readonly<FileLock>): string => { return lock.agentName; }, 'lock holder(s)'),
+  ];
 }

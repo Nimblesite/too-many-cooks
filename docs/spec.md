@@ -316,6 +316,10 @@ Sort comparators are shared across providers (no per-view duplication). The chos
 
 Under each agent, the `Messages` summary node (`N sent, M received (K unread)`) is collapsible. Expanding it lists every message that agent sent or received (including broadcasts), newest first, rendered exactly like rows in the Messages view (same label, content description, tooltip, unread marker and copy context menu).
 
+#### `[VSIX-COPY-LOCK]` — Copy from lock rows
+
+Right-clicking a lock row (File Locks view or under an agent) offers **Copy File Path**, **Copy File Name** and **Copy Lock Holder**. With several rows selected, each command copies the distinct values in selection order, one per line. A row without a lock copies nothing and shows "Nothing to copy". Issue #15.
+
 #### `[VSIX-PRUNE]` — One-click prune of inactive agents and old messages
 
 The Agents view title bar has a **Prune Inactive** button (`tooManyCooks.pruneInactive`). It needs no typing:
@@ -449,4 +453,5 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 | Tree-view sort order `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/agentsTreeSort.test.ts` |
 | Prune inactive `[ADMIN-PRUNE]` / `[VSIX-PRUNE]` | `packages/core/src/db-contract/prune.test.ts`, `test/suite/pruneInactive.test.ts` |
 | Agent Messages node `[VSIX-AGENT-MESSAGES]` | `too_many_cooks_vscode_extension/test/suite/agentMessagesNode.test.ts` |
+| Copy from lock rows `[VSIX-COPY-LOCK]` | `too_many_cooks_vscode_extension/test/suite/copyLockCommands.test.ts` |
 | Homepage film `[WEB-VIDEO]` | `website/tests/home-video.spec.js` |

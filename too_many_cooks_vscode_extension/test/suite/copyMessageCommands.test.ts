@@ -5,8 +5,6 @@
 // asserts the exact clipboard output. Also proves the "Nothing to copy" guard
 // leaves the clipboard untouched when a selection carries no valid message.
 
-import * as vscode from 'vscode';
-
 import {
   assertEqual,
   installDialogMocks,
@@ -14,6 +12,7 @@ import {
   restoreDialogMocks,
   waitForExtensionActivation,
 } from './testHelpers';
+import { assertClipboardUnchanged, copyVia } from './clipboard';
 
 const CMD_COPY_CONTENT = 'tooManyCooks.copyMessageContent';
 const CMD_COPY_QUOTE = 'tooManyCooks.copyMessageAsQuote';
@@ -25,7 +24,6 @@ const CMD_COPY_AGENT_NAME = 'tooManyCooks.copyAgentName';
 
 const BROADCAST = '*';
 const BROADCAST_LABEL = 'all';
-const SENTINEL = 'clipboard-sentinel-untouched';
 
 const AGENT_ALICE = 'alice';
 const AGENT_BOB = 'bob';
@@ -71,29 +69,12 @@ function makeMessageItem(message: MessageRecord): unknown {
 
 /** Invoke a copy command over message items and return the clipboard text. */
 async function copySelection(command: string, ...messages: readonly MessageRecord[]): Promise<string> {
-  await writeClipboard(SENTINEL);
-  await vscode.commands.executeCommand(command, undefined, messages.map(makeMessageItem));
-  return await readClipboard();
-}
-
-async function writeClipboard(value: string): Promise<void> {
-  await vscode.env.clipboard.writeText(value);
-}
-
-async function readClipboard(): Promise<string> {
-  return await vscode.env.clipboard.readText();
+  return await copyVia(command, undefined, messages.map(makeMessageItem));
 }
 
 function expectedQuote(message: MessageRecord): string {
   const target: string = message.toAgent === BROADCAST ? BROADCAST_LABEL : message.toAgent;
   return `${message.fromAgent} → ${target}: ${message.content}`;
-}
-
-/** Assert the clipboard still holds the sentinel after a command invocation. */
-async function assertClipboardUnchanged(assertion: string, command: string, ...args: readonly unknown[]): Promise<void> {
-  await writeClipboard(SENTINEL);
-  await vscode.commands.executeCommand(command, ...args);
-  assertEqual(await readClipboard(), SENTINEL, assertion);
 }
 
 /** Single-message quote cases: one direct message and one broadcast. */
@@ -128,10 +109,8 @@ suite('Copy Message Commands', () => {
 
   for (const quoteCase of QUOTE_CASES) {
     test(quoteCase.name, async () => {
-      await writeClipboard(SENTINEL);
-      await vscode.commands.executeCommand(CMD_COPY_QUOTE, makeMessageItem(quoteCase.message));
-
-      assertEqual(await readClipboard(), expectedQuote(quoteCase.message), quoteCase.assertion);
+      const copied: string = await copyVia(CMD_COPY_QUOTE, makeMessageItem(quoteCase.message));
+      assertEqual(copied, expectedQuote(quoteCase.message), quoteCase.assertion);
     });
   }
 
@@ -170,15 +149,13 @@ suite('Copy Message Commands', () => {
   });
 
   test('copyAgentName deduplicates agent names in order', async () => {
-    await writeClipboard(SENTINEL);
     const selection: unknown[] = [
       makeAgentItem(AGENT_ALICE),
       makeAgentItem(AGENT_ALICE),
       makeAgentItem(AGENT_BOB),
     ];
-    await vscode.commands.executeCommand(CMD_COPY_AGENT_NAME, undefined, selection);
-
-    assertEqual(await readClipboard(), `${AGENT_ALICE}\n${AGENT_BOB}`, 'distinct agent names');
+    const copied: string = await copyVia(CMD_COPY_AGENT_NAME, undefined, selection);
+    assertEqual(copied, `${AGENT_ALICE}\n${AGENT_BOB}`, 'distinct agent names');
   });
 
   test('invalid or missing selections leave the clipboard untouched', async () => {

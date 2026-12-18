@@ -124,6 +124,21 @@
         "command": "tooManyCooks.copyAgentName",
         "title": "Copy Agent Name",
         "category": "Too Many Cooks"
+      },
+      {
+        "command": "tooManyCooks.copyLockPath",
+        "title": "Copy File Path",
+        "category": "Too Many Cooks"
+      },
+      {
+        "command": "tooManyCooks.copyLockFileName",
+        "title": "Copy File Name",
+        "category": "Too Many Cooks"
+      },
+      {
+        "command": "tooManyCooks.copyLockHolder",
+        "title": "Copy Lock Holder",
+        "category": "Too Many Cooks"
       }
     ],
     "viewsContainers": {
@@ -175,6 +190,21 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "tooManyCooks.copyLockPath",
+          "when": "view =~ /^tooManyCooks(Locks|Agents)$/ && viewItem == lock",
+          "group": "1_copy@1"
+        },
+        {
+          "command": "tooManyCooks.copyLockFileName",
+          "when": "view =~ /^tooManyCooks(Locks|Agents)$/ && viewItem == lock",
+          "group": "1_copy@2"
+        },
+        {
+          "command": "tooManyCooks.copyLockHolder",
+          "when": "view =~ /^tooManyCooks(Locks|Agents)$/ && viewItem == lock",
+          "group": "1_copy@3"
+        },
         {
           "command": "tooManyCooks.deleteLock",
           "when": "view == tooManyCooksLocks && viewItem == lock",

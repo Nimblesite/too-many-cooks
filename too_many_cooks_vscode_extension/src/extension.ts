@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import type { LaunchResolver, LocalLaunchSpec } from './services/connectionManager';
 import {
   registerCopyAgentNameCommand,
+  registerCopyLockCommands,
   registerCopyMessageAsQuoteCommand,
   registerCopyMessageContentCommand,
   registerCopyMessageIdCommand,
@@ -201,6 +202,7 @@ function registerAllCommands(
   context.subscriptions.push(registerCopyMessageRecipientCommand());
   context.subscriptions.push(registerCopyMessagesCommand());
   context.subscriptions.push(registerCopyAgentNameCommand());
+  context.subscriptions.push(...registerCopyLockCommands());
 }
 
 function registerChooseConnectionCommand(deps: ConnectionPickerDeps): vscode.Disposable {
