@@ -22,6 +22,7 @@ const RESET_KEY = 'tooManyCooks.resetAgentKey';
 const CONFIRM = 'Reset Key';
 const KEY_PATTERN = /^[0-9a-f]{64}$/u;
 const UNAUTHORIZED = '"code":"UNAUTHORIZED"';
+const GONE_AGENT = 'reset-key-gone';
 /** Plan update with an explicit key: the raw tool result text. */
 async function planWithKey(name: string, key: string): Promise<string> {
   return await callToolString(getTestAPI(), 'plan', { action: 'update', agent_key: key, agent_name: name, current_task: 'after reset', goal: 'reset key' });
@@ -47,6 +48,14 @@ suite('Reset agent key', () => {
     await vscode.commands.executeCommand(RESET_KEY, undefined);
     assertShownErrorMessage('No agent selected');
     assertEqual(await vscode.env.clipboard.readText(), CLIPBOARD_SENTINEL, 'no agent leaves the clipboard alone');
+
+    // Stale row (agent gone from the DB): the server refuses, so an error is shown,
+    // nothing is copied and no success is claimed.
+    mockWarningMessage(CONFIRM);
+    await vscode.commands.executeCommand(RESET_KEY, makeAgentTreeItem(GONE_AGENT));
+    assertShownErrorMessage(`Failed to reset key for ${GONE_AGENT}`);
+    assertEqual(await vscode.env.clipboard.readText(), CLIPBOARD_SENTINEL, 'a refused reset leaves the clipboard alone');
+    assertOk(!getShownInformationMessages().some((msg) => msg.includes(`New key for ${GONE_AGENT}`)), 'no success claimed for a refused reset');
 
     // Confirm: a fresh 64-hex key lands on the clipboard.
     mockWarningMessage(CONFIRM);
