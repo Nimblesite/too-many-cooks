@@ -5,6 +5,7 @@
 // but does NOT retry. The user sees an error and must manually retry.
 // Every action MUST transparently reconnect on stale session.
 
+import { accepted } from './agentScenario';
 import {
   assertOk,
   callToolString,
@@ -28,7 +29,7 @@ suite('Reconnection - stale MCP session recovery', () => {
     // 1. Call a tool — establishes MCP session
     const first = await callToolString(api, 'status', {});
     assertOk(
-      !first.includes('"error"'),
+      accepted(first),
       `First call must succeed, got: ${first}`,
     );
 
@@ -40,7 +41,7 @@ suite('Reconnection - stale MCP session recovery', () => {
     //    instead of retrying with a fresh session.
     const second = await callToolString(api, 'status', {});
     assertOk(
-      !second.includes('"error"'),
+      accepted(second),
       `Call after stale session MUST succeed (auto-reconnect), got: ${second}`,
     );
   });
