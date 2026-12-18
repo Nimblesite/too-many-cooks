@@ -11,8 +11,8 @@ import assert from "node:assert";
 import {
   type SpawnedServer,
   buildBaseUrl,
-  killServer,
   spawnServer,
+  stopAndRemove,
   waitForServer,
 } from "./server_process.js";
 import {
@@ -27,7 +27,6 @@ import {
 } from "./mcp_http.js";
 import { SseEventCollector, DEFAULT_EVENT_TIMEOUT_MS } from "./sse.js";
 import { parseJsonRecord } from "./json.js";
-import { removeTree } from "./fs_helpers.js";
 
 /** Opens the admin GET /admin/events notification stream. */
 export const connectAdminEventsStream = async (
@@ -97,10 +96,9 @@ export const bindSpawnedServer = (
     serverProcess = spawned.proc;
     await waitForServer(baseUrl);
   });
-  after(() => {
+  after(async () => {
     if (serverProcess === undefined) { throw new Error("server never started"); }
-    killServer(serverProcess);
-    if (spawned !== undefined) { removeTree(spawned.workspace); }
+    await stopAndRemove({ proc: serverProcess, workspace: spawned?.workspace });
   });
 };
 
