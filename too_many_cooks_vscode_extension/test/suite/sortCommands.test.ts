@@ -7,15 +7,13 @@ import {
   acquireLock,
   agentRows,
   expectRows,
+  freshPair,
   lockRows,
-  missingAgent,
   passMillisecond,
-  registerAgents,
   sendMessage,
   useLiveServerSuite,
 } from './agentScenario';
 import { runAndAcceptFirst } from './quickPick';
-import { resetAndDrainAgents } from './testHelpers';
 import type { TestAPI, TreeItemSnapshot } from '../../src/testApi';
 
 const SORT_AGENTS = 'tooManyCooks.sortAgents';
@@ -51,8 +49,7 @@ suite('Sort commands — user-selectable order per view', () => {
   });
 
   test('agents, messages and locks re-sort on command and keep the order through pushes', async () => {
-    const api = await resetAndDrainAgents();
-    const [zed = missingAgent('zed'), amy = missingAgent('amy')] = await registerAgents(['sortcmd-zed', 'sortcmd-amy']);
+    const { api, agents: [zed, amy] } = await freshPair(['sortcmd-zed', 'sortcmd-amy']);
     const byName = [amy.name, zed.name].sort((left, right) => left.localeCompare(right));
 
     // Default: last active first (amy registered last).

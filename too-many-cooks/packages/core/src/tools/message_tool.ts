@@ -1,4 +1,4 @@
-/// Message tool - inter-agent messaging.
+/// Message tool - inter-agent messaging. [TOOL-MESSAGE]
 
 import { z } from "zod";
 

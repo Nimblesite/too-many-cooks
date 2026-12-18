@@ -1,4 +1,4 @@
-/// Status tool - system overview.
+/// Status tool - system overview. [TOOL-STATUS]
 
 import type { z } from "zod";
 

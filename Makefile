@@ -7,7 +7,8 @@
 # =============================================================================
 
 .PHONY: build test lint fmt clean ci setup help \
-        vsix website-dev rebuild-install-vsix
+        vsix website-dev rebuild-install-vsix \
+        _setup_mcp _setup_vsix _setup_website _setup_browsers _test_mcp _test_vsix _test_website
 
 # ---------------------------------------------------------------------------
 # OS Detection
@@ -42,27 +43,25 @@ SOURCE_VERSION := $(shell node -p "require('./too-many-cooks/packages/too-many-c
 # Standard Targets
 # =============================================================================
 
-## build: Compile/assemble all artifacts across MCP server, VS Code extension, website
+## build: Compile/assemble all artifacts: MCP server, the staged single-executable
+##        server, VS Code extension, website. Tests run on THIS build (CI caches it).
 build:
 	@echo "==> Building MCP server..."
 	cd $(MCP_DIR) && npm run build
+	@echo "==> Staging the bundled single-executable server for $(HOST_TARGET) ([SWR-VSIX-BUNDLE])..."
+	bash scripts/stage-vsix-server.sh $(HOST_TARGET)
+	bash scripts/verify-bundled-server.sh $(HOST_TARGET) $(SOURCE_VERSION)
 	@echo "==> Compiling VS Code extension..."
 	cd $(EXT_DIR) && npm run pretest
 	@echo "==> Building website..."
 	cd $(WEB_DIR) && npm run build
 
-## test: Fail-fast tests + coverage + threshold enforcement.
+## test: Fail-fast tests + coverage + threshold enforcement, on the build.
 ##       See REPO-STANDARDS-SPEC [TEST-RULES] and [COVERAGE-THRESHOLDS-JSON].
-test:
-	@echo "==> Testing MCP server (fail-fast + coverage)..."
-	cd $(MCP_DIR) && npm run build && npm run test:coverage -w packages/too-many-cooks
-	@echo "==> Staging the bundled single-executable server for $(HOST_TARGET) ([SWR-VSIX-BUNDLE])..."
-	bash scripts/stage-vsix-server.sh $(HOST_TARGET)
-	bash scripts/verify-bundled-server.sh $(HOST_TARGET) $(SOURCE_VERSION)
-	@echo "==> Testing VS Code extension (E2E + coverage)..."
-	cd $(EXT_DIR) && npm run test:coverage:integration
-	@echo "==> Testing website (Playwright + coverage)..."
-	cd $(WEB_DIR) && npm run test:coverage
+test: build
+	@$(MAKE) _test_mcp
+	@$(MAKE) _test_vsix
+	@$(MAKE) _test_website
 	@$(MAKE) _coverage_check
 
 ## lint: Run all linters/analyzers (read-only). Does NOT format.
@@ -96,13 +95,7 @@ clean:
 ci: lint test build
 
 ## setup: Post-create dev environment setup (used by devcontainer)
-setup:
-	@echo "==> Installing MCP server dependencies..."
-	cd $(MCP_DIR) && npm ci
-	@echo "==> Installing VS Code extension dependencies..."
-	cd $(EXT_DIR) && npm ci
-	@echo "==> Installing website dependencies..."
-	cd $(WEB_DIR) && npm ci && npx playwright install --with-deps chromium
+setup: _setup_mcp _setup_vsix _setup_website _setup_browsers
 	@echo "==> Setup complete. Run 'make ci' to validate."
 
 ## help: List all available targets
@@ -130,8 +123,29 @@ _no_suppressions:
 	  echo "FAIL: lint suppressions are banned — fix the code instead"; exit 1; \
 	fi; echo "OK: no lint suppressions"
 
+# Internal: per-package install and test steps. `setup` and `test` chain them;
+# CI runs each test step as its own parallel job on the cached build.
+_setup_mcp:
+	cd $(MCP_DIR) && npm ci
+_setup_vsix:
+	cd $(EXT_DIR) && npm ci
+_setup_website:
+	cd $(WEB_DIR) && npm ci
+_setup_browsers:
+	cd $(WEB_DIR) && npx playwright install --with-deps chromium
+
+_test_mcp:
+	@echo "==> Testing MCP server (fail-fast + coverage)..."
+	cd $(MCP_DIR) && npm run test:coverage -w packages/too-many-cooks
+_test_vsix:
+	@echo "==> Testing VS Code extension (E2E + coverage)..."
+	cd $(EXT_DIR) && npm run test:coverage:integration
+_test_website:
+	@echo "==> Testing website (Playwright + coverage)..."
+	cd $(WEB_DIR) && npm run test:coverage
+
 # Internal: coverage threshold enforcement reading coverage-thresholds.json.
-# Not a public target; never invoked outside `_test`.
+# Not a public target: `make test` and the CI coverage gate run it.
 _coverage_check:
 	@if [ ! -f "$(COVERAGE_THRESHOLDS_FILE)" ]; then echo "FAIL: $(COVERAGE_THRESHOLDS_FILE) not found"; exit 1; fi; \
 	for entry in "too-many-cooks:$(MCP_DIR)/packages/too-many-cooks/coverage" "too_many_cooks_vscode_extension:$(EXT_DIR)/coverage-integration" "website:$(WEB_DIR)/coverage"; do \

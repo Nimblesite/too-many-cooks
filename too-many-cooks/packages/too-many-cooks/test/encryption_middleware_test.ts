@@ -83,7 +83,7 @@ const createMockDb = (): {
         reason: reason ?? null,
         version: LOCK_VERSION,
       };
-      return success({ acquired: true, lock, error: undefined });
+      return success({ acquired: true, lock, error: null });
     },
     queryLock: async () => {
       const lock: FileLock = {
@@ -108,7 +108,7 @@ const createMockDb = (): {
         toAgent: TEST_AGENT,
         content: encrypt(TEST_CONTENT, TEST_WK),
         createdAt: FIXED_TIMESTAMP,
-        readAt: undefined,
+        readAt: null,
       };
       return success([msg]);
     },

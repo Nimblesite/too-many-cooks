@@ -86,12 +86,12 @@ const insertLock = (
         reason: reason ?? null,
         version: INITIAL_LOCK_VERSION,
       },
-      error: undefined,
+      error: null,
     });
   } catch (e: unknown) {
     const msg: string = String(e);
     return msg.includes("UNIQUE")
-      ? success({ acquired: false, lock: undefined, error: "Lock race condition" })
+      ? success({ acquired: false, lock: null, error: "Lock race condition" })
       : error({ code: ERR_DATABASE, message: msg });
   }
 };
@@ -130,7 +130,7 @@ const takeLock = (
   if (current !== null && current.expiresAt > timestamp) {
     return success({
       acquired: false,
-      lock: undefined,
+      lock: null,
       error: `Held by ${current.agentName} until ${String(current.expiresAt)}`,
     });
   }

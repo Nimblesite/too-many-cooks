@@ -1,4 +1,4 @@
-/// MCP server setup for Too Many Cooks.
+/// MCP server setup for Too Many Cooks. [ARCH-ONE-SERVER]
 ///
 /// SHARED: Used by both local and cloud deployments.
 /// Takes a TooManyCooksDb (any backend) and wires up all MCP tools.

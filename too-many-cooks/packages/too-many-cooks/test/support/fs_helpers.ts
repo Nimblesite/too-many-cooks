@@ -26,8 +26,3 @@ export const deleteDirIfExists = (dirPath: string): void => {
     // ignore
   }
 };
-
-/** Force-removes a directory tree (workspace teardown after server tests). */
-export const removeTree = (dirPath: string): void => {
-  fs.rmSync(dirPath, { recursive: true, force: true });
-};

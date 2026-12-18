@@ -9,6 +9,7 @@ import {
   ensureServerReady,
   extractKeyFromResult,
   getTestAPI,
+  resetAndDrainAgents,
   safeDisconnect,
   sendMessageToolCall,
   uniqueName,
@@ -46,6 +47,26 @@ export function missingAgent(label: string): RegisteredAgent {
 }
 
 /** Register several agents and wait until every one appears in the tree. */
+/** The agent registered at `index`, or a thrown "missing" error naming it. */
+function nth(agents: readonly RegisteredAgent[], index: number, label: string): RegisteredAgent {
+  return agents[index] ?? missingAgent(label);
+}
+
+/** Reset the server, then register exactly two agents ([DEDUP-DESLOP]). */
+export async function freshPair(names: readonly [string, string]): Promise<{ readonly api: TestAPI; readonly agents: readonly [RegisteredAgent, RegisteredAgent] }> {
+  const api: TestAPI = await resetAndDrainAgents();
+  const registered: readonly RegisteredAgent[] = await registerAgents(names);
+  const agents: readonly [RegisteredAgent, RegisteredAgent] = [nth(registered, 0, names[0]), nth(registered, 1, names[1])];
+  return { agents, api };
+}
+
+/** Reset the server, then register exactly three agents ([DEDUP-DESLOP]). */
+export async function freshTrio(names: readonly [string, string, string]): Promise<{ readonly api: TestAPI; readonly agents: readonly [RegisteredAgent, RegisteredAgent, RegisteredAgent] }> {
+  const { api, agents: [first, second] } = await freshPair([names[0], names[1]]);
+  const [third = missingAgent(names[2])] = await registerAgents([names[2]]);
+  return { agents: [first, second, third], api };
+}
+
 export async function registerAgents(names: readonly string[]): Promise<readonly RegisteredAgent[]> {
   const agents: RegisteredAgent[] = [];
   for (const label of names) {

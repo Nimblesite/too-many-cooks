@@ -1,7 +1,8 @@
 /// Core types for Too Many Cooks data layer.
 
 // Re-export generated model types and serializers.
-export * from "./types.gen.js";
+export type * from "./types.gen.js";
+export * from "./types-json.js";
 
 /** Error code for resource not found. */
 export const ERR_NOT_FOUND: string = "NOT_FOUND";
@@ -20,7 +21,3 @@ export const ERR_VALIDATION: string = "VALIDATION";
 
 /** Error code for database errors. */
 export const ERR_DATABASE: string = "DATABASE";
-
-/** Type guard: value is a plain object (Record<string, unknown>). */
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);

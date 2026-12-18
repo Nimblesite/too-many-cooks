@@ -4,22 +4,21 @@
 import {
   agentRows,
   expectRows,
-  missingAgent,
+  freshTrio,
   passMillisecond,
-  registerAgents,
   sendMessage,
   updatePlan,
   useLiveServerSuite,
 } from './agentScenario';
-import { assertEqual, resetAndDrainAgents } from './testHelpers';
+import {
+  assertEqual,
+} from './testHelpers';
 
 suite('Agents tree — sorted by last active', () => {
   useLiveServerSuite();
 
   test('most recently active agent is first and the order follows activity live', async () => {
-    const api = await resetAndDrainAgents();
-    const [first = missingAgent('first'), second = missingAgent('second'), third = missingAgent('third')] =
-      await registerAgents(['sort-first', 'sort-second', 'sort-third']);
+    const { api, agents: [first, second, third] } = await freshTrio(['sort-first', 'sort-second', 'sort-third']);
 
     // Registration order alone: newest registration is most recently active.
     await expectRows(() => agentRows(api), [third.name, second.name, first.name], 'newest registration first');

@@ -3,12 +3,11 @@
 // message once), newest first, and updates live as new messages arrive.
 
 import {
+  freshTrio,
   type RegisteredAgent,
-  missingAgent,
-  registerAgents,
   sendMessageLater,
-  waitForMessagesInTree,
   useLiveServerSuite,
+  waitForMessagesInTree,
 } from './agentScenario';
 import {
   assertEqual,
@@ -16,7 +15,6 @@ import {
   dumpAllTrees,
   findChildByLabel,
   requireTreeItem,
-  resetAndDrainAgents,
   waitForCondition,
 } from './testHelpers';
 import type { TestAPI, TreeItemSnapshot } from '../../src/testApi';
@@ -44,9 +42,7 @@ suite('Agents view — Messages node expands', () => {
   useLiveServerSuite();
 
   test('each agent Messages node lists exactly its own messages, newest first, and updates live', async () => {
-    const api = await resetAndDrainAgents();
-    const [a = missingAgent('a'), b = missingAgent('b'), c = missingAgent('c')] =
-      await registerAgents(['node-a', 'node-b', 'node-c']);
+    const { api, agents: [a, b, c] } = await freshTrio(['node-a', 'node-b', 'node-c']);
     await sendMessageLater(a, b.name, A_TO_B);
     await sendMessageLater(b, a.name, B_TO_A);
     await sendMessageLater(c, '*', C_BROADCAST);

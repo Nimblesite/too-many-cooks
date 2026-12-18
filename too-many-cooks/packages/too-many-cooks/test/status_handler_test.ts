@@ -1,4 +1,4 @@
-/// Tests for status tool handler (direct import, not via spawned server).
+/// Tests for status tool handler (direct import, not via spawned server). [TOOL-STATUS]
 
 import { describe, it } from "node:test";
 import assert from "node:assert";

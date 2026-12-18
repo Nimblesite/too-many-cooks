@@ -11,9 +11,9 @@ import type { ChildProcess } from "node:child_process";
 import {
   type SpawnedServer,
   buildBaseUrl,
-  killServer,
   resetServerViaAdmin,
   spawnServer,
+  stopAndRemove,
   waitForServer,
 } from "./support/server_process.js";
 import {
@@ -28,7 +28,6 @@ import {
   eventWaiter,
   firstStreamEvent,
 } from "./support/streaming.js";
-import { removeTree } from "./support/fs_helpers.js";
 
 const TEST_PORT = 4055;
 const BASE_URL = buildBaseUrl(TEST_PORT);
@@ -100,11 +99,8 @@ describe("message filtering", () => {
     await waitForServer(BASE_URL);
   });
 
-  after(() => {
-    killServer(serverProcess);
-    if (spawned !== undefined) {
-      removeTree(spawned.workspace);
-    }
+  after(async () => {
+    await stopAndRemove({ proc: serverProcess, workspace: spawned?.workspace });
   });
 
   beforeEach(async () => {

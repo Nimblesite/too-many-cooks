@@ -48,7 +48,7 @@ const decryptLock = (lock: FileLock, keychain: Keychain): Result<FileLock, strin
 
 /** Decrypt a LockResult's nested lock reason. */
 const decryptLockResult = (lr: LockResult, keychain: Keychain): Result<LockResult, string> => {
-  if (lr.lock === undefined) {
+  if (lr.lock === null) {
     return success(lr);
   }
   const lockResult: Result<FileLock, string> = decryptLock(lr.lock, keychain);

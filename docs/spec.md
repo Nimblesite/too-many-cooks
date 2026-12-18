@@ -6,15 +6,13 @@ CRITICAL: THERE IS ONLY ONE SERVER **PER WORKSPACE FOLDER**. IT SERVES BOTH MCP 
 
 MCP server enabling multiple AI agents to safely edit a git repository simultaneously. Provides advisory file locking, agent identity, inter-agent messaging, plan visibility, and real-time event notifications.
 
-**Location**: `examples/too-many-cooks/`
+**Location**: `too-many-cooks/` (server monorepo), `too_many_cooks_vscode_extension/` (VSIX), `website/` (docs).
 
 **Tech Stack**: TypeScript 7 on Node.js, SQLite (better-sqlite3) with DataProvider migrations, express, @modelcontextprotocol/sdk
 
-> **Why TypeScript, not Dart?** The server was originally written in Dart compiled to JS via dart2js. We abandoned Dart because `dart:js_interop` made interop with Node.js libraries (Prisma, express, MCP SDK) painful — every call required manual JSObject wrappers, type bridging was brittle, and debugging compiled JS was a nightmare. TypeScript gives us native access to the entire Node.js ecosystem with zero interop friction.
-
 ---
 
-## Architecture
+## Architecture `[ARCH-ONE-SERVER]`
 
 Single HTTP server per workspace. **Everything** talks to the server — agents via MCP Streamable HTTP, VSCode extension via admin REST + Streamable HTTP. Nothing touches the DB directly except the server.
 
@@ -38,7 +36,7 @@ ONE HTTP server:
 
 **Database path**: `${workspaceFolder}/.too_many_cooks/data.db` 
 
-**Transport**: Streamable HTTP with Streamable HTTP. Server pushes events (new messages, lock changes, etc.) to all connected clients (agents + VSIX) in real-time. No polling anywhere.
+**Transport**: MCP Streamable HTTP. Server pushes events (new messages, lock changes, etc.) to all connected clients (agents + VSIX) in real-time. No polling anywhere.
 
 **Why HTTP, not stdio**: Stdio spawns an isolated process per agent — agents can't see each other's events. HTTP gives one shared process where the notification emitter actually works across all connected agents.
 
@@ -107,7 +105,7 @@ Stale-lock recovery is mandatory: a server that was `SIGKILL`ed leaves a lock be
 
 ### `[SERVER-ROUTE-SESSIONS]` — One session plumbing for `/mcp` and `/admin/events`
 
-Both Streamable HTTP endpoints share one implementation (`bin/session_routes.ts`). Each `initialize` creates a transport keyed by its session ID. Later requests must carry a known `mcp-session-id`. Closing a transport removes it from its session map.
+Both Streamable HTTP endpoints share one implementation (`too-many-cooks/packages/too-many-cooks/bin/session_routes.ts`). Each `initialize` creates a transport keyed by its session ID. Later requests must carry a known `mcp-session-id`. Closing a transport removes it from its session map.
 
 ### `[SESSION-LIFECYCLE]` — Session edge cases on the wire
 
@@ -130,7 +128,7 @@ Defense in depth: even one un-guarded write to a dead pipe must not be able to s
 
 ## Database Schema (DataProvider — SQLite) [DB-MIGRATE]
 
-Schema defined in `packages/too-many-cooks/schema/tmc-schema.yaml` — the single source of truth. **No hand-written DDL.** On startup the server runs the bundled [DataProviderMigrate](https://dataprovider.tech/docs/migrations/) CLI (pinned in `scripts/dataprovider-version`, fetched and SHA256-verified by `scripts/fetch-dataprovider.mjs`, shipped in the npm package under `dataprovider/<platform>-<arch>/`). It diffs the live DB against the YAML and applies only the difference, so a fresh DB is created and drift is repaired in place. The binary is spawned by absolute path — no npx, no PATH lookup. If migration still fails, the DB file is deleted and recreated (no legacy DB support).
+Schema defined in `too-many-cooks/packages/too-many-cooks/schema/tmc-schema.yaml` — the single source of truth. **No hand-written DDL.** On startup the server runs the bundled [DataProviderMigrate](https://dataprovider.tech/docs/migrations/) CLI (pinned in `scripts/dataprovider-version`, fetched and SHA256-verified by `scripts/fetch-dataprovider.mjs`, shipped in the npm package under `dataprovider/<platform>-<arch>/`). It diffs the live DB against the YAML and applies only the difference, so a fresh DB is created and drift is repaired in place. The binary is spawned by absolute path — no npx, no PATH lookup. If migration still fails, the DB file is deleted and recreated (no legacy DB support).
 
 > The same schema runs on SQLite and PostgreSQL.
 
@@ -178,20 +176,20 @@ erDiagram
 
 ## MCP Tools
 
-### `register`
+### `[TOOL-REGISTER]` — `register`
 Register or reconnect an agent. Sets session identity for the connection.
 - **First call**: `{ name }` only (1-50 chars) — creates agent, returns key ONLY once — store it!
 - **Reconnect**: `{ key }` only — server looks up the agent name from the key. Specifying both `name` and `key` is an error.
 - Output: `{ agent_name, agent_key }`
 
-### `lock`
+### `[TOOL-LOCK]` — `lock`
 Advisory file locks.
 - Actions: `acquire`, `release`, `force_release`, `renew`, `query`, `list`
 - `acquire/release/renew`: uses session identity + file_path
 - `force_release`: only works on expired locks
 - `query/list`: no auth required
 
-### `message`
+### `[TOOL-MESSAGE]` — `message`
 Inter-agent messaging.
 - Actions: `send`, `get`, `mark_read`
 - `send`: requires to_agent, content (`maxLength: 200`). Use `*` for broadcast.
@@ -211,13 +209,13 @@ The `message` content limit and the `plan` goal/current_task limits come from th
 
 Test: `tool_limits_wire_test.ts`.
 
-### `plan`
+### `[TOOL-PLAN]` — `plan`
 Agent plans (what you're doing and why).
 - Actions: `update`, `get`, `list`
 - `update`: uses session identity + goal, current_task (`maxLength: 100` each)
 - `get/list`: no auth required
 
-### `status`
+### `[TOOL-STATUS]` — `status`
 System overview: agents, locks, plans, recent messages. No auth required.
 
 #### `[STATUS-BOUNDED]` — `status` is an overview, not a message dump
@@ -230,7 +228,7 @@ Issues #41/#42. Test: `status_bounded_payload_test.ts`.
 
 ---
 
-## Real-Time Agent Notifications (CRITICAL)
+## Real-Time Agent Notifications `[EVENTS-PUSH]` (CRITICAL)
 
 **EVERY connected agent MUST receive real-time streamed notifications when state changes.** This is the entire point of the server. Agents do NOT poll — the server PUSHES events to them via MCP logging notifications over Streamable HTTP.
 
@@ -251,7 +249,7 @@ When ANY of the following happen, the server IMMEDIATELY pushes an MCP `notifica
 
 ### How it works (implementation)
 
-The server maintains an **agent event hub** — a registry of all connected agent McpServer instances. When any tool handler modifies state, the notification emitter pushes a logging notification to EVERY registered agent server (with a 50ms delay to avoid racing with the tool-call HTTP response on the same session).
+The server maintains an **agent event hub** — a registry of all connected agent McpServer instances. When any tool handler modifies state, the notification emitter pushes a logging notification to EVERY registered agent server, fire-and-forget: a failed push is logged and never fails the tool call.
 
 Wire format (MCP JSON-RPC notification over Streamable HTTP):
 ```json
@@ -275,13 +273,13 @@ Wire format (MCP JSON-RPC notification over Streamable HTTP):
 }
 ```
 
-### NO POLLING. EVER.
+### `[EVENTS-NO-POLL]` — NO POLLING. EVER.
 
 Agents do NOT need to call `message get` on a timer. They do NOT need to call `status` repeatedly. The server pushes all state changes to them in real-time. If an agent is connected, it WILL receive every event.
 
 ---
 
-## Connection Lifecycle & Active Agents
+## Connection Lifecycle & Active Agents `[CONN-LIFECYCLE]`
 
 There is **no subscribe tool**. Subscriptions are automatic — managed entirely by the server based on connection state.
 
@@ -292,7 +290,7 @@ There is **no subscribe tool**. Subscriptions are automatic — managed entirely
 3. **Connection drops** (agent disconnects, crashes, network loss) → server immediately marks agent as **deactivated** in the DB and emits `agent_deactivated` to all remaining connections (agents + VSIX)
 4. **Reconnect** — agent calls `register` with `key` only → server looks up the agent name from the key, marks agent **active** again, emits `agent_activated`. No new key is issued — the original key remains valid. Specifying `name` on reconnect is an error.
 
-### Active agents in the DB
+### `[CONN-ACTIVE]` — Active agents in the DB
 
 The `identity` table tracks connection state via an `active` column. The set of active agents **always matches** the set of agents with live Streamable HTTP connections. This is the single source of truth — the VSIX reads it to show which agents are online.
 
@@ -310,7 +308,7 @@ Every tree view renders in a **defined, deterministic order** — never raw inse
 | Messages | **`createdAt` descending** (newest first) | oldest first, unread first, sender, recipient | `id` |
 | Locks / files | **`expiresAt` ascending** (soonest to expire first) | file path, holder (Active and Expired stay separate sections) | `filePath` ascending |
 
-Sort comparators are shared across providers (no per-view duplication) in `src/ui/tree/treeSort.ts`. The `Sort…` title-bar commands (`tooManyCooks.sortAgents`, `sortMessages`, `sortLocks`) open a quick pick with the current order checked; a key argument applies it directly and an unknown key changes nothing. The choice is stored in workspace state, so it survives reactive refreshes (`[VSIX behavior]`) and reloads. An agent's Messages node always lists newest first.
+Sort comparators are shared across providers (no per-view duplication) in `too_many_cooks_vscode_extension/src/ui/tree/treeSort.ts`. The `Sort…` title-bar commands (`tooManyCooks.sortAgents`, `sortMessages`, `sortLocks`) open a quick pick with the current order checked; a key argument applies it directly and an unknown key changes nothing. The choice is stored in workspace state, so it survives reactive refreshes (`[VSIX behavior]`) and reloads. An agent's Messages node always lists newest first.
 
 #### `[VSIX-AGENT-MESSAGES]` — An agent's Messages node expands to its messages
 
@@ -361,13 +359,13 @@ If the configured port is already held, Start Local Server fails loudly. The err
 ### `[SWITCHER-CLOUD-DECRYPT]` — Cloud status is decrypted before display
 In cloud mode, `/admin/status` locks, messages and plans pass through the workspace decryptor before reaching the store. Each of the three decryptor methods shares one contract: a decrypt failure keeps the original rows rather than dropping them. Test: `connectionSwitcherCloud.test.ts`.
 
-## Session Identity
+## Session Identity `[SESSION-IDENTITY]`
 
 After calling `register`, the server stores the agent's name and key in per-connection session state. Subsequent tool calls (lock, message, plan) use the session identity automatically — agents don't pass `agent_name`/`agent_key` on every call.
 
 ---
 
-## Admin REST Endpoints
+## Admin REST Endpoints `[ADMIN-HTTP]`
 
 Admin operations are exposed as REST endpoints on the server, **not** as MCP tools. Only the VSCode extension hits these. Agents cannot access them.
 
@@ -378,8 +376,14 @@ Admin operations are exposed as REST endpoints on the server, **not** as MCP too
 | `/admin/reset-key` | POST | `{ agentName }` | Generate new key for agent |
 | `/admin/send-message` | POST | `{ fromAgent, toAgent, content }` | Send message on behalf of agent (no auth) |
 | `/admin/prune` | POST | `{ before }` | Prune inactive agents and old messages (`[ADMIN-PRUNE]`) |
+| `/admin/reset` | POST | — | Clear agents, locks, plans and messages; push `state_reset` |
 | `/admin/status` | GET | — | Full status (agents, locks, messages, plans) |
 | `/admin/events` | GET (Streamable HTTP) | — | Streamable HTTP stream pushing all state changes to the VSIX in real-time |
+
+Replies:
+- **Success:** 200 with a small JSON body: `{ "deleted": true }`, `{ "reset": true }`, `{ "pruned": true }`, `{ "sent": true, "message_id" }`, or the new `{ agent_name, agent_key }` for reset-key.
+- **Missing or mistyped field:** 400 with the plain text `<field> required` (`fromAgent, toAgent, content required` for send-message). A body that is not a JSON object counts as empty.
+- **DB refusal:** 400 with the DbError JSON `{ "code", "message" }`, for example `NOT_FOUND` for an unknown agent or lock, or `VALIDATION` for an over-length message. The VSIX surfaces every non-2xx reply ([VSIX-RESET-KEY]).
 
 ### `[ADMIN-PRUNE]` — Prune inactive agents and old messages
 
@@ -396,13 +400,15 @@ A non-numeric `before` is a 400. On success it pushes `state_pruned` and returns
 
 | Package | Role |
 |---------|------|
-
-| `too-many-cooks/` | HTTP server. MCP endpoint for agents, admin REST endpoints for VSIX, event notifications. |
+| `too-many-cooks/packages/core/` | Shared types (`models.td` → `types.gen.ts`), MCP tools, server wiring, DB contract tests. Published as `too-many-cooks-core`. |
+| `too-many-cooks/packages/too-many-cooks/` | Server entrypoint: SQLite and encrypted cloud backends, DataProvider schema. Published as `too-many-cooks`. |
 | `too_many_cooks_vscode_extension/` | VSCode extension. Talks to server via `/admin/*` REST endpoints. Receives all state changes via Streamable HTTP push. Tree views for agents, locks, messages, plans. |
 
 ---
 
 ## Key Behaviors
+
+Each links to its section: `[TOOL-REGISTER]`, `[TOOL-LOCK]`, `[TOOL-MESSAGE]`, `[EVENTS-PUSH]`.
 
 1. **Session auth**: Register (name only) or reconnect (key only) per connection, session identity used for all subsequent calls
 2. **Lock expiry**: Any agent can force_release expired locks
@@ -452,12 +458,19 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 |------------|----------|
 | Data layer | `too-many-cooks/test/` |
 | MCP server (integration) | `too-many-cooks/test/` |
-| Tool schemas | `too-many-cooks/test/tool_schemas_test.ts` |
+| MCP tools `[TOOL-REGISTER]` / `[TOOL-LOCK]` | `too-many-cooks/packages/too-many-cooks/test/integration_register_test.ts`, `too-many-cooks/packages/too-many-cooks/test/integration_locks_test.ts` |
+| MCP tools `[TOOL-MESSAGE]` / `[TOOL-PLAN]` / `[TOOL-STATUS]` | `too-many-cooks/packages/too-many-cooks/test/message_handler_test.ts`, `too-many-cooks/packages/too-many-cooks/test/plan_handler_test.ts`, `too-many-cooks/packages/too-many-cooks/test/status_handler_test.ts` |
+| Pushed events `[EVENTS-PUSH]` / `[EVENTS-NO-POLL]` | `too-many-cooks/packages/too-many-cooks/test/agent_streaming_e2e_test.ts`, `too-many-cooks/packages/too-many-cooks/test/notifications_test.ts` |
+| Active agents `[CONN-LIFECYCLE]` / `[CONN-ACTIVE]` | `too-many-cooks/packages/too-many-cooks/test/active_state_test.ts` |
+| Session identity `[SESSION-IDENTITY]` | `too-many-cooks/packages/too-many-cooks/test/authentication_test.ts` |
+| Tool schemas | `too-many-cooks/packages/too-many-cooks/test/tool_schemas_test.ts` |
 | VSCode extension | `too_many_cooks_vscode_extension/test/suite/` |
-| Process isolation `[SERVER-NO-KILL]` / `[SERVER-PORT-CONFLICT]` | `too-many-cooks/test/server_no_cross_kill_test.ts` |
-| Single instance per folder `[SERVER-SINGLE-INSTANCE]` | `too-many-cooks/test/server_single_instance_test.ts` |
+| Process isolation `[SERVER-NO-KILL]` / `[SERVER-PORT-CONFLICT]` | `too-many-cooks/packages/too-many-cooks/test/server_no_cross_kill_test.ts` |
+| Single instance per folder `[SERVER-SINGLE-INSTANCE]` | `too-many-cooks/packages/too-many-cooks/test/server_single_instance_test.ts` |
 | Tree-view sort order `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/agentsTreeSort.test.ts` |
-| Prune inactive `[ADMIN-PRUNE]` / `[VSIX-PRUNE]` | `packages/core/src/db-contract/prune.test.ts`, `test/suite/pruneInactive.test.ts` |
+| Connection picker cloud prompts `[VSIX-CONNECTION-SWITCHER]` | `too_many_cooks_vscode_extension/test/suite/connectionPickerCloud.test.ts` |
+| Admin REST routes `[ADMIN-HTTP]` | `too-many-cooks/packages/too-many-cooks/test/admin_http_e2e_test.ts` |
+| Prune inactive `[ADMIN-PRUNE]` / `[VSIX-PRUNE]` | `too-many-cooks/packages/core/src/db-contract/prune.test.ts`, `too_many_cooks_vscode_extension/test/suite/pruneInactive.test.ts` |
 | Agent Messages node `[VSIX-AGENT-MESSAGES]` | `too_many_cooks_vscode_extension/test/suite/agentMessagesNode.test.ts` |
 | Locks tree sort `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/locksTreeSort.test.ts` |
 | Selectable sort `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/sortCommands.test.ts` |

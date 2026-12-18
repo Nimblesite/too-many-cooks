@@ -62,7 +62,7 @@ describe("db-cloud message endpoint contract", () => {
       "getMessages failed",
     );
     assert.deepStrictEqual(value, [
-      { id: "m1", fromAgent: "a", toAgent: "b", content: "hello", createdAt: 9, readAt: undefined },
+      { id: "m1", fromAgent: "a", toAgent: "b", content: "hello", createdAt: 9, readAt: null },
       { id: "m2", fromAgent: "c", toAgent: "b", content: "again", createdAt: 10, readAt: 11 },
     ]);
     assertTransport("getMessages", { agentKey: "k", agentName: "b", unreadOnly: true });

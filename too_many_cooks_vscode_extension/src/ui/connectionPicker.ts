@@ -4,6 +4,7 @@
 
 import * as vscode from 'vscode';
 import type { AgentType, CloudTarget, ConnectionTarget } from '../services/connectionTypes';
+import { type DialogInputOptions, getDialogService } from '../services/dialogService';
 import type { ConnectionManager } from '../services/connectionManager';
 import type { LogFn } from '../services/logging';
 import type { McpConfigManager } from '../services/mcpConfigManager';
@@ -66,8 +67,8 @@ export interface ConnectionPickerDeps {
 }
 
 /** Read one input box value, returning null when cancelled or empty. */
-async function readInput(options: vscode.InputBoxOptions): Promise<string | null> {
-  const value: string | typeof CLEARED = await vscode.window.showInputBox(options) ?? CLEARED;
+async function readInput(options: Readonly<DialogInputOptions>): Promise<string | null> {
+  const value: string | typeof CLEARED = await getDialogService().showInputBox(options) ?? CLEARED;
   if (value === CLEARED || value.length === 0) { return null; }
   return value;
 }
@@ -165,15 +166,15 @@ export async function showConnectionPicker(deps: ConnectionPickerDeps): Promise<
     { description: DESC_DISCONNECT, label: LABEL_DISCONNECT },
   ];
 
-  const picked: vscode.QuickPickItem | typeof CLEARED = await vscode.window.showQuickPick(
-    [...items],
+  const picked: string | typeof CLEARED = await getDialogService().showQuickPickItems(
+    items,
     { placeHolder: PICKER_PLACEHOLDER },
   ) ?? CLEARED;
-  deps.log(`[ConnectionPicker] Picked: ${picked === CLEARED ? PICK_CANCELLED : picked.label}`);
+  deps.log(`[ConnectionPicker] Picked: ${picked ?? PICK_CANCELLED}`);
   if (picked === CLEARED) { return; }
 
   try {
-    switch (picked.label) {
+    switch (picked) {
       case LABEL_LOCAL:
         await handleLocalServer(deps);
         break;
@@ -188,7 +189,7 @@ export async function showConnectionPicker(deps: ConnectionPickerDeps): Promise<
     }
   } catch (err: unknown) {
     deps.log(`[ConnectionPicker] Error: ${String(err)}`);
-    await vscode.window.showErrorMessage(`Connection failed: ${String(err)}`);
+    await getDialogService().showErrorMessage(`Connection failed: ${String(err)}`);
   }
 }
 

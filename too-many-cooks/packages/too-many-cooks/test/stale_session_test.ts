@@ -12,11 +12,10 @@ import type { ChildProcess } from "node:child_process";
 
 import {
   type SpawnedServer,
-  killServer,
   spawnServer,
+  stopAndRemove,
   waitForServer,
 } from "./support/server_process.js";
-import { removeTree } from "./support/fs_helpers.js";
 
 const TEST_PORT = 4044;
 const BASE_URL = `http://localhost:${String(TEST_PORT)}`;
@@ -89,11 +88,8 @@ describe("stale session tests", () => {
     await waitForServer(BASE_URL);
   });
 
-  after(() => {
-    killServer(serverProcess);
-    if (spawned !== undefined) {
-      removeTree(spawned.workspace);
-    }
+  after(async () => {
+    await stopAndRemove({ proc: serverProcess, workspace: spawned?.workspace });
   });
 
   it("POST /mcp with stale session ID returns 404", async () => {

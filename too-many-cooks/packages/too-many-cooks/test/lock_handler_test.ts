@@ -23,6 +23,9 @@ const TEST_DB_PATH = ".test_lock_handler.db";
 const LOCK_AGENT_NAME = "lock-handler-agent";
 const SECOND_AGENT_LABEL = "force-handler-agent";
 const CONTESTED_AGENT_LABEL = "blocker-agent";
+/** Lock lifetime short enough to expire within the test. */
+const EXPIRING_LOCK_MS = 1;
+const EXPIRED_FILE = "/force/expired.ts";
 
 /** One "action succeeds once the agent owns the file" case. */
 type OwnedActionCase = {
@@ -143,6 +146,24 @@ describe("lock handler", () => {
 
     await runAsAgentOk({ action: "acquire", file_path: "/force/file.ts" });
     await runErrAs(getSession2, { action: "force_release", file_path: "/force/file.ts" });
+  });
+
+  it("force_release succeeds on an expired lock and frees the file", async () => {
+    config = { ...testDb.config(), lockTimeoutMs: EXPIRING_LOCK_MS };
+    const getSession2 = await sessionForNewAgent(SECOND_AGENT_LABEL);
+    const acquired = await runAsAgentOk({ action: "acquire", file_path: EXPIRED_FILE });
+    const lock = acquired.lock;
+    assert.ok(typeof lock === "object" && lock !== null && "expires_at" in lock && typeof lock.expires_at === "number", "acquire returns expires_at");
+    const expiresAt: number = lock.expires_at;
+    while (Date.now() <= expiresAt) {
+      await new Promise<void>((resolve: () => void): void => { setImmediate(resolve); });
+    }
+
+    const released = await runOkAs(getSession2, { action: "force_release", file_path: EXPIRED_FILE });
+    assert.deepStrictEqual(released, { released: true });
+    const query = await runOkAs(getSession2, { action: "query", file_path: EXPIRED_FILE });
+    assert.strictEqual(query.locked, false, "file is free after the force release");
+    await runErrAs(getSession2, { action: "force_release", file_path: EXPIRED_FILE });
   });
 
   it("fails when action is missing", async () => {

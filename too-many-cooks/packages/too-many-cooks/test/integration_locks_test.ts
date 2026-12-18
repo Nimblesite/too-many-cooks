@@ -1,4 +1,4 @@
-/// Integration tests — lock tool actions beyond acquire/release:
+/// Integration tests — lock tool actions beyond acquire/release: [TOOL-LOCK]
 /// query, list, renew, and force_release on expired locks.
 
 import { describe, it } from "node:test";

@@ -1,0 +1,16 @@
+{
+  "include": [
+    "packages/too-many-cooks/src/**",
+    "packages/too-many-cooks/bin/**",
+    "packages/core/build/**",
+    "packages/core/src/**"
+  ],
+  "exclude": [
+    "**/*.test.*",
+    "packages/core/*/db-contract/**",
+    "packages/core/*/db-contract-tests.*"
+  ],
+  "reporter": ["text", "html", "lcov", "json-summary"],
+  "reports-dir": "packages/too-many-cooks/coverage",
+  "temp-directory": "packages/too-many-cooks/.v8-coverage"
+}

@@ -1,5 +1,5 @@
 // Deserialization layer: MCP server snake_case wire JSON -> camelCase models.
-// The model interfaces are generated from models.td by typeDiagram (types.gen.ts).
+// The model interfaces are generated from too-many-cooks/packages/core/src/models.td by typeDiagram (types.gen.ts).
 // TypeDiagram emits types only (no serde), so these parsers live here by hand.
 // Tracked upstream: Nimblesite/typeDiagram#51 (emit serde via an ADT output template).
 

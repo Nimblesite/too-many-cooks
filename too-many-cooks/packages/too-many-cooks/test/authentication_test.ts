@@ -1,4 +1,4 @@
-/// Tests for agent authentication.
+/// Tests for agent authentication. [SESSION-IDENTITY]
 
 import { describe, it } from "node:test";
 import assert from "node:assert";

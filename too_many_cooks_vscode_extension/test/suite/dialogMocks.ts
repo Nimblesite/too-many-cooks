@@ -64,6 +64,7 @@ export function installDialogMocks(): void {
     showInformationMessage: recordShown('showInformationMessage', shownInformationMessages, null),
     showInputBox: answerFrom('showInputBox', inputBoxResponses),
     showQuickPick: answerFrom('showQuickPick', quickPickResponses),
+    showQuickPickItems: answerFrom('showQuickPickItems', quickPickResponses),
     showWarningMessage: recordShown('showWarningMessage', shownWarningMessages, warningMessageResponses),
   });
 

@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 
 /** Subset of vscode.InputBoxOptions the extension uses, with readonly fields. */
 export interface DialogInputOptions {
+  readonly password?: boolean;
   readonly placeHolder?: string;
   readonly prompt?: string;
 }
@@ -19,6 +20,8 @@ export interface DialogService {
   readonly showInputBox: (options: Readonly<DialogInputOptions>) => Thenable<string | undefined>;
    
   readonly showQuickPick: (items: readonly string[], options: Readonly<vscode.QuickPickOptions>) => Thenable<string | undefined>;
+  /** Quick pick over rows with descriptions; resolves the chosen row's label. */
+  readonly showQuickPickItems: (items: readonly vscode.QuickPickItem[], options: Readonly<vscode.QuickPickOptions>) => Thenable<string | undefined>;
   readonly showWarningMessage: (
     message: string,
     options: Readonly<DialogMessageOptions>,
@@ -33,6 +36,9 @@ function toInputBoxOptions(options: Readonly<DialogInputOptions>): vscode.InputB
   }
   if (typeof options.prompt !== 'undefined') {
     inputOptions.prompt = options.prompt;
+  }
+  if (typeof options.password !== 'undefined') {
+    inputOptions.password = options.password;
   }
   return inputOptions;
 }
@@ -50,6 +56,10 @@ function createDefaultDialogService(): DialogService {
     },
     showQuickPick: (items: readonly string[], options: Readonly<vscode.QuickPickOptions>): Thenable<string | undefined> => {
       return vscode.window.showQuickPick([...items], options);
+    },
+    showQuickPickItems: async (items: readonly vscode.QuickPickItem[], options: Readonly<vscode.QuickPickOptions>): Promise<string | undefined> => {
+      const picked: vscode.QuickPickItem | undefined = await vscode.window.showQuickPick([...items], options);
+      return picked?.label;
     },
     showWarningMessage: (
       message: string,
