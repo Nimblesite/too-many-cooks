@@ -36,3 +36,9 @@ Already running a server? Run **Too Many Cooks: Connect to MCP Server** instead.
 - **Status bar**: agents, locks and messages at a glance
 
 Updates are pushed, never polled. From the extension you can also force-release a lock, remove an agent and send messages as any agent.
+
+## Clean up
+
+- **Prune Inactive** (the history icon on the Agents and Messages views): pick an idle window (1 hour, 6 hours, 1 day or 1 week). Each choice shows how many agents and messages it would remove. Confirm, and they're gone. No typing.
+- **Delete All Agents** clears every agent, along with its locks, plans and messages.
+- **Right-click to copy**: agent names, message text, sender or recipient, and a lock's file path, file name or holder. Select several rows to copy them all at once.
