@@ -174,8 +174,10 @@ const startServer: (log: Logger, port: number, serverInfo: ServerInfo) => Promis
   const app: ReturnType<typeof express> = express();
   registerStreamableRoutes(app, db, cfg, log, serverInfo);
 
-  const server: Server = app.listen(port, (): void => {
-    log.info("Server listening", { port });
+  // Express 5 also calls this back with the bind error; that path is logged by
+  // handleListenError, so only a successful bind may claim to be listening.
+  const server: Server = app.listen(port, (err?: Error): void => {
+    if (typeof err === "undefined") { log.info("Server listening", { port }); }
   });
   // [SERVER-PORT-CONFLICT] Never crash unhandled on a busy port — step aside.
   server.on("error", (err: Error): void => { handleListenError(err, port, log); });
