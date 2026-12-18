@@ -141,16 +141,13 @@ const parseRegisterArgs = (
   if (nameArg !== null && keyArg !== null) {
     return { mode: "error", result: errorContent("validation: pass name OR key, not both") };
   }
-  if (nameArg === null && keyArg === null) {
-    return { mode: "error", result: errorContent("missing_parameter: name or key required") };
-  }
   if (keyArg !== null) {
     return { mode: "reconnect", keyArg };
   }
-  if (nameArg === null) {
-    return { mode: "error", result: errorContent("missing_parameter: name required") };
+  if (nameArg !== null) {
+    return { mode: "new", nameArg };
   }
-  return { mode: "new", nameArg };
+  return { mode: "error", result: errorContent("missing_parameter: name or key required") };
 };
 
 /** Create register tool handler. */

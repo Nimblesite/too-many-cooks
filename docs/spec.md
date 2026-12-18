@@ -367,7 +367,7 @@ After calling `register`, the server stores the agent's name and key in per-conn
 
 ---
 
-## Admin REST Endpoints
+## Admin REST Endpoints `[ADMIN-HTTP]`
 
 Admin operations are exposed as REST endpoints on the server, **not** as MCP tools. Only the VSCode extension hits these. Agents cannot access them.
 
@@ -378,8 +378,14 @@ Admin operations are exposed as REST endpoints on the server, **not** as MCP too
 | `/admin/reset-key` | POST | `{ agentName }` | Generate new key for agent |
 | `/admin/send-message` | POST | `{ fromAgent, toAgent, content }` | Send message on behalf of agent (no auth) |
 | `/admin/prune` | POST | `{ before }` | Prune inactive agents and old messages (`[ADMIN-PRUNE]`) |
+| `/admin/reset` | POST | — | Clear agents, locks, plans and messages; push `state_reset` |
 | `/admin/status` | GET | — | Full status (agents, locks, messages, plans) |
 | `/admin/events` | GET (Streamable HTTP) | — | Streamable HTTP stream pushing all state changes to the VSIX in real-time |
+
+Replies:
+- **Success:** 200 with a small JSON body: `{ "deleted": true }`, `{ "reset": true }`, `{ "pruned": true }`, `{ "sent": true, "message_id" }`, or the new `{ agent_name, agent_key }` for reset-key.
+- **Missing or mistyped field:** 400 with the plain text `<field> required` (`fromAgent, toAgent, content required` for send-message). A body that is not a JSON object counts as empty.
+- **DB refusal:** 400 with the DbError JSON `{ "code", "message" }`, for example `NOT_FOUND` for an unknown agent or lock, or `VALIDATION` for an over-length message. The VSIX surfaces every non-2xx reply ([VSIX-RESET-KEY]).
 
 ### `[ADMIN-PRUNE]` — Prune inactive agents and old messages
 
@@ -457,6 +463,7 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 | Process isolation `[SERVER-NO-KILL]` / `[SERVER-PORT-CONFLICT]` | `too-many-cooks/test/server_no_cross_kill_test.ts` |
 | Single instance per folder `[SERVER-SINGLE-INSTANCE]` | `too-many-cooks/test/server_single_instance_test.ts` |
 | Tree-view sort order `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/agentsTreeSort.test.ts` |
+| Admin REST routes `[ADMIN-HTTP]` | `too-many-cooks/packages/too-many-cooks/test/admin_http_e2e_test.ts` |
 | Prune inactive `[ADMIN-PRUNE]` / `[VSIX-PRUNE]` | `packages/core/src/db-contract/prune.test.ts`, `test/suite/pruneInactive.test.ts` |
 | Agent Messages node `[VSIX-AGENT-MESSAGES]` | `too_many_cooks_vscode_extension/test/suite/agentMessagesNode.test.ts` |
 | Locks tree sort `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/locksTreeSort.test.ts` |

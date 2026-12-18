@@ -28,7 +28,7 @@
     "pretest": "node ../../../scripts/fetch-dataprovider.mjs",
     "test": "node --import tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=../../../bail-reporter.mjs --test-reporter-destination=stderr test/*.ts",
     "pretest:coverage": "node ../../../scripts/fetch-dataprovider.mjs",
-    "test:coverage": "c8 --reporter=text --reporter=html --reporter=lcov --reporter=json-summary --reports-dir=coverage --src=src node --import tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=../../../bail-reporter.mjs --test-reporter-destination=stderr test/*.ts",
+    "test:coverage": "rm -rf .v8-coverage coverage && NODE_V8_COVERAGE=.v8-coverage node --import tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=../../../bail-reporter.mjs --test-reporter-destination=stderr test/*.ts && cd ../.. && c8 report",
     "prepublishOnly": "node ../../../scripts/publish-guard.mjs"
   },
   "dependencies": {
