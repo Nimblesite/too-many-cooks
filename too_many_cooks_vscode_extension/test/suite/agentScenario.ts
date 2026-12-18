@@ -5,8 +5,10 @@ import {
   acquireLockToolCall,
   assertOk,
   callToolString,
+  ensureServerReady,
   extractKeyFromResult,
   getTestAPI,
+  safeDisconnect,
   sendMessageToolCall,
   uniqueName,
   updatePlanToolCall,
@@ -92,4 +94,13 @@ export async function passMillisecond(after: number = Date.now()): Promise<numbe
 export async function sendMessageLater(from: RegisteredAgent, toAgentName: string, content: string): Promise<void> {
   await passMillisecond();
   await sendMessage(from, toAgentName, content);
+}
+
+/** Suite hooks: connect to the live test server before, disconnect after. */
+export function useLiveServerSuite(): void {
+  suiteSetup(async () => {
+    const api = await ensureServerReady();
+    await api.refreshStatus();
+  });
+  suiteTeardown(async () => { await safeDisconnect(); });
 }

@@ -14,6 +14,7 @@ import {
   sendMessage,
   updatePlan,
   waitForMessagesInTree,
+  useLiveServerSuite,
 } from './agentScenario';
 import {
   assertAgentsInTree,
@@ -25,7 +26,6 @@ import {
   assertShownWarningMessage,
   clearShownDialogMessages,
   dumpAllTrees,
-  ensureServerReady,
   findChildByLabel,
   getShownWarningMessages,
   installDialogMocks,
@@ -34,7 +34,6 @@ import {
   requireTreeItem,
   resetAndDrainAgents,
   restoreDialogMocks,
-  safeDisconnect,
   waitForAgentGone,
   waitForCondition,
   waitForLockInTree,
@@ -100,16 +99,9 @@ function assertUntouched(api: TestAPI, label: string): void {
 }
 
 suite('Prune Inactive — command E2E', () => {
-  suiteSetup(async () => {
-    const api = await ensureServerReady();
-    await api.refreshStatus();
-    installDialogMocks();
-  });
-
-  suiteTeardown(async () => {
-    restoreDialogMocks();
-    await safeDisconnect();
-  });
+  useLiveServerSuite();
+  suiteSetup(() => { installDialogMocks(); });
+  suiteTeardown(() => { restoreDialogMocks(); });
 
   test('prunes idle agents with their data and old messages, keeps recent activity, and every no-op path changes nothing', async () => {
     const api = await resetAndDrainAgents();

@@ -8,16 +8,15 @@ import {
   registerAgents,
   sendMessageLater,
   waitForMessagesInTree,
+  useLiveServerSuite,
 } from './agentScenario';
 import {
   assertEqual,
   assertOk,
   dumpAllTrees,
-  ensureServerReady,
   findChildByLabel,
   requireTreeItem,
   resetAndDrainAgents,
-  safeDisconnect,
   waitForCondition,
 } from './testHelpers';
 import type { TestAPI, TreeItemSnapshot } from '../../src/testApi';
@@ -42,12 +41,7 @@ function assertRows(node: TreeItemSnapshot, expected: readonly string[], label: 
 }
 
 suite('Agents view — Messages node expands', () => {
-  suiteSetup(async () => {
-    const api = await ensureServerReady();
-    await api.refreshStatus();
-  });
-
-  suiteTeardown(async () => { await safeDisconnect(); });
+  useLiveServerSuite();
 
   test('each agent Messages node lists exactly its own messages, newest first, and updates live', async () => {
     const api = await resetAndDrainAgents();

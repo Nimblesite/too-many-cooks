@@ -21,6 +21,7 @@ import {
   sendMessage,
   updatePlan,
   waitForMessagesInTree,
+  useLiveServerSuite,
 } from './agentScenario';
 import {
   assertAgentsInTree,
@@ -29,10 +30,8 @@ import {
   assertMessagesInTree,
   assertOk,
   dumpAllTrees,
-  ensureServerReady,
   getTestAPI,
   resetAndDrainAgents,
-  safeDisconnect,
   waitForAgentGone,
   waitForAgentInTree,
   waitForCondition,
@@ -84,14 +83,7 @@ function planExistsFor(agentName: string): boolean {
 }
 
 suite('Delete Agent — Referential Integrity (cascade proof)', () => {
-  suiteSetup(async () => {
-    const api = await ensureServerReady();
-    await api.refreshStatus();
-  });
-
-  suiteTeardown(async () => {
-    await safeDisconnect();
-  });
+  useLiveServerSuite();
 
   test('deleting a single agent cascades to its locks, plans, outbound, inbound, and broadcast messages — and leaves everyone else intact', async () => {
     const api = await resetAndDrainAgents();
