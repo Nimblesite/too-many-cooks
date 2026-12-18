@@ -734,10 +734,14 @@ export function dumpTree(name: string, items: readonly TreeItemSnapshot[]): void
 // ============================================================================
 
 import { MessagesTreeProvider } from '../../src/ui/tree/messagesTreeProvider';
+import type { TreeSorts } from '../../src/ui/tree/treeSort';
+
+/** Default sort for every view: nothing persisted. */
+const DEFAULT_SORTS: TreeSorts = { get: (): null => { return null; }, set: async (): Promise<void> => { await Promise.resolve(); } };
 
 /** Root count plus first-item child count for the messages tree. */
 export function messagesTreeLeafStats(api: TestAPI): readonly [number, number] {
-  const provider: MessagesTreeProvider = new MessagesTreeProvider(api.getStoreManager());
+  const provider: MessagesTreeProvider = new MessagesTreeProvider(api.getStoreManager(), DEFAULT_SORTS);
   const root = provider.getChildren();
   const first = root[0];
   const rootCount: number = root.length;

@@ -306,11 +306,11 @@ Every tree view renders in a **defined, deterministic order** — never raw inse
 
 | View | Default sort | Other selectable keys | Tie-breaker |
 |------|--------------|-----------------------|-------------|
-| Agents | **`lastActive` descending** (most recently active first) | name, lock count, message count, online-first | `agentName` ascending |
+| Agents | **`lastActive` descending** (most recently active first) | name, lock count, message count | `agentName` ascending |
 | Messages | **`createdAt` descending** (newest first) | oldest first, unread first, sender, recipient | `id` |
-| Locks / files | **`expiresAt` ascending** (soonest to expire first) | file path, holder, active-vs-expired | `filePath` ascending |
+| Locks / files | **`expiresAt` ascending** (soonest to expire first) | file path, holder (Active and Expired stay separate sections) | `filePath` ascending |
 
-Sort comparators are shared across providers (no per-view duplication). The chosen sort persists across reactive refreshes (`[VSIX behavior]`) and across reloads.
+Sort comparators are shared across providers (no per-view duplication) in `src/ui/tree/treeSort.ts`. The `Sort…` title-bar commands (`tooManyCooks.sortAgents`, `sortMessages`, `sortLocks`) open a quick pick with the current order checked; a key argument applies it directly and an unknown key changes nothing. The choice is stored in workspace state, so it survives reactive refreshes (`[VSIX behavior]`) and reloads. An agent's Messages node always lists newest first.
 
 #### `[VSIX-AGENT-MESSAGES]` — An agent's Messages node expands to its messages
 
@@ -454,5 +454,6 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 | Prune inactive `[ADMIN-PRUNE]` / `[VSIX-PRUNE]` | `packages/core/src/db-contract/prune.test.ts`, `test/suite/pruneInactive.test.ts` |
 | Agent Messages node `[VSIX-AGENT-MESSAGES]` | `too_many_cooks_vscode_extension/test/suite/agentMessagesNode.test.ts` |
 | Locks tree sort `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/locksTreeSort.test.ts` |
+| Selectable sort `[VSIX-SORT]` | `too_many_cooks_vscode_extension/test/suite/sortCommands.test.ts` |
 | Copy from lock rows `[VSIX-COPY-LOCK]` | `too_many_cooks_vscode_extension/test/suite/copyLockCommands.test.ts` |
 | Homepage film `[WEB-VIDEO]` | `website/tests/home-video.spec.js` |

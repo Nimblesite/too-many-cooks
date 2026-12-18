@@ -2,6 +2,7 @@
 
 import * as vscode from 'vscode';
 import type { AppState, FileLock } from '../../state/types';
+import { LOCK_SORTS, type TreeSorts, sortOption } from './treeSort';
 import { selectActiveLocks, selectExpiredLocks } from '../../state/selectors';
 import type { LockTiming } from './lockTiming';
 import { LockTreeItem } from './lockTreeItem';
@@ -31,7 +32,7 @@ const SECTION_EXPIRED: LockSection = {
 const LOCK_SECTIONS: readonly LockSection[] = [SECTION_ACTIVE, SECTION_EXPIRED];
 
 export class LocksTreeProvider extends StoreTreeProviderBase<LockTreeItem> {
-  public constructor(storeManager: Readonly<StoreManager>) {
+  public constructor(storeManager: Readonly<StoreManager>, private readonly sorts: TreeSorts) {
     super(storeManager);
   }
 
@@ -84,15 +85,10 @@ export class LocksTreeProvider extends StoreTreeProviderBase<LockTreeItem> {
     const { state }: Readonly<StoreManager> = this.storeManager;
     const now: number = Date.now();
 
-    return [...section.select(state)].sort(bySoonestExpiry).map((lock: Readonly<FileLock>): LockTreeItem => {
+    return [...section.select(state)].sort(sortOption(LOCK_SORTS, this.sorts.get('locks')).compare).map((lock: Readonly<FileLock>): LockTreeItem => {
       return createLockItem(lock, now);
     });
   }
-}
-
-/** [VSIX-SORT] Locks: soonest to expire first, ties by file path. */
-function bySoonestExpiry(left: Readonly<FileLock>, right: Readonly<FileLock>): number {
-  return left.expiresAt - right.expiresAt || left.filePath.localeCompare(right.filePath);
 }
 
 function createCategoryItem(

@@ -1,6 +1,7 @@
 // TreeDataProvider for agents view.
 
 import * as vscode from 'vscode';
+import { AGENT_SORTS, type TreeSorts, sortOption } from './treeSort';
 import type { AgentDetails, FileLock, Message } from '../../state/types';
 import { AgentTreeItem } from './agentTreeItem';
 import type { LockTiming } from './lockTiming';
@@ -15,7 +16,7 @@ import { selectAgentDetails } from '../../state/selectors';
 export type AgentsViewItem = AgentTreeItem | MessageTreeItem;
 
 export class AgentsTreeProvider extends StoreTreeProviderBase<AgentsViewItem> {
-  public constructor(storeManager: Readonly<StoreManager>) {
+  public constructor(storeManager: Readonly<StoreManager>, private readonly sorts: TreeSorts) {
     super(storeManager);
   }
 
@@ -23,7 +24,7 @@ export class AgentsTreeProvider extends StoreTreeProviderBase<AgentsViewItem> {
   public getChildren(element?: AgentsViewItem): AgentsViewItem[] {
     const details: readonly AgentDetails[] = selectAgentDetails(this.storeManager.state);
     if (typeof element === 'undefined') {
-      return [...details].sort(byLastActiveDesc).map((detail: Readonly<AgentDetails>): AgentTreeItem => { return createAgentItem(detail); });
+      return [...details].sort(sortOption(AGENT_SORTS, this.sorts.get('agents')).compare).map((detail: Readonly<AgentDetails>): AgentTreeItem => { return createAgentItem(detail); });
     }
     if (element instanceof MessageTreeItem) { return []; }
     const found: AgentDetails | undefined = details.find(
@@ -40,11 +41,6 @@ function agentItemChildren(element: Readonly<AgentTreeItem>, detail: Readonly<Ag
     case 'messageSummary': return createMessageItems(agentMessages(detail));
     default: return [];
   }
-}
-
-/** [VSIX-SORT] Most recently active first; ties by name so refreshes never reorder equal rows. */
-function byLastActiveDesc(left: Readonly<AgentDetails>, right: Readonly<AgentDetails>): number {
-  return right.agent.lastActive - left.agent.lastActive || left.agent.agentName.localeCompare(right.agent.agentName);
 }
 
 /** [VSIX-AGENT-MESSAGES] Every message the agent sent or received, once each. */

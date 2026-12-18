@@ -27,13 +27,16 @@ import { MessagesTreeProvider } from './ui/tree/messagesTreeProvider';
 import { StatusBarManager } from './ui/statusBar';
 import { StoreManager } from './services/storeManager';
 import type { TestAPI } from './testApi';
+import type { TreeSorts } from './ui/tree/treeSort';
 import { createConnectionManager } from './services/connectionManager';
 import { createMcpConfigManager } from './services/mcpConfigManager';
 import { createTestAPI } from './testApi';
+import { createTreeSorts } from './ui/tree/treeSort';
 import { getDialogService } from './services/dialogService';
 import { getFilePathFromItem } from './ui/tree/treeItemUtils';
 import { registerPruneCommand } from './ui/pruneCommand';
 import { registerSendMessageCommand } from './ui/sendMessageCommand';
+import { registerSortCommands } from './ui/sortCommands';
 import { reportFailure } from './ui/commandFailure';
 import { resolveServerLaunch } from './services/serverResolver';
 import { shipwrightVscodeApi } from './services/shipwrightVscodeApi';
@@ -89,7 +92,7 @@ export function activate(context: vscode.ExtensionContext): TestAPI {
     storeManager,
   };
 
-  const providers: Providers = createProviders(storeManager);
+  const providers: Providers = createSortedProviders(context, storeManager);
   const statusBar: StatusBarManager = new StatusBarManager(storeManager);
   registerAllCommands(context, storeManager, pickerDeps);
   log('Extension activated');
@@ -130,10 +133,22 @@ interface Providers {
   readonly messagesTreeView: vscode.TreeView<unknown>;
 }
 
-function createProviders(storeManager: StoreManager): Providers {
-  const agentsProvider: AgentsTreeProvider = new AgentsTreeProvider(storeManager);
-  const locksProvider: LocksTreeProvider = new LocksTreeProvider(storeManager);
-  const messagesProvider: MessagesTreeProvider = new MessagesTreeProvider(storeManager);
+/** [VSIX-SORT] Tree providers sharing one persisted sort state, plus their Sort… commands. */
+function createSortedProviders(context: vscode.ExtensionContext, storeManager: StoreManager): Providers {
+  const sorts: TreeSorts = createTreeSorts(context.workspaceState);
+  const providers: Providers = createProviders(storeManager, sorts);
+  context.subscriptions.push(...registerSortCommands(sorts, {
+    agents: providers.agentsProvider,
+    locks: providers.locksProvider,
+    messages: providers.messagesProvider,
+  }));
+  return providers;
+}
+
+function createProviders(storeManager: StoreManager, sorts: TreeSorts): Providers {
+  const agentsProvider: AgentsTreeProvider = new AgentsTreeProvider(storeManager, sorts);
+  const locksProvider: LocksTreeProvider = new LocksTreeProvider(storeManager, sorts);
+  const messagesProvider: MessagesTreeProvider = new MessagesTreeProvider(storeManager, sorts);
   const agentsTreeView: vscode.TreeView<unknown> = vscode.window.createTreeView(
     'tooManyCooksAgents',
     {

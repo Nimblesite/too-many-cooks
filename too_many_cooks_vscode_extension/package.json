@@ -126,6 +126,24 @@
         "category": "Too Many Cooks"
       },
       {
+        "command": "tooManyCooks.sortAgents",
+        "title": "Sort…",
+        "category": "Too Many Cooks",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "tooManyCooks.sortMessages",
+        "title": "Sort…",
+        "category": "Too Many Cooks",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "tooManyCooks.sortLocks",
+        "title": "Sort…",
+        "category": "Too Many Cooks",
+        "icon": "$(list-ordered)"
+      },
+      {
         "command": "tooManyCooks.copyLockPath",
         "title": "Copy File Path",
         "category": "Too Many Cooks"
@@ -177,6 +195,21 @@
           "command": "tooManyCooks.pruneInactive",
           "when": "view == tooManyCooksAgents || view == tooManyCooksMessages",
           "group": "navigation"
+        },
+        {
+          "command": "tooManyCooks.sortAgents",
+          "when": "view == tooManyCooksAgents",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tooManyCooks.sortMessages",
+          "when": "view == tooManyCooksMessages",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tooManyCooks.sortLocks",
+          "when": "view == tooManyCooksLocks",
+          "group": "navigation@9"
         },
         {
           "command": "tooManyCooks.deleteAllAgents",
