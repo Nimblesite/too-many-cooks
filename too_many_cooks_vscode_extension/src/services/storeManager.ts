@@ -1,8 +1,6 @@
 // Store manager - orchestrates MCP server connection and state.
 //
-// Phase 3 of the VSIX connection switcher.
-// Spec: tmc-cloud/docs/vsix-connection-switcher-spec.md
-// Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
+// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
 //
 // Accepts a ConnectionTarget (local or cloud) to determine base URL and auth headers.
 // In cloud mode, all HTTP requests include Authorization, X-Tenant-Id, X-Workspace-Id headers.

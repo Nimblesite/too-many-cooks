@@ -42,7 +42,7 @@ ONE HTTP server:
 
 **Why HTTP, not stdio**: Stdio spawns an isolated process per agent — agents can't see each other's events. HTTP gives one shared process where the notification emitter actually works across all connected agents.
 
-**Cloud mode**: In cloud mode (TMC Cloud), agents connect via **stdio** instead. Each agent launches its own server process, but since the backend is remote (Supabase), there's no shared local state to worry about. The VSIX manages MCP config for all major agents (Claude Code, Codex, Cline, etc.) and handles switching between local/cloud automatically. See `tmc-cloud/tmc-cloud-technical-spec.md` for details.
+**Cloud mode**: In cloud mode (TMC Cloud), agents connect via **stdio** instead. Each agent launches its own server process against the remote backend, so there is no shared local state. The VSIX manages MCP config for all major agents (Claude Code, Codex, Cline, etc.) and switches between local and cloud ([VSIX-CONNECTION-SWITCHER]).
 
 ---
 
@@ -132,7 +132,7 @@ Defense in depth: even one un-guarded write to a dead pipe must not be able to s
 
 Schema defined in `packages/too-many-cooks/schema/tmc-schema.yaml` — the single source of truth. **No hand-written DDL.** On startup the server runs the bundled [DataProviderMigrate](https://dataprovider.tech/docs/migrations/) CLI (pinned in `scripts/dataprovider-version`, fetched and SHA256-verified by `scripts/fetch-dataprovider.mjs`, shipped in the npm package under `dataprovider/<platform>-<arch>/`). It diffs the live DB against the YAML and applies only the difference, so a fresh DB is created and drift is repaired in place. The binary is spawned by absolute path — no npx, no PATH lookup. If migration still fails, the DB file is deleted and recreated (no legacy DB support).
 
-> **TMC Cloud uses a SUPERSET of this schema** (PostgreSQL). The cloud schema contains these same 4 coordination tables with additional `tenantId`/`workspaceId` composite keys for multi-tenant sharding, plus cloud-only tables (tenants, workspaces, api_keys, etc.). See `tmc-cloud/prisma/schema.prisma`.
+> The same schema runs on SQLite and PostgreSQL.
 
 ```mermaid
 erDiagram
@@ -333,6 +333,14 @@ A non-ok `/admin/status` response throws from `refreshStatus`. The UI then repor
 
 ### `[VSIX-REMOVE-AGENT]` — The store mirrors the DB cascade
 Removing an agent drops it from the store along with every lock, plan, and message it sent or received. That matches the schema's `ON DELETE CASCADE`. A DB whose `messages` table predates the `to_agent` cascade is repaired on open. Issue #43.
+
+### `[VSIX-CONNECTION-SWITCHER]` — Choose Connection Mode
+**Choose Connection Mode** offers three choices:
+- **Start Local Server** spawns the bundled server on the configured port (`tooManyCooks.port`, default 4040), writes HTTP Streamable MCP config for every detected agent, and connects.
+- **Connect to TMC Cloud** asks for API URL, API key, tenant ID, workspace ID and passphrase. Cancelling any prompt aborts with no change. Agents get stdio MCP config carrying the cloud credentials; key and passphrase live in the OS keychain.
+- **Disconnect** stops the server, disconnects the store and removes the agent MCP configs.
+
+The chosen target is saved and restored on activation. A failure shows an error and leaves the previous state in place.
 
 ### `[CONN-LOCAL-SPAWN]` — Start Local Server from a clean machine
 **Choose Connection Mode → Start Local Server** spawns the server binary bundled in the VSIX. That server creates its own database. The extension then writes the agent MCP config and connects. Nothing else may have started a server first. Test: `startLocalServerPicker.test.ts`.

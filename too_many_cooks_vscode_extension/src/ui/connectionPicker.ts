@@ -1,8 +1,6 @@
 // Connection picker — Quick Pick UI for choosing local or cloud mode.
 //
-// Phase 4 of the VSIX connection switcher.
-// Spec: tmc-cloud/docs/vsix-connection-switcher-spec.md
-// Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
+// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
 
 import * as vscode from 'vscode';
 import type { AgentType, CloudTarget, ConnectionTarget } from '../services/connectionTypes';

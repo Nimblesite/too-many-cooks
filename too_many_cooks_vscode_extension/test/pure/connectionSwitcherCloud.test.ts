@@ -1,8 +1,6 @@
 /// Cloud connection E2E test — proves VSIX cloud mode works with encryption.
 ///
-/// Phase 7 of the VSIX connection switcher.
-/// Spec: tmc-cloud/docs/vsix-connection-switcher-spec.md
-/// Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
+/// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
 ///
 /// Tests the StatusDecryptor interface (pure, no network).
 /// Edge function connectivity tests are SKIPPED when Supabase is not running.

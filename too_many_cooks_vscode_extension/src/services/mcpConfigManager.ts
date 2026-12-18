@@ -1,8 +1,6 @@
 // MCP Config Manager — detect AI agents and write/remove MCP server configs.
 //
-// Phase 2 of the VSIX connection switcher.
-// Spec: tmc-cloud/docs/vsix-connection-switcher-spec.md
-// Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
+// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
 
 import type { AgentType, HttpStreamableConfig, StdioConfig } from './connectionTypes';
 import { dirname, join } from 'node:path';

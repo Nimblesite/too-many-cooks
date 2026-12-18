@@ -1,8 +1,6 @@
 /// Mode switch test — proves switching between local and cloud targets works.
 ///
-/// Phase 7 of the VSIX connection switcher.
-/// Spec: tmc-cloud/docs/vsix-connection-switcher-spec.md
-/// Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
+/// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
 ///
 /// Tests prove:
 /// 1. ConnectionManager starts disconnected

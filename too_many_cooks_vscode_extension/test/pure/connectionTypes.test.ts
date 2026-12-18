@@ -1,8 +1,6 @@
 /// Tests for connection types — type validation for local and cloud targets.
 ///
-/// Phase 7 of the VSIX connection switcher.
-/// Spec: tmc-cloud/docs/vsix-connection-switcher-spec.md
-/// Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
+/// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert';

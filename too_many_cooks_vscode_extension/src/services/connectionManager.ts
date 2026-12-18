@@ -1,8 +1,6 @@
 // Connection manager — orchestrates local server lifecycle and cloud credential validation.
 //
-// Phase 1 of the VSIX connection switcher.
-// Spec: tmc-cloud/docs/vsix-connection-switcher-spec.md
-// Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
+// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
 
 import type { CloudTarget, ConnectionMode, ConnectionTarget, LocalTarget } from './connectionTypes';
 import { LOCAL_BASE_URL_PREFIX, buildAuthHeaders } from './storeManagerHelpers';

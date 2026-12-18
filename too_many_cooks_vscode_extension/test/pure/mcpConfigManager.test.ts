@@ -1,8 +1,6 @@
 /// Tests for MCP Config Manager — agent detection and config writing.
 ///
-/// Phase 7 of the VSIX connection switcher.
-/// Spec: tmc-cloud/docs/vsix-connection-switcher-spec.md
-/// Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
+/// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
 
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert';

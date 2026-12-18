@@ -1,8 +1,6 @@
 /// ConnectionManager pure tests — proves lifecycle, state transitions, and error handling.
 ///
-/// Phase 7 of the VSIX connection switcher.
-/// Spec: tmc-cloud/docs/vsix-connection-switcher-spec.md
-/// Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
+/// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
 ///
 /// These tests exercise ConnectionManager without spawning a real server.
 /// Cloud validation uses a real HTTP call so we test with an unreachable URL.

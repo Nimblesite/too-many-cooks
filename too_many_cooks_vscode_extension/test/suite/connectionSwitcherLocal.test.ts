@@ -1,8 +1,6 @@
 // Connection Switcher E2E Tests — consolidated.
 //
-// Phase 7 of the VSIX connection switcher.
-// Spec: tmc-cloud/docs/vsix-connection-switcher-spec.md
-// Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
+// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
 //
 // FEWER TESTS, MORE ASSERTIONS. Every test proves multiple things.
 // Proper cleanup via resetServerState in teardown.
