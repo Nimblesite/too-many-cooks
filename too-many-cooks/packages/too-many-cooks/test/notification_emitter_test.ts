@@ -144,17 +144,20 @@ describe("AgentEventHub", () => {
     hub.pushToAgent(EVENT_MESSAGE_SENT, { content: "hello" }, BROADCAST_RECIPIENT);
   });
 
-  it("pushToAgent to agent WITHOUT active stream does not throw", () => {
-    const sessions: readonly SessionBinding[] = [["session-no-stream", "offline-agent"]];
-    // Register the agent's server and name mapping, but do NOT add to activeStreamSessions
-    const hub = hubWithSessions(sessions);
-
-    // Push to agent — MUST NOT throw even though agent has no active stream
-    hub.pushToAgent(EVENT_MESSAGE_SENT, { content: "hello offline" }, "offline-agent");
-
-    // Session MUST still exist after failed notification (not cleaned up)
-    assertSessionsPreserved(hub, sessions);
-  });
+  // Sessions are registered (server + name) but never added to activeStreamSessions:
+  // a push MUST NOT throw, and every session MUST survive (no cleanup on a failed notify).
+  const singleSessionCases: ReadonlyArray<{ readonly name: string; readonly session: SessionBinding; readonly target: string }> = [
+    { name: "pushToAgent to agent WITHOUT active stream does not throw", session: ["session-no-stream", "offline-agent"], target: "offline-agent" },
+    { name: "pushToAgent to nonexistent agent does not throw or corrupt state", session: ["sess-existing", "existing-agent"], target: "nonexistent-agent" },
+  ];
+  for (const testCase of singleSessionCases) {
+    it(testCase.name, () => {
+      const sessions: readonly SessionBinding[] = [testCase.session];
+      const hub = hubWithSessions(sessions);
+      hub.pushToAgent(EVENT_MESSAGE_SENT, { content: `hello ${testCase.target}` }, testCase.target);
+      assertSessionsPreserved(hub, sessions);
+    });
+  }
 
   it("pushEvent broadcast to agents WITHOUT active stream does not throw", () => {
     const sessions: readonly SessionBinding[] = [["session-broadcast-no-stream", "broadcast-target"]];
@@ -196,16 +199,6 @@ describe("AgentEventHub", () => {
     assertSessionsPreserved(hub, sessions);
   });
 
-  it("pushToAgent to nonexistent agent does not throw or corrupt state", () => {
-    const sessions: readonly SessionBinding[] = [["sess-existing", "existing-agent"]];
-    const hub = hubWithSessions(sessions);
-
-    // Send to an agent that doesn't exist — MUST NOT throw
-    hub.pushToAgent(EVENT_MESSAGE_SENT, { content: "hello ghost" }, "nonexistent-agent");
-
-    // Existing session MUST be untouched
-    assertSessionsPreserved(hub, sessions);
-  });
 });
 
 describe("sendNotification", () => {
