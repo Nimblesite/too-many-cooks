@@ -8,8 +8,8 @@ import {
   type Logger,
   createLoggerWithContext,
   createLoggingContext,
+  formatLogBody,
   getWorkspaceFolder,
-  logLevelName,
   logTransport,
   pathJoin,
   resolveLogsDir,
@@ -28,13 +28,7 @@ const resolveLogFilePath: () => string = (): string => {
 };
 
 const formatLogLine: (message: LogMessage) => string = (message: LogMessage): string => {
-  const level: string = logLevelName(message.logLevel);
-  const data: typeof message.structuredData = message.structuredData;
-  const dataStr: string =
-    data !== undefined && Object.keys(data).length > 0
-      ? ` ${JSON.stringify(data)}`
-      : "";
-  return `[TMC] [${message.timestamp.toISOString()}] [${level}] ${message.message}${dataStr}\n`;
+  return `[TMC] [${message.timestamp.toISOString()}] ${formatLogBody(message)}\n`;
 };
 
 const createConsoleTransport: () => (message: LogMessage, minimumLogLevel: LogLevel) => void =
