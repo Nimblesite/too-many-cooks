@@ -15,6 +15,9 @@ MCP server that coordinates AI agents editing the same codebase: file locks, pla
 ## Basics
 - NEVER KILL (pkill) THE VSCODE PROCESS!!!
 - Register on Too Many Cooks immediately and KEEP YOUR KEY. Check messages regularly, lock files before editing, unlock after. Don't edit locked files; signal intent via plans and messages.
+- **[TMC-SYNC]** Read TMC every 5 minutes in a loop. Joining mid-way → read the captain's plan, claim an `open:` job, start now. Report each step to the captain; move only on its `GO`. Push captain = holder of the `captain:too-many-cooks` lock; only it pushes.
+- **PR CI phases:** build/analyze/cache build → tests in parallel with coverage on the cached build → coverage checks. A broken phase is fixed first.
+- **Skills** live in `.agents/skills/`; `.claude/skills/<name>` are git symlinks to them.
 
 ## Git ([BRANCH-AGENT])
 - No git commands unless the user asks.
@@ -28,7 +31,7 @@ MCP server that coordinates AI agents editing the same codebase: file locks, pla
 - **NEVER ask the user questions.** No clarifying questions, no option menus, no "should I…?", no confirmation prompts. Use your judgment, make the call, do it, and state what you decided in your final report.
 - **Act autonomously.** On ambiguity, choose the most reasonable default, record the assumption, continue to completion. No mid-task pauses for approval.
 - **Auto-memory is OFF** (`.claude/settings.json`). Persistent rules go through a reviewed PR to this file. ([AGENT-AUTOMEMORY])
-- **Subagents are ILLEGAL.** Delegate legwork to pi agents, in order of preference: Kimi 3.1 → GLM 5.3 → DeepSeek 4.1 (use their flash variants when speed matters). ([AGENT-DELEGATION])
+- **Subagents are ILLEGAL.** Delegate legwork to pi agents: ALWAYS `zai/glm-5.4`, high reasoning. You launched it, you own its output: review every line and fix whatever it breaks. ([AGENT-DELEGATION])
 
 ## Duplication — Be Vigilant ([DEDUP-DESLOP])
 Duplicate code is the #1 review rejection. Follow [deslop for AI](https://deslop.live/docs/for-ai/):
