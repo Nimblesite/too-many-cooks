@@ -51,6 +51,15 @@ runs the same workflow with the tag's version, then attests provenance + SBOM.
 - **CI gate** (`ci`) — the full `ci.yml` (lint, tests with coverage thresholds,
   build, vulnerability scan, supply-chain lint) on the tagged SHA.
 
+## `[RELEASE-PUBLISH-GUARD]` — npm publishes only from `release.yml`
+
+Both npm packages set `prepublishOnly` to `scripts/publish-guard.mjs`, which
+always fails. A folder `npm publish` runs it and is refused before anything is
+packed. `release.yml` publishes the stamped tarball (`npm publish <file>.tgz`),
+which runs no lifecycle scripts, so the guard never blocks a real release.
+Neither tarball ships a `*.tsbuildinfo` build cache (`files` excludes it).
+Tests: `publish_guard_test.ts`, `published_package_e2e_test.ts`.
+
 ## `@types/vscode` must not exceed `engines.vscode`
 
 `vsce package` rejects a `@types/vscode` range greater than `engines.vscode`

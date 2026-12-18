@@ -24,7 +24,8 @@
     "too-many-cooks"
   ],
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "prepublishOnly": "node ../../../scripts/publish-guard.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",
