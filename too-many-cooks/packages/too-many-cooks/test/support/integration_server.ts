@@ -13,10 +13,10 @@ import type { ChildProcess } from "node:child_process";
 import {
   type SpawnedServer,
   buildBaseUrl,
-  killServer,
   resetServerViaAdmin,
   sleep,
   spawnServer,
+  stopAndRemove,
   waitForServer,
 } from "./server_process.js";
 import {
@@ -28,7 +28,6 @@ import {
   McpHttpClient,
   type ClientInfo,
 } from "./mcp_http.js";
-import { removeTree } from "./fs_helpers.js";
 import { getArrayField, getRecordArrayField, getStringField, parseJsonRecord } from "./json.js";
 import { assertDefined } from "./assertions.js";
 
@@ -43,7 +42,7 @@ export type IntegrationServer = {
   /** Spawns the server and waits until it accepts /mcp requests. */
   readonly start: () => Promise<ChildProcess>;
   /** Kills the server and removes its temp workspace. */
-  readonly stop: (serverProcess: ChildProcess) => void;
+  readonly stop: (serverProcess: ChildProcess) => Promise<void>;
   /** Resets the DB via admin, then returns a freshly initialized client. */
   readonly freshClient: () => Promise<McpHttpClient>;
 };
@@ -101,11 +100,8 @@ export const createIntegrationServer = (
       await waitForServerReady(baseUrl);
       return spawned.proc;
     },
-    stop: (serverProcess: ChildProcess): void => {
-      killServer(serverProcess);
-      if (spawned !== undefined) {
-        removeTree(spawned.workspace);
-      }
+    stop: async (serverProcess: ChildProcess): Promise<void> => {
+      await stopAndRemove({ proc: serverProcess, workspace: spawned?.workspace });
     },
     freshClient: async (): Promise<McpHttpClient> => {
       await resetServerViaAdmin(baseUrl);
@@ -133,9 +129,9 @@ export const bindIntegrationLifecycle = (
   before(async () => {
     serverProc = await server.start();
   });
-  after(() => {
+  after(async () => {
     if (serverProc === undefined) { throw new Error("server never started"); }
-    server.stop(serverProc);
+    await server.stop(serverProc);
   });
   beforeEach(async () => {
     client = await server.freshClient();

@@ -7,9 +7,9 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert";
 import type { ChildProcess } from "node:child_process";
-import { mkdtempSync, existsSync, rmSync } from "node:fs";
+import { mkdtempSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { killServer, spawnServer, waitForServer } from "./support/server_process.js";
+import { spawnServer, stopAndRemove, waitForServer } from "./support/server_process.js";
 
 const PORT = 4041;
 const BASE_URL = `http://localhost:${String(PORT)}`;
@@ -23,10 +23,6 @@ const spawnServerWithWorkspace = (workspace: string): ChildProcess =>
     workspace,
     env: { PATH: process.env.PATH ?? PATH_FALLBACK },
   }).proc;
-
-const killProcess = (proc: ChildProcess): void => {
-  killServer(proc);
-};
 
 const waitForServerReady = async (): Promise<void> => {
   await waitForServer(BASE_URL, POLL_ATTEMPTS);
@@ -43,9 +39,8 @@ describe("Log directory creation", () => {
     await waitForServerReady();
   });
 
-  after(() => {
-    killProcess(serverProcess);
-    rmSync(tmpWorkspace, { recursive: true, force: true });
+  after(async () => {
+    await stopAndRemove({ proc: serverProcess, workspace: tmpWorkspace });
   });
 
   it("server survives a bad MCP request that triggers error logging", async () => {

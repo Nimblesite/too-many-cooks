@@ -97,10 +97,6 @@ export const waitForServer = async (
   }
 };
 
-export const killServer = (proc: ChildProcess): void => {
-  proc.kill();
-};
-
 /** Wait for a process to exit; resolves its code, or STILL_RUNNING. */
 export const waitForExit = async (
   proc: ChildProcess,
