@@ -32,7 +32,8 @@ export class MessagesTreeProvider extends StoreTreeProviderBase<MessageTreeItem>
 /** Newest-first message rows; shared by the Messages view and agent Messages nodes. */
 export function createMessageItems(messages: readonly Message[]): MessageTreeItem[] {
   return [...messages]
-    .sort((msgA: Readonly<Message>, msgB: Readonly<Message>): number => { return msgB.createdAt - msgA.createdAt; })
+    // [VSIX-SORT] Newest first; ties by id so refreshes never reorder equal rows.
+    .sort((msgA: Readonly<Message>, msgB: Readonly<Message>): number => { return msgB.createdAt - msgA.createdAt || msgA.id.localeCompare(msgB.id); })
     .map((msg: Readonly<Message>): MessageTreeItem => { return createMessageItem(msg); });
 }
 

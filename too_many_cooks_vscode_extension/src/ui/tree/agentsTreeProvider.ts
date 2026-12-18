@@ -23,7 +23,7 @@ export class AgentsTreeProvider extends StoreTreeProviderBase<AgentsViewItem> {
   public getChildren(element?: AgentsViewItem): AgentsViewItem[] {
     const details: readonly AgentDetails[] = selectAgentDetails(this.storeManager.state);
     if (typeof element === 'undefined') {
-      return details.map((detail: Readonly<AgentDetails>): AgentTreeItem => { return createAgentItem(detail); });
+      return [...details].sort(byLastActiveDesc).map((detail: Readonly<AgentDetails>): AgentTreeItem => { return createAgentItem(detail); });
     }
     if (element instanceof MessageTreeItem) { return []; }
     const found: AgentDetails | undefined = details.find(
@@ -40,6 +40,11 @@ function agentItemChildren(element: Readonly<AgentTreeItem>, detail: Readonly<Ag
     case 'messageSummary': return createMessageItems(agentMessages(detail));
     default: return [];
   }
+}
+
+/** [VSIX-SORT] Most recently active first; ties by name so refreshes never reorder equal rows. */
+function byLastActiveDesc(left: Readonly<AgentDetails>, right: Readonly<AgentDetails>): number {
+  return right.agent.lastActive - left.agent.lastActive || left.agent.agentName.localeCompare(right.agent.agentName);
 }
 
 /** [VSIX-AGENT-MESSAGES] Every message the agent sent or received, once each. */
