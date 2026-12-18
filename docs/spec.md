@@ -334,6 +334,8 @@ The Agents view title bar has a **Prune Inactive** button (`tooManyCooks.pruneIn
 
 When nothing is older than the chosen window, it shows "Nothing to prune" and skips the server call. Callers may pass an absolute `before` timestamp (ms) as the command argument to skip the quick pick.
 
+"Inactive" means no tool call since `before` (`last_active`). Connection state is not consulted, because the `identity.active` flag is not exposed in the models or `/admin/status`. A connected agent that has been quiet for longer than the window is removed and must register again. Follow-up: #126.
+
 ---
 
 ### `[VSIX-REFRESH-SURFACE]` — A failed refresh is never silent
