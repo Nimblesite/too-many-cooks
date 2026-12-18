@@ -72,6 +72,9 @@ const SCHEMA_REL_PATH: string = "node_modules/too-many-cooks/schema/tmc-schema.y
 /** Path of the DataProvider YAML schema inside the packed tarball. */
 const SCHEMA_TARBALL_SUFFIX: string = "schema/tmc-schema.yaml";
 
+/** TypeScript incremental build cache: never shipped to consumers (#22). */
+const TSBUILDINFO_SUFFIX: string = ".tsbuildinfo";
+
 /** Where prisma would land if it were still a runtime dependency. It must NOT
  *  be: runtime `npx prisma` broke Windows installs (spawnSync npx ENOENT). */
 const PRISMA_RUNTIME_REL_PATH: string = "node_modules/prisma/package.json";
@@ -310,6 +313,14 @@ describe("published package: tarball + install + boot", () => {
 
   it("tarball contains the bin entry point", (): void => {
     assertTarballContains("build/bin/server.js", "Tarball MUST contain build/bin/server.js");
+  });
+
+  it("neither tarball ships TypeScript build caches (#22: build/tsconfig.tsbuildinfo is useless to consumers)", (): void => {
+    const fx: Fixture = requireFixture();
+    for (const tarball of [fx.tarballPath, fx.coreTarballPath]) {
+      const caches: readonly string[] = tarballEntries(tarball).filter((entry: string): boolean => entry.endsWith(TSBUILDINFO_SUFFIX));
+      assert.deepStrictEqual(caches, [], `${tarball} MUST NOT contain ${TSBUILDINFO_SUFFIX} files`);
+    }
   });
 
   // --------------------------------------------------------------------------

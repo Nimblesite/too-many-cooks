@@ -13,7 +13,8 @@
     "schema",
     "dataprovider",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "!**/*.tsbuildinfo"
   ],
   "repository": {
     "type": "git",
