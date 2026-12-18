@@ -5,7 +5,7 @@
 // Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
 
 import * as vscode from 'vscode';
-import type { AgentType, CloudTarget, ConnectionTarget, Transport } from '../services/connectionTypes';
+import type { AgentType, CloudTarget, ConnectionTarget } from '../services/connectionTypes';
 import type { ConnectionManager } from '../services/connectionManager';
 import type { LogFn } from '../services/logging';
 import type { McpConfigManager } from '../services/mcpConfigManager';
@@ -88,9 +88,7 @@ async function promptApiUrl(): Promise<string | null> {
 }
 
 /** Prompt the user for cloud credentials. Returns null if cancelled. */
-async function promptCloudCredentials(
-  transport: Transport,
-): Promise<CloudTarget | null> {
+async function promptCloudCredentials(): Promise<CloudTarget | null> {
   const apiUrl: string | null = await promptApiUrl();
   if (apiUrl === null) { return null; }
 
@@ -106,7 +104,7 @@ async function promptCloudCredentials(
   const passphrase: string | null = await promptInput(PROMPT_PASSPHRASE, true);
   if (passphrase === null) { return null; }
 
-  return { apiKey, apiUrl, mode: 'cloud', passphrase, tenantId, transport, workspaceId };
+  return { apiKey, apiUrl, mode: 'cloud', passphrase, tenantId, transport: 'stdio', workspaceId };
 }
 
 /** Handle "Start Local Server" selection. */
@@ -127,43 +125,25 @@ async function handleLocalServer(deps: ConnectionPickerDeps): Promise<void> {
   deps.log('[ConnectionPicker] Local server started and connected');
 }
 
-/** Write agent configs based on transport type. */
-function writeAgentConfig(
-  deps: ConnectionPickerDeps,
-  cloudTarget: CloudTarget,
-): void {
-  const agents: readonly AgentType[] = deps.mcpConfigManager.detectAgents();
-
-  if (cloudTarget.transport === 'stdio') {
-    deps.mcpConfigManager.writeStdioConfig(agents, {
-      apiKey: cloudTarget.apiKey,
-      passphrase: cloudTarget.passphrase,
-      workspaceId: cloudTarget.workspaceId,
-    });
-    return;
-  }
-
-  deps.mcpConfigManager.writeHttpStreamableConfig(agents, resolveConfiguredPort());
-}
-
-/** Handle cloud connection (stdio or HTTP). */
-async function handleCloudConnection(
-  deps: ConnectionPickerDeps,
-  transport: Transport,
-): Promise<void> {
-  const cloudTarget: CloudTarget | null = await promptCloudCredentials(transport);
+/** Handle cloud connection: each agent spawns its own stdio process with cloud env vars. */
+async function handleCloudConnection(deps: ConnectionPickerDeps): Promise<void> {
+  const cloudTarget: CloudTarget | null = await promptCloudCredentials();
   if (cloudTarget === null) { return; }
 
-  deps.log(`[ConnectionPicker] Connecting to cloud (${transport})...`);
+  deps.log('[ConnectionPicker] Connecting to cloud (stdio)...');
   await deps.connectionManager.connectCloud(cloudTarget);
 
-  writeAgentConfig(deps, cloudTarget);
+  deps.mcpConfigManager.writeStdioConfig(deps.mcpConfigManager.detectAgents(), {
+    apiKey: cloudTarget.apiKey,
+    passphrase: cloudTarget.passphrase,
+    workspaceId: cloudTarget.workspaceId,
+  });
 
   deps.storeManager.setTarget(cloudTarget);
   await deps.storeManager.connect();
 
   await deps.globalState.update(STATE_KEY_TARGET, cloudTarget);
-  deps.log(`[ConnectionPicker] Cloud connected (${transport})`);
+  deps.log('[ConnectionPicker] Cloud connected (stdio)');
 }
 
 /** Handle disconnect. */
@@ -200,7 +180,7 @@ export async function showConnectionPicker(deps: ConnectionPickerDeps): Promise<
         await handleLocalServer(deps);
         break;
       case LABEL_CLOUD:
-        await handleCloudConnection(deps, 'stdio');
+        await handleCloudConnection(deps);
         break;
       case LABEL_DISCONNECT:
         await handleDisconnect(deps);
@@ -224,7 +204,7 @@ export async function restoreLastConnection(deps: ConnectionPickerDeps): Promise
     if (saved.mode === 'local') {
       await handleLocalServer(deps);
     } else {
-      await handleCloudConnection(deps, 'stdio');
+      await handleCloudConnection(deps);
     }
   } catch (err: unknown) {
     deps.log(`[ConnectionPicker] Restore failed: ${String(err)}`);
