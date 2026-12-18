@@ -2,58 +2,41 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import http from 'node:http';
+import type http from 'node:http';
 import { streamableHttpPost, postJsonRequest, checkServerAvailable } from '../../src/services/httpClient';
-import { useTestServer } from './testSupport';
+import { useHttpTestServer } from './testSupport';
 
 const TEST_PORT: number = 19876;
 const BASE_URL: string = `http://localhost:${String(TEST_PORT)}`;
 
-let server: http.Server;
+/** Mock server: routes each request by URL. */
+function handleRequest(req: http.IncomingMessage, body: string, res: http.ServerResponse): void {
+  const url: string = req.url ?? '/';
 
-async function startTestServer(): Promise<void> {
-  await new Promise<void>((resolve: () => void): void => {
-    server = http.createServer((req: http.IncomingMessage, res: http.ServerResponse): void => {
-      const chunks: Buffer[] = [];
-      req.on('data', (chunk: Buffer): void => { chunks.push(chunk); });
-      req.on('end', (): void => {
-        const body: string = Buffer.concat(chunks).toString();
-        const url: string = req.url ?? '/';
+  if (url === '/echo') {
+    res.writeHead(200, { 'content-type': 'application/json', 'mcp-session-id': 'test-session-123' });
+    res.end(body);
+    return;
+  }
 
-        if (url === '/echo') {
-          res.writeHead(200, { 'content-type': 'application/json', 'mcp-session-id': 'test-session-123' });
-          res.end(body);
-          return;
-        }
+  if (url === '/admin/status') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end('{"agents":[],"locks":[],"messages":[],"plans":[]}');
+    return;
+  }
 
-        if (url === '/admin/status') {
-          res.writeHead(200, { 'content-type': 'application/json' });
-          res.end('{"agents":[],"locks":[],"messages":[],"plans":[]}');
-          return;
-        }
+  if (url === '/sse-response') {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.end('event: message\ndata: {"id":1,"result":{"content":[{"type":"text","text":"hello"}]}}\n\n');
+    return;
+  }
 
-        if (url === '/sse-response') {
-          res.writeHead(200, { 'content-type': 'text/event-stream' });
-          res.end('event: message\ndata: {"id":1,"result":{"content":[{"type":"text","text":"hello"}]}}\n\n');
-          return;
-        }
-
-        res.writeHead(404);
-        res.end('Not found');
-      });
-    });
-    server.listen(TEST_PORT, (): void => { resolve(); });
-  });
-}
-
-async function stopTestServer(): Promise<void> {
-  await new Promise<void>((resolve: () => void): void => {
-    server.close((): void => { resolve(); });
-  });
+  res.writeHead(404);
+  res.end('Not found');
 }
 
 describe('httpClient async functions', () => {
-  useTestServer(startTestServer, stopTestServer);
+  useHttpTestServer(TEST_PORT, handleRequest);
 
   it('streamableHttpPost sends POST and returns response', async () => {
     const response: Response = await streamableHttpPost(

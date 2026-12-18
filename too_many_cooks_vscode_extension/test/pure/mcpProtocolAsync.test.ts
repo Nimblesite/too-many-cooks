@@ -2,9 +2,9 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import http from 'node:http';
+import type http from 'node:http';
 import { initMcpSession, mcpJsonRpcRequest } from '../../src/services/mcpProtocol';
-import { requireRecord, useTestServer } from './testSupport';
+import { requireRecord, useHttpTestServer } from './testSupport';
 
 const TEST_PORT: number = 19877;
 const BASE_URL: string = `http://localhost:${String(TEST_PORT)}`;
@@ -38,75 +38,58 @@ const ERROR_RESPONSES: Readonly<Record<string, { readonly code: number; readonly
   'test/error-with-message': { code: INVALID_REQUEST_CODE, message: INVALID_REQUEST_MESSAGE },
 };
 
-let server: http.Server;
+/** Mock server: routes each request by URL. */
+function handleRequest(req: http.IncomingMessage, body: string, res: http.ServerResponse): void {
+  const url: string = req.url ?? '/';
 
-async function startTestServer(): Promise<void> {
-  await new Promise<void>((resolve: () => void): void => {
-    server = http.createServer((req: http.IncomingMessage, res: http.ServerResponse): void => {
-      const chunks: Buffer[] = [];
-      req.on('data', (chunk: Buffer): void => { chunks.push(chunk); });
-      req.on('end', (): void => {
-        const body: string = Buffer.concat(chunks).toString();
-        const url: string = req.url ?? '/';
+  if (url === '/mcp') {
+    const parsed: Record<string, unknown> = requireRecord(JSON.parse(body), 'jsonrpc request');
+    const method: unknown = parsed.method;
 
-        if (url === '/mcp') {
-          const parsed: Record<string, unknown> = requireRecord(JSON.parse(body), 'jsonrpc request');
-          const method: unknown = parsed.method;
-
-          if (method === 'initialize') {
-            sendJsonWithSession(res, {
-              id: parsed.id,
-              jsonrpc: JSON_RPC_VERSION,
-              result: { protocolVersion: '2025-03-26', capabilities: {}, serverInfo: { name: 'test' } },
-            });
-            return;
-          }
-
-          if (method === 'notifications/initialized') {
-            sendJson(res, { jsonrpc: JSON_RPC_VERSION });
-            return;
-          }
-
-          if (method === 'tools/call') {
-            sendJson(res, {
-              id: parsed.id,
-              jsonrpc: JSON_RPC_VERSION,
-              result: { content: [{ type: 'text', text: '{"ok":true}' }] },
-            });
-            return;
-          }
-
-          if (typeof method === 'string' && ERROR_RESPONSES[method]) {
-            sendJson(res, { id: parsed.id, jsonrpc: JSON_RPC_VERSION, error: ERROR_RESPONSES[method] });
-            return;
-          }
-
-          if (method === 'test/non-record-result') {
-            sendJson(res, { id: parsed.id, jsonrpc: JSON_RPC_VERSION, result: NON_RECORD_RESULT });
-            return;
-          }
-
-          sendJson(res, { id: parsed.id, jsonrpc: JSON_RPC_VERSION, result: {} });
-          return;
-        }
-
-        if (url === '/mcp-no-session') {
-          sendJson(res, { id: 1, jsonrpc: JSON_RPC_VERSION, result: {} });
-          return;
-        }
-
-        res.writeHead(HTTP_NOT_FOUND);
-        res.end(NOT_FOUND_BODY);
+    if (method === 'initialize') {
+      sendJsonWithSession(res, {
+        id: parsed.id,
+        jsonrpc: JSON_RPC_VERSION,
+        result: { protocolVersion: '2025-03-26', capabilities: {}, serverInfo: { name: 'test' } },
       });
-    });
-    server.listen(TEST_PORT, (): void => { resolve(); });
-  });
-}
+      return;
+    }
 
-async function stopTestServer(): Promise<void> {
-  await new Promise<void>((resolve: () => void): void => {
-    server.close((): void => { resolve(); });
-  });
+    if (method === 'notifications/initialized') {
+      sendJson(res, { jsonrpc: JSON_RPC_VERSION });
+      return;
+    }
+
+    if (method === 'tools/call') {
+      sendJson(res, {
+        id: parsed.id,
+        jsonrpc: JSON_RPC_VERSION,
+        result: { content: [{ type: 'text', text: '{"ok":true}' }] },
+      });
+      return;
+    }
+
+    if (typeof method === 'string' && ERROR_RESPONSES[method]) {
+      sendJson(res, { id: parsed.id, jsonrpc: JSON_RPC_VERSION, error: ERROR_RESPONSES[method] });
+      return;
+    }
+
+    if (method === 'test/non-record-result') {
+      sendJson(res, { id: parsed.id, jsonrpc: JSON_RPC_VERSION, result: NON_RECORD_RESULT });
+      return;
+    }
+
+    sendJson(res, { id: parsed.id, jsonrpc: JSON_RPC_VERSION, result: {} });
+    return;
+  }
+
+  if (url === '/mcp-no-session') {
+    sendJson(res, { id: 1, jsonrpc: JSON_RPC_VERSION, result: {} });
+    return;
+  }
+
+  res.writeHead(HTTP_NOT_FOUND);
+  res.end(NOT_FOUND_BODY);
 }
 
 /** JSON-RPC error cases and the message each must surface. */
@@ -116,7 +99,7 @@ const ERROR_CASES: readonly { readonly message: string; readonly method: string;
 ];
 
 describe('mcpProtocol async', () => {
-  useTestServer(startTestServer, stopTestServer);
+  useHttpTestServer(TEST_PORT, handleRequest);
 
   it('initMcpSession returns session ID', async () => {
     const sessionId: string = await initMcpSession(BASE_URL, '/mcp', 'test-client');
