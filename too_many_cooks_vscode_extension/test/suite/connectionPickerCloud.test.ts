@@ -41,20 +41,30 @@ async function runPicker(pick: string | undefined, inputs: readonly (string | un
   return api.getLogMessages().slice(before);
 }
 
-/** Assert a run changed nothing: no error, no cloud attempt, still connected. */
-function assertNoAttempt(lines: readonly string[], label: string): void {
-  assertEqual(getShownErrorMessages().length, 0, `${label}: no error shown`);
-  assertOk(!lines.some((line) => line.includes('Connecting to cloud')), `${label}: no cloud attempt`);
+/** True when any new log line contains `text`. */
+function logged(lines: readonly string[], text: string): boolean {
+  return lines.some((line) => line.includes(text));
+}
+
+/** Assert the cloud flow never connected and the local server connection survived. */
+function assertStillLocal(lines: readonly string[], label: string): void {
+  assertOk(!logged(lines, 'Cloud connected'), `${label}: never connected to cloud`);
   assertOk(getTestAPI().isConnected(), `${label}: still connected to the local server`);
 }
 
-/** Assert a refused cloud attempt: error shown, never connected, local server kept. */
+/** Assert a run changed nothing: no error and no cloud attempt. */
+function assertNoAttempt(lines: readonly string[], label: string): void {
+  assertEqual(getShownErrorMessages().length, 0, `${label}: no error shown`);
+  assertOk(!logged(lines, 'Connecting to cloud'), `${label}: no cloud attempt`);
+  assertStillLocal(lines, label);
+}
+
+/** Assert a refused cloud attempt: the attempt was made and its error shown. */
 function assertRefused(lines: readonly string[], fragment: string, label: string): void {
   assertShownErrorMessage('Connection failed:');
   assertOk(getShownErrorMessages().some((msg) => msg.includes(fragment)), `${label}: error mentions ${fragment}`);
-  assertOk(lines.some((line) => line.includes('Connecting to cloud (stdio)...')), `${label}: cloud attempted`);
-  assertOk(!lines.some((line) => line.includes('Cloud connected')), `${label}: never connected`);
-  assertOk(getTestAPI().isConnected(), `${label}: still connected to the local server`);
+  assertOk(logged(lines, 'Connecting to cloud (stdio)...'), `${label}: cloud attempted`);
+  assertStillLocal(lines, label);
 }
 
 /** A stand-in cloud API that refuses every credential check. */
@@ -74,7 +84,7 @@ suite('Connection picker — cloud credentials', () => {
   test('cancel or blank at any step changes nothing; refused or unreachable credentials report the failure', async () => {
     // Picker dismissed.
     const dismissed = await runPicker(undefined, []);
-    assertOk(dismissed.some((line) => line.includes('Picked: (cancelled)')), 'dismissal logged');
+    assertOk(logged(dismissed, 'Picked: (cancelled)'), 'dismissal logged');
     assertNoAttempt(dismissed, 'picker dismissed');
 
     // Each of the five prompts, cancelled or left blank.
@@ -82,7 +92,7 @@ suite('Connection picker — cloud credentials', () => {
     for (let answered = 0; answered < answers.length; answered++) {
       for (const stop of STOPS) {
         const lines = await runPicker(LABEL_CLOUD, [...answers.slice(0, answered), stop]);
-        assertOk(lines.some((line) => line.includes(`Picked: ${LABEL_CLOUD}`)), `prompt ${String(answered)}: cloud picked`);
+        assertOk(logged(lines, `Picked: ${LABEL_CLOUD}`), `prompt ${String(answered)}: cloud picked`);
         assertNoAttempt(lines, `prompt ${String(answered)} stopped with ${JSON.stringify(stop)}`);
       }
     }

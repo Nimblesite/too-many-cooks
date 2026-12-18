@@ -12,7 +12,7 @@ import {
   registerAgentPair,
 } from "./support/integration_server.js";
 import { DEFAULT_MAX_MESSAGE_LENGTH, ERR_VALIDATION } from "too-many-cooks-core";
-import { buildBaseUrl } from "./support/server_process.js";
+import { type AdminReply, buildBaseUrl, postAdmin } from "./support/server_process.js";
 import { getArrayField, getStringField, isRecord, parseJsonRecord } from "./support/json.js";
 
 const TEST_PORT = 4061;
@@ -37,18 +37,15 @@ const EMPTY_BODIES: readonly unknown[] = [{}, [], { filePath: 1, agentName: null
 /** Invalid prune cutoffs: missing, string, null, non-finite. */
 const BAD_PRUNE_BODIES: readonly unknown[] = [{}, { before: "1" }, { before: null }, []];
 
-type Reply = { readonly status: number; readonly text: string };
-
 const baseUrl = buildBaseUrl(TEST_PORT);
 
-/** POST a JSON body to an admin route and return status + raw text. */
-const post = async (route: string, body: unknown): Promise<Reply> => {
-  const res = await fetch(`${baseUrl}${route}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return { status: res.status, text: await res.text() };
+/** POST a JSON body to an admin route on this file's server. */
+const post = async (route: string, body: unknown): Promise<AdminReply> => await postAdmin(baseUrl, route, body);
+
+/** Assert a 200 whose JSON body is exactly `expected`. */
+const assertOkReply = (reply: AdminReply, expected: Record<string, unknown>): void => {
+  assert.strictEqual(reply.status, HTTP_OK);
+  assert.deepStrictEqual(parseJsonRecord(reply.text), expected);
 };
 
 /** GET /admin/status as a record. */
@@ -60,13 +57,13 @@ const namesIn = async (field: string, key: string): Promise<readonly string[]> =
   getArrayField(await adminStatus(), field).filter(isRecord).map((row: Record<string, unknown>): string => getStringField(row, key));
 
 /** Assert a 400 whose body is exactly `text`. */
-const assertRejected = (reply: Reply, text: string, label: string): void => {
+const assertRejected = (reply: AdminReply, text: string, label: string): void => {
   assert.strictEqual(reply.status, HTTP_BAD_REQUEST, `${label}: status`);
   assert.strictEqual(reply.text, text, `${label}: body`);
 };
 
 /** Assert a 400 carrying a DbError with `code`. */
-const assertRefused = (reply: Reply, code: string, label: string): void => {
+const assertRefused = (reply: AdminReply, code: string, label: string): void => {
   assert.strictEqual(reply.status, HTTP_BAD_REQUEST, `${label}: status`);
   assert.strictEqual(getStringField(parseJsonRecord(reply.text), "code"), code, `${label}: code`);
 };
@@ -102,9 +99,7 @@ describe("Admin HTTP routes", () => {
     assert.deepStrictEqual(await namesIn("locks", "file_path"), [LOCKED_FILE]);
 
     // DELETE LOCK: gone from status; deleting again is refused.
-    const deletedLock = await post("/admin/delete-lock", { filePath: LOCKED_FILE });
-    assert.strictEqual(deletedLock.status, HTTP_OK);
-    assert.deepStrictEqual(parseJsonRecord(deletedLock.text), { deleted: true });
+    assertOkReply(await post("/admin/delete-lock", { filePath: LOCKED_FILE }), { deleted: true });
     assert.deepStrictEqual(await namesIn("locks", "file_path"), []);
     assertRefused(await post("/admin/delete-lock", { filePath: LOCKED_FILE }), NOT_FOUND, "delete lock twice");
 
@@ -131,23 +126,17 @@ describe("Admin HTTP routes", () => {
     assert.deepStrictEqual(await namesIn("messages", "content"), [MESSAGE], "refused message not stored");
 
     // DELETE AGENT: removed with its messages (FK cascade); deleting again is refused.
-    const deletedAgent = await post("/admin/delete-agent", { agentName: holder.name });
-    assert.strictEqual(deletedAgent.status, HTTP_OK);
-    assert.deepStrictEqual(parseJsonRecord(deletedAgent.text), { deleted: true });
+    assertOkReply(await post("/admin/delete-agent", { agentName: holder.name }), { deleted: true });
     assert.deepStrictEqual(await namesIn("agents", "agent_name"), [peer.name]);
     assert.deepStrictEqual(await namesIn("messages", "content"), []);
     assertRefused(await post("/admin/delete-agent", { agentName: holder.name }), NOT_FOUND, "delete agent twice");
 
     // PRUNE: a cutoff in the future removes the idle peer.
-    const pruned = await post("/admin/prune", { before: Date.now() + 1 });
-    assert.strictEqual(pruned.status, HTTP_OK);
-    assert.deepStrictEqual(parseJsonRecord(pruned.text), { pruned: true });
+    assertOkReply(await post("/admin/prune", { before: Date.now() + 1 }), { pruned: true });
     assert.deepStrictEqual(await namesIn("agents", "agent_name"), []);
 
     // RESET: clears everything and reports it.
-    const cleared = await post("/admin/reset", {});
-    assert.strictEqual(cleared.status, HTTP_OK);
-    assert.deepStrictEqual(parseJsonRecord(cleared.text), { reset: true });
+    assertOkReply(await post("/admin/reset", {}), { reset: true });
     const after = await adminStatus();
     for (const field of ["agents", "locks", "plans", "messages"]) {
       assert.deepStrictEqual(getArrayField(after, field), [], `${field} empty after reset`);

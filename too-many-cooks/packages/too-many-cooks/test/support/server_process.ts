@@ -12,6 +12,8 @@ export const DEFAULT_POLL_ATTEMPTS = 30;
 export const DEFAULT_POLL_INTERVAL_MS = 200;
 export const ADMIN_STATUS_PATH = "/admin/status";
 export const ADMIN_RESET_PATH = "/admin/reset";
+/** Lowest HTTP status that is not a success. */
+const HTTP_ERROR_MIN = 300;
 
 /** Sentinel returned by waitForExit when the process never exits. */
 export const STILL_RUNNING = "still-running";
@@ -169,12 +171,22 @@ export const adminStatusCode = async (port: number): Promise<number> =>
   (await fetchAdminStatus(port)).status;
 
 /** POSTs /admin/reset; throws when the reset fails. */
-export const resetServerViaAdmin = async (baseUrl: string): Promise<void> => {
-  const r = await fetch(`${baseUrl}${ADMIN_RESET_PATH}`, {
+/** An admin route's HTTP status and raw body. */
+export type AdminReply = { readonly status: number; readonly text: string };
+
+/** POST a JSON body to an admin route ([ADMIN-HTTP]); returns status + raw text. */
+export const postAdmin = async (baseUrl: string, route: string, body: unknown): Promise<AdminReply> => {
+  const res = await fetch(`${baseUrl}${route}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
-  if (!r.ok) {
-    throw new Error("Failed to reset server");
+  return { status: res.status, text: await res.text() };
+};
+
+export const resetServerViaAdmin = async (baseUrl: string): Promise<void> => {
+  const reply = await postAdmin(baseUrl, ADMIN_RESET_PATH, {});
+  if (reply.status >= HTTP_ERROR_MIN) {
+    throw new Error(`Failed to reset server: ${String(reply.status)}`);
   }
 };

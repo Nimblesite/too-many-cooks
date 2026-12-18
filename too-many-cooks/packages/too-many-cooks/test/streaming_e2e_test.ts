@@ -7,7 +7,7 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert";
 
-import { resetServerViaAdmin } from "./support/server_process.js";
+import { postAdmin, resetServerViaAdmin } from "./support/server_process.js";
 import type { McpHttpClient } from "./support/mcp_http.js";
 import { type SseEventCollector, extractEventType, parseJsonRecord } from "./support/sse.js";
 import { getStringField, isRecord } from "./support/json.js";
@@ -42,15 +42,8 @@ const registerOn = async (
   parseJsonRecord(await client.callTool("register", { name }));
 
 /** Waits for events with this suite's shorter timeout budget. */
-const adminPost = async (
-  path: string,
-  body: Record<string, unknown>,
-): Promise<void> => {
-  await fetch(`${BASE_URL}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+const adminPost = async (path: string, body: Record<string, unknown>): Promise<void> => {
+  await postAdmin(BASE_URL, path, body);
 };
 
 /** One streamed tool call: what it does, the event it must emit, and why. */
