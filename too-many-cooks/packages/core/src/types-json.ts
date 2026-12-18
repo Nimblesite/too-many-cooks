@@ -166,13 +166,3 @@ export const dbErrorToJson: (dbError: DbError) => Record<string, unknown> = (dbE
   code: dbError.code,
   message: dbError.message,
 }};
-
-/** Deserialize DbError from a JSON map. */
-export const dbErrorFromJson: (
-  json: Record<string, unknown>,
-) => DbError = (
-  json: Record<string, unknown>,
-): DbError => {return {
-  code: typeof json.code === "string" ? json.code : "",
-  message: typeof json.message === "string" ? json.message : "",
-}};
