@@ -99,16 +99,7 @@ const dispatchAction = async (params: DispatchParams): Promise<CallToolResult> =
 // Acquire
 // ---------------------------------------------------------------------------
 
-type AcquireParams = {
-  readonly db: TooManyCooksDb;
-  readonly emitter: NotificationEmitter;
-  readonly log: Logger;
-  readonly filePath: string | null;
-  readonly agentName: string;
-  readonly agentKey: string;
-  readonly reason: string | null;
-  readonly timeoutMs: number;
-};
+type AcquireParams = Omit<DispatchParams, "action" | "lockTimeoutMs"> & { readonly timeoutMs: number };
 
 const handleAcquire = async (params: AcquireParams): Promise<CallToolResult> => {
   const { db, emitter, log, filePath, agentName, agentKey, reason, timeoutMs }: AcquireParams = params;
