@@ -32,6 +32,7 @@ import { createMcpConfigManager } from './services/mcpConfigManager';
 import { createTestAPI } from './testApi';
 import { getDialogService } from './services/dialogService';
 import { getFilePathFromItem } from './ui/tree/treeItemUtils';
+import { registerPruneCommand } from './ui/pruneCommand';
 import { registerSendMessageCommand } from './ui/sendMessageCommand';
 import { reportFailure } from './ui/commandFailure';
 import { resolveServerLaunch } from './services/serverResolver';
@@ -192,6 +193,7 @@ function registerAllCommands(
   context.subscriptions.push(registerDeleteLockCommand(sm));
   context.subscriptions.push(registerDeleteAgentCommand(sm, log));
   context.subscriptions.push(registerDeleteAllAgentsCommand(sm, log));
+  context.subscriptions.push(registerPruneCommand(sm, log));
   context.subscriptions.push(registerSendMessageCommand(sm, log));
   context.subscriptions.push(registerCopyMessageContentCommand());
   context.subscriptions.push(registerCopyMessageAsQuoteCommand());

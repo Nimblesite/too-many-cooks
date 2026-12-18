@@ -1,0 +1,95 @@
+// Shared E2E scenario helpers: register agents and drive locks, plans and
+// messages through the live VSIX → MCP path, failing loudly on any tool error.
+
+import {
+  acquireLockToolCall,
+  assertOk,
+  callToolString,
+  extractKeyFromResult,
+  getTestAPI,
+  sendMessageToolCall,
+  uniqueName,
+  updatePlanToolCall,
+  waitForAgentInTree,
+  waitForCondition,
+  waitForMessageInTree,
+} from './testHelpers';
+
+export interface RegisteredAgent {
+  readonly name: string;
+  readonly key: string;
+}
+
+export async function register(label: string): Promise<RegisteredAgent> {
+  const api = getTestAPI();
+  const name = uniqueName(label);
+  const raw = await callToolString(api, 'register', { name });
+  assertOk(!raw.includes('"error"'), `Register ${name} failed: ${raw}`);
+  const key = extractKeyFromResult(raw);
+  assertOk(key.length > 0, `Register ${name} returned empty key`);
+  return { key, name };
+}
+
+
+/** Destructuring default that aborts the test if an agent is unexpectedly missing. */
+export function missingAgent(label: string): RegisteredAgent {
+  throw new Error(`Registered agent missing: ${label}`);
+}
+
+/** Register several agents and wait until every one appears in the tree. */
+export async function registerAgents(names: readonly string[]): Promise<readonly RegisteredAgent[]> {
+  const agents: RegisteredAgent[] = [];
+  for (const label of names) {
+    agents.push(await register(label));
+  }
+  const api = getTestAPI();
+  for (const agent of agents) {
+    await waitForAgentInTree(api, agent.name);
+  }
+  return agents;
+}
+
+/** Wait until every content snippet appears as a message in the tree. */
+export async function waitForMessagesInTree(contents: readonly string[]): Promise<void> {
+  const api = getTestAPI();
+  for (const content of contents) {
+    await waitForMessageInTree(api, content);
+  }
+}
+export async function acquireLock(agent: RegisteredAgent, filePath: string): Promise<void> {
+  const api = getTestAPI();
+  const raw = await acquireLockToolCall(api, filePath, agent.name, agent.key, `edit-${filePath}`);
+  assertOk(!raw.includes('"error"'), `Acquire ${filePath} by ${agent.name} failed: ${raw}`);
+}
+
+export async function sendMessage(
+  from: RegisteredAgent,
+  toAgentName: string,
+  content: string,
+): Promise<void> {
+  const api = getTestAPI();
+  const raw = await sendMessageToolCall(api, from.name, from.key, toAgentName, content);
+  assertOk(!raw.includes('"error"'), `Send "${content}" from ${from.name} to ${toAgentName} failed: ${raw}`);
+}
+
+export async function updatePlan(
+  agent: RegisteredAgent,
+  goal: string,
+  currentTask: string,
+): Promise<void> {
+  const api = getTestAPI();
+  const raw = await updatePlanToolCall(api, agent.name, agent.key, goal, currentTask);
+  assertOk(!raw.includes('"error"'), `Plan for ${agent.name} failed: ${raw}`);
+}
+
+/** Clock barrier: resolve once the wall clock has moved past `after` (ms). */
+export async function passMillisecond(after: number = Date.now()): Promise<number> {
+  await waitForCondition(() => Date.now() > after, `wall clock to pass ${String(after)}`);
+  return after;
+}
+
+/** Send a message stamped strictly later than every earlier one. */
+export async function sendMessageLater(from: RegisteredAgent, toAgentName: string, content: string): Promise<void> {
+  await passMillisecond();
+  await sendMessage(from, toAgentName, content);
+}

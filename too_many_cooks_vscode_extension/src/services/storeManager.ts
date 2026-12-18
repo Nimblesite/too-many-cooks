@@ -245,6 +245,11 @@ export class StoreManager {
     await this.refreshStatus();
   }
 
+  /** [ADMIN-PRUNE] Delete agents idle before `before` and messages created before it. */
+  public async pruneInactive(before: number): Promise<void> {
+    await this.postAdmin('/admin/prune', { before });
+  }
+
   public async sendMessage(fromAgent: string, toAgent: string, content: string): Promise<void> {
     await this.postAdmin('/admin/send-message', { content, fromAgent, toAgent });
   }

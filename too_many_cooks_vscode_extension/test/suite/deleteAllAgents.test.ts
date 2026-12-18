@@ -14,22 +14,25 @@
 // assertions catch it immediately — no more orphaned rows in the UI.
 
 import {
-  acquireLockToolCall,
+  acquireLock,
+  missingAgent,
+  register,
+  registerAgents,
+  sendMessage,
+  updatePlan,
+  waitForMessagesInTree,
+} from './agentScenario';
+import {
   assertAgentsInTree,
   assertEqual,
   assertLocksInTree,
   assertMessagesInTree,
   assertOk,
-  callToolString,
   dumpAllTrees,
   ensureServerReady,
-  extractKeyFromResult,
   getTestAPI,
   resetAndDrainAgents,
   safeDisconnect,
-  sendMessageToolCall,
-  uniqueName,
-  updatePlanToolCall,
   waitForAgentGone,
   waitForAgentInTree,
   waitForCondition,
@@ -62,73 +65,6 @@ const WITNESS_MESSAGE = 'orphan-witness-keepme';
 
 /** Every message the delete-all test seeds. */
 const ALL_DELETE_MESSAGES: readonly string[] = ['all-msg-a-to-b', 'all-msg-b-to-c', 'all-msg-c-to-a', 'all-broadcast-from-a'];
-
-interface RegisteredAgent {
-  readonly name: string;
-  readonly key: string;
-}
-
-async function register(label: string): Promise<RegisteredAgent> {
-  const api = getTestAPI();
-  const name = uniqueName(label);
-  const raw = await callToolString(api, 'register', { name });
-  assertOk(!raw.includes('"error"'), `Register ${name} failed: ${raw}`);
-  const key = extractKeyFromResult(raw);
-  assertOk(key.length > 0, `Register ${name} returned empty key`);
-  return { key, name };
-}
-
-
-/** Destructuring default that aborts the test if an agent is unexpectedly missing. */
-function missingAgent(label: string): RegisteredAgent {
-  throw new Error(`Registered agent missing: ${label}`);
-}
-
-/** Register several agents and wait until every one appears in the tree. */
-async function registerAgents(names: readonly string[]): Promise<readonly RegisteredAgent[]> {
-  const agents: RegisteredAgent[] = [];
-  for (const label of names) {
-    agents.push(await register(label));
-  }
-  const api = getTestAPI();
-  for (const agent of agents) {
-    await waitForAgentInTree(api, agent.name);
-  }
-  return agents;
-}
-
-/** Wait until every content snippet appears as a message in the tree. */
-async function waitForMessagesInTree(contents: readonly string[]): Promise<void> {
-  const api = getTestAPI();
-  for (const content of contents) {
-    await waitForMessageInTree(api, content);
-  }
-}
-async function acquireLock(agent: RegisteredAgent, filePath: string): Promise<void> {
-  const api = getTestAPI();
-  const raw = await acquireLockToolCall(api, filePath, agent.name, agent.key, `edit-${filePath}`);
-  assertOk(!raw.includes('"error"'), `Acquire ${filePath} by ${agent.name} failed: ${raw}`);
-}
-
-async function sendMessage(
-  from: RegisteredAgent,
-  toAgentName: string,
-  content: string,
-): Promise<void> {
-  const api = getTestAPI();
-  const raw = await sendMessageToolCall(api, from.name, from.key, toAgentName, content);
-  assertOk(!raw.includes('"error"'), `Send "${content}" from ${from.name} to ${toAgentName} failed: ${raw}`);
-}
-
-async function updatePlan(
-  agent: RegisteredAgent,
-  goal: string,
-  currentTask: string,
-): Promise<void> {
-  const api = getTestAPI();
-  const raw = await updatePlanToolCall(api, agent.name, agent.key, goal, currentTask);
-  assertOk(!raw.includes('"error"'), `Plan for ${agent.name} failed: ${raw}`);
-}
 
 function countMessagesInvolving(agentName: string): number {
   const api = getTestAPI();

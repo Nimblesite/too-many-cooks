@@ -25,19 +25,18 @@ export class MessagesTreeProvider extends StoreTreeProviderBase<MessageTreeItem>
       return [new MessageTreeItem('No messages', vscode.TreeItemCollapsibleState.None, null)];
     }
 
-    const sorted: Message[] = [...allMessages].sort(
-      (msgA: Readonly<Message>, msgB: Readonly<Message>): number => {
-        return msgB.createdAt - msgA.createdAt;
-      },
-    );
-
-    return sorted.map((msg: Readonly<Message>): MessageTreeItem => {
-      return createMessageItem(msg);
-    });
+    return createMessageItems(allMessages);
   }
 }
 
-function createMessageItem(msg: Readonly<Message>): MessageTreeItem {
+/** Newest-first message rows; shared by the Messages view and agent Messages nodes. */
+export function createMessageItems(messages: readonly Message[]): MessageTreeItem[] {
+  return [...messages]
+    .sort((msgA: Readonly<Message>, msgB: Readonly<Message>): number => { return msgB.createdAt - msgA.createdAt; })
+    .map((msg: Readonly<Message>): MessageTreeItem => { return createMessageItem(msg); });
+}
+
+export function createMessageItem(msg: Readonly<Message>): MessageTreeItem {
   let target: string;
   if (msg.toAgent === '*') {
     target = 'all';

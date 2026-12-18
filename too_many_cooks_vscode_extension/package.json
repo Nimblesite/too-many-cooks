@@ -85,6 +85,12 @@
         "icon": "$(clear-all)"
       },
       {
+        "command": "tooManyCooks.pruneInactive",
+        "title": "Prune Inactive Agents & Messages…",
+        "category": "Too Many Cooks",
+        "icon": "$(history)"
+      },
+      {
         "command": "tooManyCooks.copyMessageContent",
         "title": "Copy Message Content",
         "category": "Too Many Cooks"
@@ -153,6 +159,11 @@
           "group": "navigation"
         },
         {
+          "command": "tooManyCooks.pruneInactive",
+          "when": "view == tooManyCooksAgents || view == tooManyCooksMessages",
+          "group": "navigation"
+        },
+        {
           "command": "tooManyCooks.deleteAllAgents",
           "when": "view == tooManyCooksAgents",
           "group": "navigation"
@@ -201,32 +212,32 @@
         },
         {
           "command": "tooManyCooks.copyMessageContent",
-          "when": "view == tooManyCooksMessages && viewItem == message",
+          "when": "view =~ /^tooManyCooks(Messages|Agents)$/ && viewItem == message",
           "group": "1_copy@1"
         },
         {
           "command": "tooManyCooks.copyMessageAsQuote",
-          "when": "view == tooManyCooksMessages && viewItem == message",
+          "when": "view =~ /^tooManyCooks(Messages|Agents)$/ && viewItem == message",
           "group": "1_copy@2"
         },
         {
           "command": "tooManyCooks.copyMessages",
-          "when": "view == tooManyCooksMessages && viewItem == message",
+          "when": "view =~ /^tooManyCooks(Messages|Agents)$/ && viewItem == message",
           "group": "1_copy@3"
         },
         {
           "command": "tooManyCooks.copyMessageSender",
-          "when": "view == tooManyCooksMessages && viewItem == message",
+          "when": "view =~ /^tooManyCooks(Messages|Agents)$/ && viewItem == message",
           "group": "2_metadata@1"
         },
         {
           "command": "tooManyCooks.copyMessageRecipient",
-          "when": "view == tooManyCooksMessages && viewItem == message",
+          "when": "view =~ /^tooManyCooks(Messages|Agents)$/ && viewItem == message",
           "group": "2_metadata@2"
         },
         {
           "command": "tooManyCooks.copyMessageId",
-          "when": "view == tooManyCooksMessages && viewItem == message",
+          "when": "view =~ /^tooManyCooks(Messages|Agents)$/ && viewItem == message",
           "group": "2_metadata@3"
         }
       ]
