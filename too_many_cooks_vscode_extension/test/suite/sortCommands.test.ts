@@ -11,12 +11,14 @@ import {
   sendMessage,
   useLiveServerSuite,
 } from './agentScenario';
+import { runAndAcceptFirst } from './quickPick';
 import { assertEqual, resetAndDrainAgents, waitForCondition } from './testHelpers';
 import type { TestAPI, TreeItemSnapshot } from '../../src/testApi';
 
 const SORT_AGENTS = 'tooManyCooks.sortAgents';
 const SORT_MESSAGES = 'tooManyCooks.sortMessages';
 const SORT_LOCKS = 'tooManyCooks.sortLocks';
+const PICK_TIMEOUT_MS = 10000;
 const LOCK_Z = '/sortcmd/z-first.ts';
 const LOCK_A = '/sortcmd/a-second.ts';
 const MSG_OLD = 'sortcmd-old';
@@ -95,9 +97,11 @@ suite('Sort commands — user-selectable order per view', () => {
     const senderOrder = amy.name.localeCompare(zed.name) < 0 ? [MSG_NEW, MSG_OLD] : [MSG_OLD, MSG_NEW];
     await expectRows(() => messageRows(api), senderOrder, 'messages by sender');
 
-    // Back to the defaults.
-    await vscode.commands.executeCommand(SORT_AGENTS, 'lastActive');
-    await expectRows(() => agentRows(api), [amy.name, zed.name], 'agents back to last active');
+    // Back to the defaults — agents via the real quick pick: Enter on its first row (Last active).
+    await vscode.commands.executeCommand(SORT_AGENTS, 'name');
+    await expectRows(() => agentRows(api), byName, 'agents by name again');
+    await runAndAcceptFirst(SORT_AGENTS, PICK_TIMEOUT_MS);
+    await expectRows(() => agentRows(api), [amy.name, zed.name], 'quick pick restores last active');
     await vscode.commands.executeCommand(SORT_MESSAGES, 'newest');
     await expectRows(() => messageRows(api), [MSG_NEW, MSG_OLD], 'messages back to newest');
   });

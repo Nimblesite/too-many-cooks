@@ -17,6 +17,7 @@ import {
   safeDisconnect,
   waitForExtensionActivation,
 } from './testHelpers';
+import { runAndAcceptFirst } from './quickPick';
 
 /** A port of its own, clear of the suite's shared 4040 server. */
 const PICKER_PORT: number = 4143;
@@ -24,7 +25,6 @@ const STATUS_URL: string = `http://localhost:${String(PICKER_PORT)}/admin/status
 const SECTION: string = 'tooManyCooks';
 const PORT_SETTING: string = 'port';
 const COMMAND: string = 'tooManyCooks.chooseConnection';
-const ACCEPT: string = 'quickInput.accept';
 const STATUS_KEYS: readonly string[] = ['agents', 'locks', 'plans', 'messages'];
 const SERVER_NAME: string = 'too-many-cooks';
 /** A cold bundled binary creates its database before it answers. */
@@ -51,17 +51,9 @@ async function serverStatus(): Promise<Record<string, unknown> | null> {
   }
 }
 
-/** Run the picker command and press Enter on its first row, Start Local Server, as soon as it opens. */
+/** Run the picker command and press Enter on its first row, Start Local Server. */
 async function pickStartLocalServer(): Promise<void> {
-  let settled: boolean = false;
-  const picking: Thenable<unknown> = vscode.commands.executeCommand(COMMAND);
-  void Promise.resolve(picking).finally((): void => { settled = true; });
-  // The Quick Pick opens a moment after the command starts; Enter on no picker does nothing.
-  await until(async (): Promise<boolean> => {
-    await vscode.commands.executeCommand(ACCEPT);
-    return settled;
-  }, 'the connection picker never took Start Local Server');
-  await picking;
+  await runAndAcceptFirst(COMMAND, TIMEOUT_MS);
 }
 
 suite('Start Local Server from the connection picker', () => {
