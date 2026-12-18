@@ -299,14 +299,30 @@ const initializeMcpSession: (
   });
 
   wireAgentTransportClose(transport, ctx);
-  const server: McpServer = createAgentMcpServer(transport, ctx);
+  await connectSession(createAgentMcpServer(transport, ctx), transport, ctx.agentHub.servers, { req, res, body });
+};
+
+/** Request triple handed to a freshly created session transport. */
+type SessionRequest = { readonly req: Request; readonly res: Response; readonly body: unknown };
+
+/** Connects a server to its session transport, serves the init request, then registers the server by session id. */
+const connectSession: (
+  server: McpServer,
+  transport: StreamableHTTPServerTransport,
+  servers: Map<string, McpServer>,
+  request: SessionRequest,
+) => Promise<void> = async (
+  server: McpServer,
+  transport: StreamableHTTPServerTransport,
+  servers: Map<string, McpServer>,
+  request: SessionRequest,
+): Promise<void> => {
   assertMcpTransport(transport);
   await server.connect(transport);
-  await transport.handleRequest(req, res, body);
-
+  await transport.handleRequest(request.req, request.res, request.body);
   const sid: string | undefined = transport.sessionId;
   if (sid !== undefined) {
-    ctx.agentHub.servers.set(sid, server);
+    servers.set(sid, server);
   }
 };
 
@@ -363,18 +379,8 @@ const initializeAdminSession: (
     }
   };
 
-  const server: McpServer = new McpServer(
-    serverInfo,
-    { capabilities: { logging: {} } },
-  );
-  assertMcpTransport(transport);
-  await server.connect(transport);
-  await transport.handleRequest(req, res, body);
-
-  const sid: string | undefined = transport.sessionId;
-  if (sid !== undefined) {
-    hub.servers.set(sid, server);
-  }
+  const server: McpServer = new McpServer(serverInfo, { capabilities: { logging: {} } });
+  await connectSession(server, transport, hub.servers, { req, res, body });
 };
 
 main().catch((e: unknown): void => {
