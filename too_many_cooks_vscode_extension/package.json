@@ -127,19 +127,19 @@
       },
       {
         "command": "tooManyCooks.sortAgents",
-        "title": "Sort…",
+        "title": "Sort Agents…",
         "category": "Too Many Cooks",
         "icon": "$(list-ordered)"
       },
       {
         "command": "tooManyCooks.sortMessages",
-        "title": "Sort…",
+        "title": "Sort Messages…",
         "category": "Too Many Cooks",
         "icon": "$(list-ordered)"
       },
       {
         "command": "tooManyCooks.sortLocks",
-        "title": "Sort…",
+        "title": "Sort Locks…",
         "category": "Too Many Cooks",
         "icon": "$(list-ordered)"
       },
