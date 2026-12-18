@@ -5,6 +5,7 @@
 // Plan: tmc-cloud/docs/vsix-connection-switcher-plan.md
 
 import type { CloudTarget, ConnectionMode, ConnectionTarget, LocalTarget } from './connectionTypes';
+import { LOCAL_BASE_URL_PREFIX, buildAuthHeaders } from './storeManagerHelpers';
 import { describeOccupant, isPortFree } from './portOccupant';
 import type { ChildProcess } from 'node:child_process';
 import type { LogFn } from './logging';
@@ -29,29 +30,8 @@ const TMC_PORT_ENV: string = 'TMC_PORT';
 /** TMC_WORKSPACE environment variable name. */
 const TMC_WORKSPACE_ENV: string = 'TMC_WORKSPACE';
 
-/** Local base URL prefix. */
-const LOCAL_BASE_URL_PREFIX: string = 'http://localhost:';
-
 /** Cloud validation endpoint (matches cloud-connection.ts pattern). */
 const CLOUD_VALIDATE_ENDPOINT: string = 'listAgents';
-
-/** Authorization header key. */
-const AUTHORIZATION_HEADER: string = 'Authorization';
-
-/** Authorization bearer prefix. */
-const AUTH_BEARER_PREFIX: string = 'Bearer ';
-
-/** Content-Type header key. */
-const CONTENT_TYPE_HEADER: string = 'Content-Type';
-
-/** Content-Type JSON value. */
-const CONTENT_TYPE_JSON: string = 'application/json';
-
-/** Workspace ID header key. */
-const WORKSPACE_ID_HEADER: string = 'X-Workspace-Id';
-
-/** Tenant ID header key. */
-const TENANT_ID_HEADER: string = 'X-Tenant-Id';
 
 /** HTTP POST method. */
 const HTTP_POST: string = 'POST';
@@ -217,12 +197,7 @@ async function validateCloudCredentials(target: CloudTarget, log: LogFn): Promis
   log(`[ConnectionManager] Validating cloud credentials at ${target.apiUrl}`);
   const response: Response = await fetch(`${target.apiUrl}/${CLOUD_VALIDATE_ENDPOINT}`, {
     body: EMPTY_JSON_BODY,
-    headers: {
-      [AUTHORIZATION_HEADER]: `${AUTH_BEARER_PREFIX}${target.apiKey}`,
-      [CONTENT_TYPE_HEADER]: CONTENT_TYPE_JSON,
-      [TENANT_ID_HEADER]: target.tenantId,
-      [WORKSPACE_ID_HEADER]: target.workspaceId,
-    },
+    headers: buildAuthHeaders(target),
     method: HTTP_POST,
   });
   if (!response.ok) {
