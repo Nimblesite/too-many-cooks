@@ -56,7 +56,7 @@ const SQL_ENSURE_INACTIVE_IDENTITY: string =
   "INSERT OR IGNORE INTO identity (agent_name, agent_key, active, registered_at, last_active) VALUES (?, ?, 0, ?, ?)";
 
 /** Touch last_active on successful credential check. */
-const SQL_AUTH_UPDATE: string = "UPDATE identity SET last_active = ? WHERE agent_name = ? AND agent_key = ?";
+export const SQL_AUTH_UPDATE: string = "UPDATE identity SET last_active = ? WHERE agent_name = ? AND agent_key = ?";
 
 /** Generate a hex key from random bytes. */
 export const generateKey = (): string => randomBytes(KEY_BYTE_LENGTH).toString("hex");
@@ -136,6 +136,9 @@ export const isNameLengthValid = (name: string): boolean =>
   name.length >= MIN_AGENT_NAME_LENGTH && name.length <= MAX_AGENT_NAME_LENGTH;
 
 /** Authenticate agent and update last_active timestamp. */
+/** The error every failed name + key check returns. */
+export const INVALID_CREDENTIALS: DbError = { code: ERR_UNAUTHORIZED, message: "Invalid credentials" };
+
 export const authAndUpdate = (
   db: Database.Database,
   agentName: string,
@@ -143,9 +146,7 @@ export const authAndUpdate = (
 ): Result<void, DbError> =>
   attempt((): Result<void, DbError> => {
     const result: Database.RunResult = db.prepare(SQL_AUTH_UPDATE).run(now(), agentName, agentKey);
-    return result.changes === 0
-      ? error({ code: ERR_UNAUTHORIZED, message: "Invalid credentials" })
-      : success(undefined);
+    return result.changes === 0 ? error(INVALID_CREDENTIALS) : success(undefined);
   });
 
 /** Authenticate, then run `op`; auth errors propagate untouched. */

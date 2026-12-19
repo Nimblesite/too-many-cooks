@@ -26,7 +26,8 @@ import {
   BROADCAST_RECIPIENT,
   asyncDbOp,
   attempt,
-  authAndUpdate,
+  INVALID_CREDENTIALS,
+  SQL_AUTH_UPDATE,
   generateKey,
   isNameLengthValid,
   now,
@@ -37,8 +38,8 @@ import {
 } from "./shared.js";
 import { withAgentTags, withTags } from "./tags.js";
 
-/** Fetch an agent's public identity columns. */
-const SQL_GET_AGENT: string = "SELECT agent_name, registered_at, last_active FROM identity WHERE agent_name = ?";
+/** Authenticate and touch last_active, returning the agent's public identity columns. */
+const SQL_AUTH_RETURNING: string = `${SQL_AUTH_UPDATE} RETURNING agent_name, registered_at, last_active`;
 
 /** List active agents. */
 const SQL_LIST_AGENTS: string = "SELECT agent_name, registered_at, last_active FROM identity WHERE active = 1";
@@ -106,17 +107,7 @@ const insertRegistration = (db: Database.Database, log: Logger, name: string): R
   }
 };
 
-/** Get agent identity by name. */
-const getAgent = (db: Database.Database, name: string): Result<AgentIdentity, DbError> => {
-  return attempt((): Result<AgentIdentity, DbError> => {
-    const row: Record<string, unknown> | undefined = toRow(db.prepare(SQL_GET_AGENT).get(name));
-    return row === undefined
-      ? error({ code: ERR_NOT_FOUND, message: "Agent not found" })
-      : success(withAgentTags(db, agentIdentityFromJson(row)));
-  });
-};
-
-/** Authenticate agent and return identity. */
+/** Authenticate agent, touch last_active, and return its identity in one statement. */
 const authenticate = (
   db: Database.Database,
   log: Logger,
@@ -124,12 +115,14 @@ const authenticate = (
   key: string
 ): Result<AgentIdentity, DbError> => {
   log.debug(`Authenticating agent: ${name}`);
-  const authResult: Result<void, DbError> = authAndUpdate(db, name, key);
-  if (!authResult.ok) {
-    log.warn(`Authentication failed for ${name}`);
-    return authResult;
-  }
-  return getAgent(db, name);
+  return attempt((): Result<AgentIdentity, DbError> => {
+    const row: Record<string, unknown> | undefined = toRow(db.prepare(SQL_AUTH_RETURNING).get(now(), name, key));
+    if (row === undefined) {
+      log.warn(`Authentication failed for ${name}`);
+      return error(INVALID_CREDENTIALS);
+    }
+    return success(withAgentTags(db, agentIdentityFromJson(row)));
+  });
 };
 
 /** Look up agent name by key. */
