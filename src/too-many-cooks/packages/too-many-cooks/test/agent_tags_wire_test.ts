@@ -125,4 +125,18 @@ describe("agent tags over the wire", () => {
     bobStream.close();
     assert.deepStrictEqual(agentSaw, [], "agents never get agent_tags_changed");
   });
+
+  it("/admin/set-tags answers JSON, never HTML, so an agent name cannot inject script (reflected XSS)", async () => {
+    const htmlName = "<img src=x onerror=alert(1)>";
+    const registered = await register({ name: htmlName });
+    assert.notStrictEqual(registered.raw.isError, true, `register ${htmlName}: ${text(registered.raw)}`);
+    const res = await fetch(`${BASE_URL}${SET_TAGS}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ agentName: htmlName, tags: ["xss"] }),
+    });
+    assert.strictEqual(res.status, HTTP_OK, "set-tags accepted");
+    assert.match(res.headers.get("content-type") ?? "", /^application\/json/u, "reply is JSON, not text/html");
+    assert.deepStrictEqual(parseJsonRecord(await res.text()), { agent_name: htmlName, tags: ["xss"] }, "reply body");
+  });
 });

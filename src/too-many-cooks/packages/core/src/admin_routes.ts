@@ -114,14 +114,14 @@ export const createAdminEventHub = (): AdminEventHub => {
   return { transports, servers, pushEvent };
 };
 
-/** Send an error response. */
+/** Send a plain-text error response (never HTML: messages can echo user input). */
 const sendError = (res: Response, code: number, message: string): void => {
-  res.status(code).send(message);
+  res.status(code).type("text/plain").send(message);
 };
 
-/** Send a database error as an HTTP error response. */
+/** Send a database error as a JSON HTTP error response. */
 const sendDbError = (res: Response, code: number, error: DbError): void => {
-  sendError(res, code, JSON.stringify(dbErrorToJson(error)));
+  res.status(code).json(dbErrorToJson(error));
 };
 
 /** Extract a required string field, sending a 400 response when absent. */
@@ -206,7 +206,7 @@ const registerDeleteRoute = (
     const result: Result<void, DbError> = await op(value);
     if (result.ok) {
       hub.pushEvent(event, payload(value));
-      res.send(JSON.stringify({ deleted: true }));
+      res.json({ deleted: true });
     } else {
       sendDbError(res, HTTP_BAD_REQUEST, result.error);
     }
@@ -220,7 +220,7 @@ const registerResetKeyRoute = (app: Express, db: TooManyCooksDb): void => {
     if (agentName === null) { return; }
     const result: Result<AgentRegistration, DbError> = await db.adminResetKey(agentName);
     if (result.ok) {
-      res.send(JSON.stringify(agentRegistrationToJson(result.value)));
+      res.json(agentRegistrationToJson(result.value));
     } else {
       sendDbError(res, HTTP_BAD_REQUEST, result.error);
     }
@@ -245,7 +245,7 @@ const registerSendMessageRoute = (app: Express, db: TooManyCooksDb, hub: AdminEv
         to_agent: toAgent,
         message_id: result.value,
       });
-      res.send(JSON.stringify({ sent: true, message_id: result.value }));
+      res.json({ sent: true, message_id: result.value });
     } else {
       sendDbError(res, HTTP_BAD_REQUEST, result.error);
     }
@@ -258,7 +258,7 @@ const registerResetRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventHub
     const result: Result<void, DbError> = await db.adminReset();
     if (result.ok) {
       hub.pushEvent(RESET_EVENT, {});
-      res.send(JSON.stringify({ reset: true }));
+      res.json({ reset: true });
     } else {
       sendDbError(res, HTTP_SERVER_ERROR, result.error);
     }
@@ -279,7 +279,7 @@ const registerPruneRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventHub
       return;
     }
     hub.pushEvent(PRUNE_EVENT, { before });
-    res.send(JSON.stringify({ pruned: true }));
+    res.json({ pruned: true });
   });
 };
 
@@ -296,7 +296,7 @@ const registerSetTagsRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventH
       return;
     }
     hub.pushEvent(EVENT_AGENT_TAGS_CHANGED, agentTagsChangedPayload(agentName, result.value));
-    res.send(JSON.stringify({ agent_name: agentName, tags: result.value }));
+    res.json({ agent_name: agentName, tags: result.value });
   });
 };
 
