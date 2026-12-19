@@ -27,14 +27,20 @@ suite('tooManyCooks.serverPath with a mismatched version', () => {
   const realError = vscode.window.showErrorMessage;
   const realWarning = vscode.window.showWarningMessage;
 
+  /** A stand-in dialog that records what it was asked to show. */
+  function recorder(kind: string): (message: string, options: unknown) => Promise<undefined> {
+    async function show(message: string, options: unknown): Promise<undefined> {
+      shown.push({ kind, message, modal: typeof options === 'object' && options !== null && 'modal' in options && options.modal === true });
+      await Promise.resolve();
+      return undefined;
+    }
+    return show;
+  }
+
   suiteSetup(async () => {
     fs.writeFileSync(fake, FAKE_SERVER, { mode: EXECUTABLE });
     await vscode.workspace.getConfiguration(SECTION).update(SETTING, fake, vscode.ConfigurationTarget.Global);
-    const record = (kind: string) => async (message: string, options: unknown): Promise<undefined> => {
-      shown.push({ kind, message, modal: typeof options === 'object' && options !== null && 'modal' in options && options.modal === true });
-      return await Promise.resolve(undefined);
-    };
-    Object.assign(vscode.window, { showErrorMessage: record('error'), showWarningMessage: record('warning') });
+    Object.assign(vscode.window, { showErrorMessage: recorder('error'), showWarningMessage: recorder('warning') });
   });
 
   suiteTeardown(async () => {
