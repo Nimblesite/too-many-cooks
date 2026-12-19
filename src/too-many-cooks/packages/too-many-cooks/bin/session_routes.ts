@@ -9,6 +9,8 @@ import type { Request, Response } from "express";
 import type { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { Logger } from "too-many-cooks-core";
 
+import { runDetached } from "./logger.js";
+
 /** JSON-RPC bad request error response. */
 const BAD_REQUEST_JSON: string =
   '{"jsonrpc":"2.0","error":{"code":-32000,"message":"Bad Request"},"id":null}';
@@ -161,9 +163,8 @@ const asyncHandler: (
   log: Logger,
 ): ((req: Request, res: Response) => void) =>
   (req: Request, res: Response): void => {
-    fn(req, res).catch((e: unknown): void => {
-      log.error("Request error", { error: String(e) });
-      // [SERVER-REQUEST-FAULT] Never leave the client hanging on a failed handler.
+    // [SERVER-REQUEST-FAULT] Never leave the client hanging on a failed handler.
+    runDetached(fn(req, res), log, "Request error", (): void => {
       if (!res.headersSent) { res.status(STATUS_INTERNAL_ERROR).send(INTERNAL_ERROR_JSON); }
     });
   };

@@ -45,7 +45,7 @@ import {
 } from "too-many-cooks-core";
 
 import { createBackend } from "../src/backend.js";
-import { createLogger } from "./logger.js";
+import { createLogger, runDetached } from "./logger.js";
 import {
   type LockOutcome,
   acquireServerLock,
@@ -276,11 +276,7 @@ const startLockExpirySweeper: (
       sweeping = false;
     }
   };
-  setInterval((): void => {
-    runSweep().catch((e: unknown): void => {
-      log.warn("Lock expiry sweep error", { error: String(e) });
-    });
-  }, LOCK_EXPIRY_SWEEP_MS);
+  setInterval((): void => { runDetached(runSweep(), log, "Lock expiry sweep error"); }, LOCK_EXPIRY_SWEEP_MS);
 };
 
 /**
