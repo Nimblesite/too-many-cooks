@@ -60,10 +60,12 @@ Work still to do lives in the [plans index](../plans/README.md).
 | `[SESSION-IDENTITY-BIND]` | [tools/register.md](tools/register.md) |
 | `[SESSION-LIFECYCLE]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[STATUS-BOUNDED]` | [tools/status.md](tools/status.md) |
+| `[STATUS-SCOPED]` | [tools/status.md](tools/status.md) |
 | `[SWITCHER-CLOUD-DECRYPT]` | [vsix/connection.md](vsix/connection.md) |
 | `[SWR-VSIX-BUNDLE]` | [release.md](release.md) |
 | `[SWR-VSIX-PACKAGE]` | [release.md](release.md) |
 | `[SWR-VSIX-PUBLISH-OIDC]` | [release.md](release.md) |
+| `[TOOL-COMPACT]` | [tools/status.md](tools/status.md) |
 | `[TOOL-LOCK]` | [tools/lock.md](tools/lock.md) |
 | `[TOOL-MESSAGE]` | [tools/messages.md](tools/messages.md) |
 | `[TOOL-PLAN]` | [tools/plan.md](tools/plan.md) |

@@ -90,11 +90,47 @@ export const errorContent = (msg: string): CallToolResult => {return {
   isError: true,
 }};
 
-/** Build a successful JSON tool result. */
-export const jsonResult = (payload: Record<string, unknown>): CallToolResult => {return {
-  content: [textContent(JSON.stringify(payload))],
-  isError: false,
-}};
+/** Envelope keys kept even when empty so list/overview/tag callers stay typed. */
+const PRESERVED_EMPTY_ARRAYS: ReadonlySet<string> = new Set([
+  "agents",
+  "locks",
+  "messages",
+  "mine",
+  "plans",
+  "recent",
+  "tags",
+]);
+
+/** True when a tool-response property should be dropped to save tokens. [TOOL-COMPACT] */
+const shouldOmitEntry = (key: string, entry: unknown, isTopLevel: boolean): boolean => {
+  if (entry === undefined || entry === "") { return true; }
+  if (entry === null) { return !(isTopLevel && key === "plan"); }
+  return Array.isArray(entry) && entry.length === 0 && !PRESERVED_EMPTY_ARRAYS.has(key);
+};
+
+/** Recursively drop null, undefined, empty strings, and non-envelope empty arrays. [TOOL-COMPACT] */
+const compactValue = (value: unknown, isTopLevel: boolean = false): unknown => {
+  if (Array.isArray(value)) {
+    return value.map((item: unknown): unknown => compactValue(item, false));
+  }
+  if (typeof value !== "object" || value === null) { return value; }
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (!shouldOmitEntry(key, entry, isTopLevel)) {
+      out[key] = compactValue(entry, false);
+    }
+  }
+  return out;
+};
+
+/** Build a compact JSON tool result (drops null and empty fields). [TOOL-COMPACT] */
+export const jsonResult = (
+  payload: Record<string, unknown>,
+  isError: boolean = false,
+): CallToolResult => ({
+  content: [textContent(JSON.stringify(compactValue(payload, true)))],
+  isError,
+});
 
 /** Map a db list result to JSON records, or pass the db error through. */
 export const mapListToJson = <T>(

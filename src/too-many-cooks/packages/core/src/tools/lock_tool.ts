@@ -16,7 +16,7 @@ import type { TooManyCooksDb } from "../db-interface.js";
 import type { Result } from "../result.js";
 import type { DbError, FileLock, LockResult } from "../types.js";
 import { fileLockToJson, lockResultToJson } from "../types.js";
-import { type CallToolResult, type SessionGetter, type ToolCallback, textContent } from "../mcp-types.js";
+import type { CallToolResult, SessionGetter, ToolCallback } from "../mcp-types.js";
 import { actionContext, agentKeyField, errorContent, jsonResult, listJsonResult, makeErrorResult, optionalString, toJsonSchema, toolConfig, unknownActionError, withResolvedAgent } from "./tool_utils.js";
 import type { ActionContext } from "./tool_utils.js";
 
@@ -116,7 +116,7 @@ const handleAcquire = async (params: AcquireParams): Promise<CallToolResult> => 
     log.info(`Lock acquired on ${filePath} by ${agentName}`);
     return jsonResult(lockResultToJson(result.value));
   }
-  return { content: [textContent(JSON.stringify(lockResultToJson(result.value)))], isError: true };
+  return jsonResult(lockResultToJson(result.value), true);
 };
 
 // ---------------------------------------------------------------------------

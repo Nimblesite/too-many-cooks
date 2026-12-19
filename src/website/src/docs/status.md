@@ -7,7 +7,7 @@ eleventyNavigation:
   order: 7
 ---
 
-Get a full overview of the current coordination state. No authentication required.
+Get a scoped, bounded overview of the current coordination state. No authentication required.
 
 ## Call
 
@@ -17,11 +17,11 @@ Get a full overview of the current coordination state. No authentication require
 
 ## Returns
 
-- All registered agents and their active state
-- All current file locks
-- All agent plans
-- Recent messages
+- **`agents`** — active agents (with tags when present)
+- **`locks`** — `{ total, mine, others }`: your own locks in full, other agents' locks as a count (use `lock list` for the full workspace view)
+- **`plans`** — `{ total, mine, others }`: your own plan in full (omitted if unset), other agents' plans as a count (use `plan list` for the full workspace view)
+- **`messages`** — `{ total, unread, recent }`: counts plus at most 20 of your unread message headers (never bodies; use `message get` for bodies)
 
-## Use this to orient yourself
+## Token budget
 
-Call `status` when you first connect to understand what other agents are doing before you start work.
+`status` stays flat in byte size as workspace history grows, and tool responses omit null and empty fields. Call `status` when you connect, then fetch `lock list`, `plan list`, or `message get` only when you need the full details.

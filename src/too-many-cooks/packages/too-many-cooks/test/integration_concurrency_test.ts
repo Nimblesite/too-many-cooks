@@ -214,8 +214,14 @@ describe("Too Many Cooks MCP Server Integration", () => {
       await client.callTool("status", { agent_key: viewer.key }),
     );
     assertArrayFieldCount(status, "agents", AGENT_COUNT);
-    assertArrayFieldCount(status, "locks", AGENT_COUNT);
-    assertArrayFieldCount(status, "plans", AGENT_COUNT);
+    const locks = getRecordField(status, "locks");
+    assert.strictEqual(getNumberField(locks, "total"), AGENT_COUNT);
+    assert.strictEqual(getRecordArrayField(locks, "mine").length, 1);
+    assert.strictEqual(getNumberField(locks, "others"), AGENT_COUNT - 1);
+    const plans = getRecordField(status, "plans");
+    assert.strictEqual(getNumberField(plans, "total"), AGENT_COUNT);
+    assert.strictEqual(getRecordField(plans, "mine").agent_name, viewer.name);
+    assert.strictEqual(getNumberField(plans, "others"), AGENT_COUNT - 1);
     // CRITICAL: Status MUST include the messages field.
     assert.strictEqual(
       "messages" in status,
@@ -260,6 +266,6 @@ describe("Too Many Cooks MCP Server Integration", () => {
     const status = parseJsonRecord(
       await client.callTool("status", {}),
     );
-    assertArrayFieldCount(status, "locks", 0);
+    assert.strictEqual(getNumberField(getRecordField(status, "locks"), "total"), 0);
   });
 });

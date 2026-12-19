@@ -1,11 +1,11 @@
-/// Status tool - system overview. [TOOL-STATUS]
+/// Status tool - scoped, bounded system overview. [TOOL-STATUS] [STATUS-BOUNDED] [STATUS-SCOPED]
 
 import type { z } from "zod";
 
 import type { Logger } from "../logger.js";
 import type { MessageHeader, MessageOverview, TooManyCooksDb } from "../db-interface.js";
 import type { Result } from "../result.js";
-import type { DbError } from "../types.js";
+import type { AgentPlan, DbError, FileLock } from "../types.js";
 import {
   agentIdentityToJson,
   agentPlanToJson,
@@ -29,6 +29,36 @@ const messageHeaderToJson = (header: MessageHeader): Record<string, unknown> => 
   ...(header.readAt === undefined ? {} : { read_at: header.readAt }),
 });
 
+/// [STATUS-SCOPED] Issue #42: caller's own locks in full, everyone else's as a count.
+const scopeLocks = (
+  allLocks: readonly FileLock[],
+  agentName: string | null,
+): Record<string, unknown> => {
+  const mine: readonly FileLock[] = agentName === null
+    ? []
+    : allLocks.filter((lock: FileLock): boolean => lock.agentName === agentName);
+  return {
+    total: allLocks.length,
+    mine: mine.map(fileLockToJson),
+    others: allLocks.length - mine.length,
+  };
+};
+
+/// [STATUS-SCOPED] Issue #42: caller's own plan in full, everyone else's as a count.
+const scopePlans = (
+  allPlans: readonly AgentPlan[],
+  agentName: string | null,
+): Record<string, unknown> => {
+  const mine: AgentPlan | undefined = agentName === null
+    ? undefined
+    : allPlans.find((plan: AgentPlan): boolean => plan.agentName === agentName);
+  return {
+    total: allPlans.length,
+    ...(mine === undefined ? {} : { mine: agentPlanToJson(mine) }),
+    others: allPlans.length - (mine === undefined ? 0 : 1),
+  };
+};
+
 /** Status tool input — the ONE source of the wire schema. */
 export const STATUS_INPUT_SHAPE: z.ZodRawShape = { agent_key: agentKeyField };
 
@@ -38,7 +68,7 @@ export const STATUS_INPUT_SCHEMA: Record<string, unknown> = toJsonSchema(STATUS_
 /** Tool config for status. */
 export const STATUS_TOOL_CONFIG = toolConfig(
   "Status",
-  "Agents, locks, plans, your unread count.",
+  "Overview: agents, own locks/plan + counts, unread headers",
   STATUS_INPUT_SCHEMA
 );
 
@@ -51,23 +81,22 @@ export const createStatusHandler = (
   return async (args: Record<string, unknown>): Promise<CallToolResult> => {
     const log: Logger = logger.child({ tool: "status" });
 
-    const agents: Result<Array<Record<string, unknown>>, DbError> = mapListToJson(await db.listAgents(), agentIdentityToJson);
-    if (!agents.ok) {return makeErrorResult(agents.error);}
-
-    const locks: Result<Array<Record<string, unknown>>, DbError> = mapListToJson(await db.listLocks(), fileLockToJson);
-    if (!locks.ok) {return makeErrorResult(locks.error);}
-
-    const plans: Result<Array<Record<string, unknown>>, DbError> = mapListToJson(await db.listPlans(), agentPlanToJson);
-    if (!plans.ok) {return makeErrorResult(plans.error);}
-
-    // [STATUS-BOUNDED] Issues #41/#42, [MSG-PRIVACY] Issue #11, [SESSION-IDENTITY-BIND] Issue #9:
-    // bounded, SQL-filtered overview. Rejects an explicit conflicting/invalid agent_key;
-    // anonymous calls (no session, no agent_key) see broadcasts/public only.
+    // [SESSION-IDENTITY-BIND] Issue #9: reject explicit conflicting/invalid agent_key.
     const identity: IdentityResult = await resolveIdentity(db, args, getSession);
     if (identity.isError && typeof args.agent_key === "string") {
       return identity.result;
     }
     const agentName: string | null = identity.isError ? null : identity.agentName;
+
+    const agents: Result<Array<Record<string, unknown>>, DbError> = mapListToJson(await db.listAgents(), agentIdentityToJson);
+    if (!agents.ok) {return makeErrorResult(agents.error);}
+
+    const locksResult: Result<readonly FileLock[], DbError> = await db.listLocks();
+    if (!locksResult.ok) {return makeErrorResult(locksResult.error);}
+
+    const plansResult: Result<readonly AgentPlan[], DbError> = await db.listPlans();
+    if (!plansResult.ok) {return makeErrorResult(plansResult.error);}
+
     const overviewResult: Result<MessageOverview, DbError> = await db.getMessageOverview(agentName, RECENT_MESSAGE_LIMIT);
     if (!overviewResult.ok) {return makeErrorResult(overviewResult.error);}
     const messages: Record<string, unknown> = {
@@ -78,6 +107,11 @@ export const createStatusHandler = (
 
     log.debug("Status queried");
 
-    return jsonResult({ agents: agents.value, locks: locks.value, plans: plans.value, messages });
+    return jsonResult({
+      agents: agents.value,
+      locks: scopeLocks(locksResult.value, agentName),
+      plans: scopePlans(plansResult.value, agentName),
+      messages,
+    });
   };
 };

@@ -12,14 +12,19 @@ import {
   statusMessagesOverview,
 } from "./support/handlers.js";
 import { assertArrayFieldCount } from "./support/assertions.js";
+import { getNumberField, getRecordArrayField, getRecordField } from "./support/json.js";
 
 const TEST_DB_PATH = ".test_status_handler.db";
 
 /** Expected agent/lock/plan counts plus message-overview counts. */
 type StatusCounts = {
   readonly agents: number;
-  readonly locks: number;
-  readonly plans: number;
+  readonly locksTotal: number;
+  readonly locksMine: number;
+  readonly locksOthers: number;
+  readonly plansTotal: number;
+  readonly hasMyPlan: boolean;
+  readonly plansOthers: number;
   readonly total: number;
   readonly unread: number;
   readonly recent: number;
@@ -38,8 +43,15 @@ describe("status handler", () => {
     assert.strictEqual(result.isError, false);
     const parsed = parseToolJson(result);
     assertArrayFieldCount(parsed, "agents", expected.agents);
-    assertArrayFieldCount(parsed, "locks", expected.locks);
-    assertArrayFieldCount(parsed, "plans", expected.plans);
+    // [STATUS-SCOPED] Issue #42: caller's own locks/plan in full, others as counts.
+    const locks = getRecordField(parsed, "locks");
+    assert.strictEqual(getNumberField(locks, "total"), expected.locksTotal);
+    assert.strictEqual(getRecordArrayField(locks, "mine").length, expected.locksMine);
+    assert.strictEqual(getNumberField(locks, "others"), expected.locksOthers);
+    const plans = getRecordField(parsed, "plans");
+    assert.strictEqual(getNumberField(plans, "total"), expected.plansTotal);
+    assert.strictEqual("mine" in plans, expected.hasMyPlan);
+    assert.strictEqual(getNumberField(plans, "others"), expected.plansOthers);
     // [STATUS-BOUNDED] Issues #41/#42: messages is a bounded overview, not a flat array.
     const messages = statusMessagesOverview(result);
     assert.strictEqual(messages.total, expected.total);
@@ -49,10 +61,21 @@ describe("status handler", () => {
   };
 
   it("returns empty status for fresh db", async () => {
-    await assertStatusCounts({}, { agents: 0, locks: 0, plans: 0, total: 0, unread: 0, recent: 0 });
+    await assertStatusCounts({}, {
+      agents: 0,
+      locksTotal: 0,
+      locksMine: 0,
+      locksOthers: 0,
+      plansTotal: 0,
+      hasMyPlan: false,
+      plansOthers: 0,
+      total: 0,
+      unread: 0,
+      recent: 0,
+    });
   });
 
-  it("returns populated status after registrations and actions", async () => {
+  it("returns populated scoped status after registrations and actions", async () => {
     const db = testDb.db();
     // Register agents
     const agent1 = await registerAgent(db, "status-agent-1");
@@ -67,13 +90,38 @@ describe("status handler", () => {
     // Send messages
     await db.sendMessage(agent1.agentName, agent1.agentKey, agent2.agentName, "hello");
 
-    // [MSG-PRIVACY] Issue #11: the direct message (reg1 -> reg2) is only visible
-    // to its recipient, so query status as reg2 to see it.
-    // [STATUS-BOUNDED] Issues #41/#42: the reg1 -> reg2 direct message is one
-    // unread header in reg2's bounded overview.
+    // [MSG-PRIVACY] Issue #11 + [STATUS-SCOPED] Issue #42:
+    // agent2 sees agent1's lock/plan as counts (`others: 1`) and sees its own unread message header.
     await assertStatusCounts(
       { agent_key: agent2.agentKey },
-      { agents: 2, locks: 1, plans: 1, total: 1, unread: 1, recent: 1 },
+      {
+        agents: 2,
+        locksTotal: 1,
+        locksMine: 0,
+        locksOthers: 1,
+        plansTotal: 1,
+        hasMyPlan: false,
+        plansOthers: 1,
+        total: 1,
+        unread: 1,
+        recent: 1,
+      },
+    );
+    // agent1 sees its own lock & plan in full (`mine`), 0 others.
+    await assertStatusCounts(
+      { agent_key: agent1.agentKey },
+      {
+        agents: 2,
+        locksTotal: 1,
+        locksMine: 1,
+        locksOthers: 0,
+        plansTotal: 1,
+        hasMyPlan: true,
+        plansOthers: 0,
+        total: 1,
+        unread: 0,
+        recent: 0,
+      },
     );
   });
 });
