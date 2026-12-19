@@ -132,7 +132,7 @@ export const insertMessage = (db: Database.Database, row: NewMessage): Result<st
 };
 
 /** [MSG-VISIBILITY] What a sender asks to deliver. */
-type MessageDraft = {
+export type MessageDraft = {
   readonly toAgent: string;
   readonly content: string;
   readonly isPublic: boolean;
@@ -151,21 +151,29 @@ const sendMessage = (
   return authenticated(db, fromAgent, fromKey, (): Result<string, DbError> => composeMessage(db, fromAgent, draft, maxLen));
 };
 
-/** Validate then insert a message row. */
-const composeMessage = (
+/** No preparation before inserting. */
+const NO_PREPARATION = (): Result<void, DbError> => success(undefined);
+
+/** Validate the length, resolve the address ([MSG-TAGS]), run `prepare`, then insert. Shared by send and admin send. */
+export const composeMessage = (
   db: Database.Database,
   fromAgent: string,
   draft: MessageDraft,
-  maxLen: number
+  maxLen: number,
+  prepare: (address: Address) => Result<void, DbError> = NO_PREPARATION
 ): Result<string, DbError> => {
   const valid: Result<void, DbError> = validateContentLength(draft.content, maxLen);
   if (!valid.ok) {
     return valid;
   }
   const address: Result<Address, DbError> = resolveAddress(db, draft.toAgent);
-  return address.ok
+  if (!address.ok) {
+    return address;
+  }
+  const prepared: Result<void, DbError> = prepare(address.value);
+  return prepared.ok
     ? insertMessage(db, { ...address.value, id: newMessageId(), fromAgent, content: draft.content, createdAt: now(), isPublic: draft.isPublic })
-    : address;
+    : prepared;
 };
 
 /** [MSG-AUTO-READ] Run one read-marking statement for a message. */

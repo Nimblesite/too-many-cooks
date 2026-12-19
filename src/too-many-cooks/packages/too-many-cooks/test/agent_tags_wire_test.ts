@@ -14,8 +14,8 @@ import {
 } from "./support/server_process.js";
 import { type McpHttpClient, clientFactory } from "./support/mcp_http.js";
 import { getRecordArrayField, getStringField, parseJsonRecord } from "./support/json.js";
-import { type SseEventCollector, extractEventType } from "./support/sse.js";
-import { bindWireSuite, connectAdminEventsStream, connectAgentEventsStream } from "./support/streaming.js";
+import { extractEventType } from "./support/sse.js";
+import { bindWireSuite, collectEvents, connectAdminEventsStream, connectAgentEventsStream } from "./support/streaming.js";
 
 const TEST_PORT = 4063;
 const BASE_URL = buildBaseUrl(TEST_PORT);
@@ -62,17 +62,6 @@ const statusTags = async (client: McpHttpClient): Promise<Readonly<Record<string
 
 /** Tags as `/admin/status` reports them. */
 const adminTags = async (): Promise<Readonly<Record<string, unknown>>> => tagsIn((await fetchAdminStatus(TEST_PORT)).body);
-
-/** Collects raw `agent_tags_changed` events from `stream` until `count` arrive or time runs out. */
-const tagEvents = async (stream: SseEventCollector, count: number): Promise<readonly string[]> => {
-  const found: string[] = [];
-  const deadline = Date.now() + EVENT_TIMEOUT_MS;
-  while (found.length < count && Date.now() < deadline) {
-    const batch = await stream.waitForEvents(1, deadline - Date.now());
-    found.push(...batch.filter((raw) => extractEventType(raw) === EVENT_TAGS_CHANGED));
-  }
-  return found;
-};
 
 describe("agent tags over the wire", () => {
   bindWireSuite({ port: TEST_PORT, tmpPrefix: TMP_PREFIX, clientInfo: CLIENT_INFO, resetEach: false });
@@ -121,8 +110,7 @@ describe("agent tags over the wire", () => {
     assert.deepStrictEqual(await adminTags(), { [ALICE]: [], [BOB]: ["release", "ui"] }, "refusals changed nothing");
 
     // One push per successful change, in order, to the VSIX; none to agents.
-    const pushed = await tagEvents(adminStream, 4);
-    adminStream.close();
+    const pushed = await collectEvents(adminStream, EVENT_TAGS_CHANGED, 4, EVENT_TIMEOUT_MS);
     const expected = [
       { agent_name: ALICE, tags: ["backend", "ui"] },
       { agent_name: ALICE, tags: ["qa"] },

@@ -17,17 +17,15 @@ import {
 
 import type { AdminMethodGroup, CloseMethodGroup } from "../db-method-groups.js";
 import { SQL_DEACTIVATE_ALL } from "./agents.js";
-import { type Address, insertMessage, resolveAddress } from "./messages.js";
+import { type Address, composeMessage } from "./messages.js";
 import {
   BROADCAST_RECIPIENT,
   asyncDbOp,
   attempt,
   ensureInactiveIdentity,
   generateKey,
-  newMessageId,
   now,
   runOrMiss,
-  validateContentLength,
 } from "./shared.js";
 
 /** Admin: delete a lock by file path. */
@@ -159,7 +157,7 @@ const ensureParticipants = (
   });
 };
 
-/** Admin: send a message without auth. */
+/** Admin: send a message without auth, creating inactive identities for unknown participants. */
 const adminSendMessage = (
   db: Database.Database,
   log: Logger,
@@ -169,19 +167,8 @@ const adminSendMessage = (
   maxLen: number
 ): Result<string, DbError> => {
   log.warn(`Admin sending message from ${fromAgent} to ${toAgent}`);
-  const valid: Result<void, DbError> = validateContentLength(content, maxLen);
-  if (!valid.ok) {
-    return valid;
-  }
-  const address: Result<Address, DbError> = resolveAddress(db, toAgent);
-  if (!address.ok) {
-    return address;
-  }
-  const timestamp: number = now();
-  const ensured: Result<void, DbError> = ensureParticipants(db, fromAgent, address.value.toAgent, timestamp);
-  return ensured.ok
-    ? insertMessage(db, { ...address.value, id: newMessageId(), fromAgent, content, createdAt: timestamp, isPublic: false })
-    : ensured;
+  return composeMessage(db, fromAgent, { toAgent, content, isPublic: false }, maxLen, (address: Address): Result<void, DbError> =>
+    ensureParticipants(db, fromAgent, address.toAgent, now()));
 };
 
 /** Build admin operations and close. */

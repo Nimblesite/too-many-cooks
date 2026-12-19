@@ -14,8 +14,8 @@ import {
 } from "./support/server_process.js";
 import { type McpHttpClient, clientFactory } from "./support/mcp_http.js";
 import { getRecordArrayField, getStringField, parseJsonRecord } from "./support/json.js";
-import { type SseEventCollector, extractEventType } from "./support/sse.js";
-import { connectAgentEventsStream } from "./support/streaming.js";
+import type { SseEventCollector } from "./support/sse.js";
+import { collectEvents, connectAgentEventsStream } from "./support/streaming.js";
 
 const TEST_PORT = 4064;
 const BASE_URL = buildBaseUrl(TEST_PORT);
@@ -38,18 +38,9 @@ const join = async (name: string, tags: readonly string[]): Promise<Agent> => {
   return { name, client, stream: await connectAgentEventsStream(BASE_URL, client.getSessionId()) };
 };
 
-/** `message_sent` events `agent` received: stops at `expected`, else waits out the timeout (expected 0 proves absence). */
-const sentEvents = async (agent: Agent, expected: number): Promise<readonly string[]> => {
-  const found: string[] = [];
-  const deadline = Date.now() + EVENT_TIMEOUT_MS;
-  const enough = (): boolean => expected > 0 && found.length >= expected;
-  while (!enough() && Date.now() < deadline) {
-    const batch = await agent.stream.waitForEvents(1, deadline - Date.now());
-    found.push(...batch.filter((raw) => extractEventType(raw) === EVENT_MESSAGE_SENT));
-  }
-  agent.stream.close();
-  return found;
-};
+/** `message_sent` events `agent` received (0 = wait out the timeout to prove none). */
+const sentEvents = async (agent: Agent, expected: number): Promise<readonly string[]> =>
+  await collectEvents(agent.stream, EVENT_MESSAGE_SENT, expected, EVENT_TIMEOUT_MS);
 
 let spawned: SpawnedServer | undefined;
 

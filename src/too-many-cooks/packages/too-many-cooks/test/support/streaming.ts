@@ -27,7 +27,7 @@ import {
   registerAgentKey,
   type ClientInfo,
 } from "./mcp_http.js";
-import { SseEventCollector, DEFAULT_EVENT_TIMEOUT_MS } from "./sse.js";
+import { SseEventCollector, DEFAULT_EVENT_TIMEOUT_MS, extractEventType } from "./sse.js";
 import { parseJsonRecord } from "./json.js";
 
 /** Opens the admin GET /admin/events notification stream. */
@@ -64,6 +64,25 @@ export type EventWaiter = (
 export const eventWaiter = (timeoutMs: number): EventWaiter =>
   async (stream: SseEventCollector, count: number): Promise<string[]> =>
     stream.waitForEvents(count, timeoutMs);
+
+/// Raw `eventType` events from `stream`: stops once `expected` arrive; with
+/// `expected` 0 it waits out `timeoutMs`, proving none came. Closes the stream.
+export const collectEvents = async (
+  stream: SseEventCollector,
+  eventType: string,
+  expected: number,
+  timeoutMs: number = DEFAULT_EVENT_TIMEOUT_MS,
+): Promise<readonly string[]> => {
+  const found: string[] = [];
+  const deadline = Date.now() + timeoutMs;
+  const enough = (): boolean => expected > 0 && found.length >= expected;
+  while (!enough() && Date.now() < deadline) {
+    const batch = await stream.waitForEvents(1, deadline - Date.now());
+    found.push(...batch.filter((raw: string): boolean => extractEventType(raw) === eventType));
+  }
+  stream.close();
+  return found;
+};
 
 /** Waits for `stream`'s first event, closes it, and returns the raw payload. */
 export const firstStreamEvent = async (
