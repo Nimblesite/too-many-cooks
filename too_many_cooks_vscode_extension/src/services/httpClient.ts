@@ -6,6 +6,8 @@ export const DATA_PREFIX: string = 'data: ';
 const NO_EXTRA_HEADERS: Readonly<Record<string, string>> = {};
 /** Prefix of the error thrown when the server answers a POST with a non-2xx status. */
 const SERVER_REFUSED_PREFIX: string = 'Server refused';
+/** Every TMC /admin/status payload lists its agents under this key. */
+const STATUS_AGENTS_KEY: string = 'agents';
 
 function buildMcpHeaders(sessionId: string | null): Headers {
   const headers: Headers = new Headers();
@@ -49,10 +51,13 @@ export async function postJsonRequest(
   return text;
 }
 
+/** [CONN-LOCAL-PORT-IN-USE] True only when `baseUrl` answers /admin/status
+ *  with a TMC status payload: any other server answering 200 is not TMC. */
 export async function checkServerAvailable(baseUrl: string): Promise<boolean> {
   try {
     const response: Response = await fetch(`${baseUrl}/admin/status`);
-    return response.ok;
+    const body: unknown = response.ok ? await response.json() : null;
+    return isRecord(body) && Array.isArray(body[STATUS_AGENTS_KEY]);
   } catch {
     return false;
   }

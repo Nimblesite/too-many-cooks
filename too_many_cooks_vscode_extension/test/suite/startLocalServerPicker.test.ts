@@ -9,7 +9,6 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { setGlobalSetting } from './settings';
-import { isRecord } from '../../src/services/httpClient';
 import {
   assertEqual,
   assertOk,
@@ -19,43 +18,12 @@ import {
   waitForExtensionActivation,
 } from './testHelpers';
 import { getServerEntry, readMcpServers } from './mcpConfigFiles';
-import { runAndAcceptFirst } from './quickPick';
+import { SPAWN_TIMEOUT_MS, STATUS_KEYS, pickStartLocalServer, serverStatus, until } from './localServer';
 
 /** A port of its own, clear of the suite's shared 4040 server. */
 const PICKER_PORT: number = 4143;
-const STATUS_URL: string = `http://localhost:${String(PICKER_PORT)}/admin/status`;
 const PORT_SETTING: string = 'port';
-const COMMAND: string = 'tooManyCooks.chooseConnection';
-const STATUS_KEYS: readonly string[] = ['agents', 'locks', 'plans', 'messages'];
 const SERVER_NAME: string = 'too-many-cooks';
-/** A cold bundled binary creates its database before it answers. */
-const TIMEOUT_MS: number = 60000;
-const POLL_MS: number = 200;
-
-/** Poll `check` until it holds or the timeout passes. */
-async function until(check: () => Promise<boolean>, message: string): Promise<void> {
-  const deadline: number = Date.now() + TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if (await check()) { return; }
-    await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, POLL_MS); });
-  }
-  throw new Error(`Timed out: ${message}`);
-}
-
-/** The server's status payload, or null while nothing answers. */
-async function serverStatus(): Promise<Record<string, unknown> | null> {
-  try {
-    const body: unknown = await (await fetch(STATUS_URL)).json();
-    return isRecord(body) ? body : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Run the picker command and press Enter on its first row, Start Local Server. */
-async function pickStartLocalServer(): Promise<void> {
-  await runAndAcceptFirst(COMMAND, TIMEOUT_MS);
-}
 
 suite('Start Local Server from the connection picker', () => {
   const root: string = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
@@ -65,7 +33,7 @@ suite('Start Local Server from the connection picker', () => {
   const hadConfig: boolean = fs.existsSync(config);
 
   suiteSetup(async function setUp (): Promise<void> {
-    this.timeout(TIMEOUT_MS);
+    this.timeout(SPAWN_TIMEOUT_MS);
     assertOk(root.length > 0, 'the suite runs on a workspace folder');
     await waitForExtensionActivation();
     await safeDisconnect();
@@ -75,7 +43,7 @@ suite('Start Local Server from the connection picker', () => {
   });
 
   suiteTeardown(async function tearDown (): Promise<void> {
-    this.timeout(TIMEOUT_MS);
+    this.timeout(SPAWN_TIMEOUT_MS);
     await setGlobalSetting(PORT_SETTING, undefined);
     if (!hadMarker) { fs.rmSync(marker, { recursive: true, force: true }); }
     if (!hadConfig) { fs.rmSync(config, { force: true }); }
@@ -86,12 +54,12 @@ suite('Start Local Server from the connection picker', () => {
   });
 
   test('spawns the bundled server, which creates its database; writes the agent config; connects', async function startFromPicker (): Promise<void> {
-    this.timeout(TIMEOUT_MS * 2);
-    assertEqual(await serverStatus(), null, 'nothing listens on the picker port before the pick');
+    this.timeout(SPAWN_TIMEOUT_MS * 2);
+    assertEqual(await serverStatus(PICKER_PORT), null, 'nothing listens on the picker port before the pick');
 
     await pickStartLocalServer();
-    await until(async (): Promise<boolean> => (await serverStatus()) !== null, 'the spawned server never answered');
-    const status: Record<string, unknown> | null = await serverStatus();
+    await until(async (): Promise<boolean> => (await serverStatus(PICKER_PORT)) !== null, 'the spawned server never answered');
+    const status: Record<string, unknown> | null = await serverStatus(PICKER_PORT);
     for (const key of STATUS_KEYS) { assertOk(Array.isArray(status?.[key]), `/admin/status has ${key}`); }
 
     const api = getTestAPI();
