@@ -14,6 +14,7 @@ import {
   useLiveServerSuite,
 } from './agentScenario';
 import { runAndAcceptFirst } from './quickPick';
+import { callToolString } from './testCore';
 import type { TestAPI, TreeItemSnapshot } from '../../src/testApi';
 
 const SORT_AGENTS = 'tooManyCooks.sortAgents';
@@ -98,5 +99,11 @@ suite('Sort commands — user-selectable order per view', () => {
     await runAndAcceptFirst(SORT_AGENTS, PICK_TIMEOUT_MS);
     await expectRows(() => agentRows(api), [amy.name, zed.name], 'quick pick restores last active');
     await sortAndExpect(SORT_MESSAGES, 'newest', { expected: [MSG_NEW, MSG_OLD], label: 'messages back to newest', rows: () => messageRows(api) });
+
+    // Zed reads its inbox (MSG_NEW): the older but still unread MSG_OLD now sorts first.
+    await callToolString(api, 'message', { action: 'get', agent_key: zed.key, agent_name: zed.name });
+    await api.refreshStatus();
+    await sortAndExpect(SORT_MESSAGES, 'unread', { expected: [MSG_OLD, MSG_NEW], label: 'unread first beats newest first', rows: () => messageRows(api) });
+    await sortAndExpect(SORT_MESSAGES, 'newest', { expected: [MSG_NEW, MSG_OLD], label: 'newest ignores read state', rows: () => messageRows(api) });
   });
 });
