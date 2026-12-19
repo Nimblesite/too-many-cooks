@@ -18,10 +18,12 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 
 **External IDs.** `[SWR-*]` IDs are defined by the [Shipwright](https://github.com/Nimblesite/Shipwright) deployment contract. `[MAKE-*]`, `[GITHUB-*]`, `[GITIGNORE-RULES]`, `[TEST-RULES]` and `[COVERAGE-THRESHOLDS-JSON]` are defined by the AgentPMO repo standards. Bracketed log prefixes such as `[TEST-SUITE]`, `[UNIT-*]` and `[AGENT-PUSH]` are log tags, not spec IDs.
 
+**Process and overview IDs.** `[RELEASE-GATES]`, `[RELEASE-READINESS]`, `[RELEASE-DRY-RUN]` and `[RELEASE-TYPES-VSCODE]` are enforced by the workflows that cite them (`release.yml`, `vsix-platforms.yml`), not by a test file. `[ARCH-OVERVIEW]` is descriptive. Every other spec ID is cited by at least one test (`/spec-check`).
+
 | Test suite | Location |
 |------------|----------|
-| Data layer | `src/too-many-cooks/test/` |
-| MCP server (integration) | `src/too-many-cooks/test/` |
+| Data layer (contract, run against SQLite) | `src/too-many-cooks/packages/core/src/db-contract/`, `src/too-many-cooks/packages/too-many-cooks/test/db-contract_test.ts` |
+| MCP server (integration) | `src/too-many-cooks/packages/too-many-cooks/test/` |
 | MCP tools `[TOOL-REGISTER]` / `[TOOL-LOCK]` | `src/too-many-cooks/packages/too-many-cooks/test/integration_register_test.ts`, `src/too-many-cooks/packages/too-many-cooks/test/integration_locks_test.ts` |
 | MCP tools `[TOOL-MESSAGE]` / `[TOOL-PLAN]` / `[TOOL-STATUS]` | `src/too-many-cooks/packages/too-many-cooks/test/message_handler_test.ts`, `src/too-many-cooks/packages/too-many-cooks/test/plan_handler_test.ts`, `src/too-many-cooks/packages/too-many-cooks/test/status_handler_test.ts` |
 | Pushed events `[EVENTS-PUSH]` / `[EVENTS-NO-POLL]` | `src/too-many-cooks/packages/too-many-cooks/test/agent_streaming_e2e_test.ts`, `src/too-many-cooks/packages/too-many-cooks/test/notifications_test.ts` |
@@ -31,6 +33,7 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 | VSCode extension | `src/too_many_cooks_vscode_extension/test/suite/` |
 | Process isolation `[SERVER-NO-KILL]` / `[SERVER-PORT-CONFLICT]` | `src/too-many-cooks/packages/too-many-cooks/test/server_no_cross_kill_test.ts` |
 | Single instance per folder `[SERVER-SINGLE-INSTANCE]` | `src/too-many-cooks/packages/too-many-cooks/test/server_single_instance_test.ts` |
+| Dead stdio pipes `[SERVER-EPIPE]` | `src/too-many-cooks/packages/too-many-cooks/test/server_epipe_test.ts` |
 | Tree-view sort order `[VSIX-SORT]` | `src/too_many_cooks_vscode_extension/test/suite/agentsTreeSort.test.ts` |
 | Connection picker cloud prompts `[VSIX-CONNECTION-SWITCHER]` | `src/too_many_cooks_vscode_extension/test/suite/connectionPickerCloud.test.ts` |
 | Admin REST routes `[ADMIN-HTTP]` | `src/too-many-cooks/packages/too-many-cooks/test/admin_http_e2e_test.ts` |

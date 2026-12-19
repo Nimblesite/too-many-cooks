@@ -1,4 +1,4 @@
-/// Tests for configuration utilities.
+/// [ARCH-DEFAULTS] Tests for configuration utilities: every default lives in core config.ts.
 
 import { describe, it } from "node:test";
 import assert from "node:assert";

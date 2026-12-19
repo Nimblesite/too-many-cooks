@@ -1,4 +1,4 @@
-/// Tests for NotificationEmitter with push callbacks and AgentEventHub.
+/// [EVENTS-HUB] [EVENTS-CATALOGUE] Tests for NotificationEmitter with push callbacks and AgentEventHub.
 
 import { describe, it } from "node:test";
 import assert from "node:assert";

@@ -50,7 +50,7 @@ describe('models-json.gen drift guard', () => {
   });
 });
 
-describe('isRecord', () => {
+describe('[MODEL-PARSE-RECORD] isRecord', () => {
   it('accepts plain objects and rejects everything else', () => {
     assert.strictEqual(isRecord({}), true);
     assert.strictEqual(isRecord({ key: 'val' }), true);

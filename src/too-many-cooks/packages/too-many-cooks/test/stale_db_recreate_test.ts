@@ -1,4 +1,4 @@
-/// E2E test: createDb with a stale DB rebuilds it from scratch.
+/// [ARCH-BEHAVIORS] [DB-MIGRATE] E2E test: createDb with a stale DB rebuilds it from scratch.
 ///
 /// When the embedded migrations cannot apply over an existing schema,
 /// db-sqlite.tryCreateDb deletes the DB file and re-runs migrations on

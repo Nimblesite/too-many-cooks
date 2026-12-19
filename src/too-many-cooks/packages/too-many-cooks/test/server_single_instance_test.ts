@@ -1,4 +1,4 @@
-/// [SERVER-SINGLE-INSTANCE] / [SERVER-LOCKFILE] — there is exactly ONE Too Many
+/// [SERVER-SINGLE-INSTANCE] / [SERVER-LOCKFILE] / [ARCH-ONE-SERVER] / [SERVER-LIFECYCLE] — there is exactly ONE Too Many
 /// Cooks server per workspace folder. A second server started in a folder that
 /// already has a running server MUST refuse to start (even on a different port,
 /// because both would share the same `.too_many_cooks/data.db`).

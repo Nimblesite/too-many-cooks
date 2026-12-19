@@ -1,4 +1,4 @@
-/// Regression test: server must not crash when writing to the log file
+/// [SERVER-STATE-ISOLATION] Regression test: server must not crash when writing to the log file
 /// in a workspace whose .too_many_cooks/logs/ directory does not yet exist.
 ///
 /// Reproduces: ENOENT crash on appendFileSync when TMC_WORKSPACE points

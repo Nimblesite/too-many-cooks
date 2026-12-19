@@ -1,4 +1,4 @@
-/// E2E test: boots the REAL published artifact, not the source tree.
+/// [ARCH-PACKAGES] E2E test: boots the REAL published artifact, not the source tree.
 ///
 /// Why this exists: every other test in this suite runs against the source
 /// (tsx + node_modules layout), so they cannot detect bugs in the npm

@@ -1,4 +1,4 @@
-/// [SESSION-LIFECYCLE] MCP + admin Streamable HTTP session edges on the REAL
+/// [SESSION-LIFECYCLE] [SERVER-ROUTE-SESSIONS] MCP + admin Streamable HTTP session edges on the REAL
 /// spawned bin (bin/server.ts): initialize handshake, missing/unknown session
 /// ids (exact JSON-RPC error bodies), and DELETE-terminates-session — which is
 /// what exercises the transport onclose cleanup paths (session map removal).
