@@ -14,13 +14,23 @@ An MCP server that keeps AI agents editing one codebase out of each other's way,
 - 🚫 New root files.
 
 ## 🛑 Hard rules
-- ♻️ **Duplication = bug [DEDUP-DESLOP].** Run deslop `find-similar` before writing and `duplicates` after. Move code, never copy. The budget only ratchets down.
+- ♻️ **Duplication = bug [DEDUP-DESLOP].** Move code, never copy; the `.deslop.toml` budget only ratchets down. See 🧹 Deslop.
 - 🧬 **Models come from typeDiagram [MODEL-TYPEDIAGRAM]:** `core/src/models.td` → `scripts/generate-models.sh` → `*.gen.ts` (❌ edit). Mappers live in `types-json.ts`. ❌ hand-written JSON.
 - 🗄️ **Schema = DataProvider YAML [DB-MIGRATE]** via the pinned binary. ❌ Prisma, DDL, .NET, runtime `npx`. FKs and cascades on. ❌ legacy DBs: delete and recreate.
 - 🔷 **TypeScript 7+, strict,** linted with `oxlint --type-aware`. ❌ `any`, `!`, `as`, `.then()`, `@ts-ignore`, suppressions. Type every parameter and return.
 - ✅ Return `Result<T, E>`. ❌ throwing, placeholders, literals (name them), global state. Prefer ternaries and switch.
 - 📏 Functions < 20 lines, files < 500 LOC. 🗑️ Delete dead code and legacy now; ❌ back-compat.
 - 📦 Minimal deps; fix vulnerabilities on sight. 🪵 `pino` only, structured. ❌ secrets in logs (`"key: present"`).
+
+## 🧹 Deslop ([for AI](https://deslop.live/docs/for-ai/))
+- 🔧 **Binary:** prefer the one bundled with the deslop VS Code extension (`nimblesite.deslop-live-*/bin/<platform>/`), else `brew install nimblesite/tap/deslop`. ❌ `cargo build` copies.
+- 🟢 **Start:** run MCP `session {}` and confirm `root` is the repo, then `duplicates {"detail":"summary","limit":5}`. Narrow with `path` or `path_contains`.
+- ✍️ **Before writing any unit longer than a few lines:** `find-similar` with `snippet` and `language`, then check both `clusters` and `existing`. Reuse what exists.
+- 🔁 **After editing:** run the tests and re-query the changed paths. `rescan {paths}` only if results lag.
+- 🪜 **Fix order:** `identical` (keep one, repoint callers) → `nearly_identical` (extract, parameterise) → `loosely_similar` (only if simpler) → `same_behavior` (a lead, not proof) → `structural_only` (ignore).
+- 📖 **Per cluster:** `cluster-by-id`, read every occurrence, move the copy into the most general module, update callers, run tests, confirm the cluster is gone. Also fix `literal_findings` with named constants.
+- 🧯 **MCP down or empty ≠ no duplicates.** Fall back to the CLI: `deslop . --notext --nohtml --no-color`, or for a diff `git diff HEAD | deslop . --diff - --only-changed --notext --nohtml --no-color`. Parse `.deslop/deslop-report.json` (`metrics.duplication_percent`, `metrics.threshold.breached`). Exit code 3 = over budget.
+- 🚫 Never hide findings: ❌ `exclude`, new `report_hide`, `--min-nodes`, `--no-incremental`, raising the threshold. Leave a deliberate duplicate in place and say why.
 
 ## 🧪 Testing
 - 🖥️ E2E and black-box first (VSIX via `executeCommand`). 🎯 100% coverage; `coverage-thresholds.json` only ratchets up.
