@@ -166,15 +166,16 @@ export const callToolArrayField = async (
 ): Promise<readonly unknown[]> =>
   getArrayField(await callToolJson(client, tool, { action }), field);
 
-/** Registers `count` agents concurrently; returns their name/key pairs. */
+/** Registers `count` agents concurrently (one session each); returns their name/key pairs. */
 export const registerAgents = async (
   client: McpHttpClient,
   count: number,
 ): Promise<readonly Agent[]> => {
   const timestamp = Date.now();
-  const registerPromises = Array.from({ length: count }, async (_, i) =>
-    client.callTool("register", { name: `agent${String(timestamp)}_${String(i)}` }),
-  );
+  const registerPromises = Array.from({ length: count }, async (_, i) => {
+    const peer = await client.cloneUnbound();
+    return await peer.callTool("register", { name: `agent${String(timestamp)}_${String(i)}` });
+  });
   const regResults = await Promise.all(registerPromises);
   return regResults.map((r) => {
     const json = parseJsonRecord(r);

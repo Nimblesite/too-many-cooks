@@ -90,9 +90,10 @@ describe("Too Many Cooks MCP Server Integration", () => {
 
   it("5 agents register concurrently", async () => {
     const client = suite.client();
-    const registerPromises = Array.from({ length: AGENT_COUNT }, async (_, i) =>
-      client.callTool("register", { name: `agent${String(i)}` }),
-    );
+    const registerPromises = Array.from({ length: AGENT_COUNT }, async (_, i) => {
+      const peer = await client.cloneUnbound();
+      return await peer.callTool("register", { name: `agent${String(i)}` });
+    });
     const regResults = await Promise.all(registerPromises);
 
     for (const r of regResults) {

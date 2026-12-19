@@ -60,10 +60,13 @@ export const createStatusHandler = (
     const plans: Result<Array<Record<string, unknown>>, DbError> = mapListToJson(await db.listPlans(), agentPlanToJson);
     if (!plans.ok) {return makeErrorResult(plans.error);}
 
-    // [STATUS-BOUNDED] Issues #41/#42, [MSG-PRIVACY] Issue #11: bounded, SQL-filtered
-    // overview. The caller sees only their own unread inbox + broadcasts, as headers
-    // (no bodies). Payload size is independent of total message history.
+    // [STATUS-BOUNDED] Issues #41/#42, [MSG-PRIVACY] Issue #11, [SESSION-IDENTITY-BIND] Issue #9:
+    // bounded, SQL-filtered overview. Rejects an explicit conflicting/invalid agent_key;
+    // anonymous calls (no session, no agent_key) see broadcasts/public only.
     const identity: IdentityResult = await resolveIdentity(db, args, getSession);
+    if (identity.isError && typeof args.agent_key === "string") {
+      return identity.result;
+    }
     const agentName: string | null = identity.isError ? null : identity.agentName;
     const overviewResult: Result<MessageOverview, DbError> = await db.getMessageOverview(agentName, RECENT_MESSAGE_LIMIT);
     if (!overviewResult.ok) {return makeErrorResult(overviewResult.error);}

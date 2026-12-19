@@ -40,10 +40,27 @@ eleventyNavigation:
 
 服务器通过密钥查找智能体名称，并将智能体标记为再次活跃。
 
+## 查询当前会话身份（`whoami`）
+
+```json
+{ "action": "whoami" }
+```
+
+返回当前会话绑定的 `{ agent_name }`，永远不会返回 `agent_key`。
+
+## 会话绑定
+
+每个 MCP 会话在首次调用 `register` 后即绑定到单个智能体：
+
+- 在已绑定的会话上再次以 `name` 或其他智能体的 `key` 调用 `register` 会被拒绝并返回 `UNAUTHORIZED`，防止共享连接的子智能体劫持父智能体身份
+- 在已绑定的会话上向 `lock`、`message`、`plan` 或 `status` 传入其他智能体的 `agent_key` 会被拒绝并返回 `UNAUTHORIZED`
+- 使用当前会话自身的 `key` 重新连接仍然允许
+
 ## 规则
 
 - 仅在首次注册时传递 `name`
 - 仅在重新连接时传递 `key`
+- 单独传递 `{"action": "whoami"}` 可查询当前绑定的名称
 - 同时传递 `name` 和 `key` 会报错
 - 智能体名称必须为 1–50 个字符
 - `tags` 在首次注册和重新连接时均为可选

@@ -6,7 +6,7 @@ import type { TooManyCooksDb } from "../db-interface.js";
 import type { Logger } from "../logger.js";
 import type { Result } from "../result.js";
 import { success } from "../result.js";
-import { type DbError, dbErrorToJson } from "../types.js";
+import { type DbError, ERR_UNAUTHORIZED, dbErrorToJson } from "../types.js";
 import {
   type CallToolResult,
   type SessionGetter,
@@ -29,36 +29,51 @@ type IdentityErr = {
 
 export type IdentityResult = IdentityErr | IdentityOk;
 
+/** [SESSION-IDENTITY-BIND] Resolve an explicit agent_key on an unbound session. */
+const resolveKeyOverride = async (
+  db: TooManyCooksDb,
+  keyOverride: string,
+): Promise<IdentityResult> => {
+  const lookupResult: Result<string, DbError> = await db.lookupByKey(keyOverride);
+  if (!lookupResult.ok) {
+    return { isError: true, result: makeErrorResult(lookupResult.error) };
+  }
+  return { isError: false, agentName: lookupResult.value, agentKey: keyOverride };
+};
+
+/** [SESSION-IDENTITY-BIND] Issue #9: reject any agent_key that conflicts with a bound session. */
+const resolveBoundSession = (
+  agentName: string,
+  agentKey: string,
+  keyOverride: string | null,
+): IdentityResult => {
+  if (keyOverride !== null && keyOverride !== agentKey) {
+    return {
+      isError: true,
+      result: makeErrorResult({
+        code: ERR_UNAUTHORIZED,
+        message: `Key does not match this session's bound identity (${agentName})`,
+      }),
+    };
+  }
+  return { isError: false, agentName, agentKey };
+};
+
 export const resolveIdentity = async (
   db: TooManyCooksDb,
   args: Record<string, unknown>,
   getSession: SessionGetter
 ): Promise<IdentityResult> => {
+  const session: ReturnType<SessionGetter> = getSession();
   const keyOverride: string | null =
     typeof args.agent_key === "string" ? args.agent_key : null;
+  if (session !== null) {
+    return resolveBoundSession(session.agentName, session.agentKey, keyOverride);
+  }
   if (keyOverride !== null) {
-    const lookupResult: Awaited<ReturnType<TooManyCooksDb["lookupByKey"]>> = await db.lookupByKey(keyOverride);
-    if (!lookupResult.ok) {
-      return { isError: true, result: makeErrorResult(lookupResult.error) };
-    }
-    return {
-      isError: false,
-      agentName: lookupResult.value,
-      agentKey: keyOverride,
-    };
+    return await resolveKeyOverride(db, keyOverride);
   }
-  const session: ReturnType<SessionGetter> = getSession();
-  if (session === null) {
-    return {
-      isError: true,
-      result: errorContent("not_registered: call register first"),
-    };
-  }
-  return {
-    isError: false,
-    agentName: session.agentName,
-    agentKey: session.agentKey,
-  };
+  return { isError: true, result: errorContent("not_registered: call register first") };
 };
 
 // ---------------------------------------------------------------------------

@@ -86,4 +86,10 @@ describe("register handler", () => {
     assert.strictEqual(parsed.agent_name, "duplicate-agent");
     assert.notStrictEqual(session, null);
   });
+
+  it("rejects unknown action on register", async () => {
+    const parsed = await expectHandlerError({ action: "bogus" });
+    assert.strictEqual(typeof parsed.error, "string");
+    assert.ok(typeof parsed.error === "string" && parsed.error.includes("Unknown action"));
+  });
 });

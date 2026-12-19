@@ -132,7 +132,7 @@ type RegisterToolsParams = {
 const registerTools = (params: RegisterToolsParams): void => {
   const { server, db, config, emitter, log, getSession, setSession }: RegisterToolsParams = params;
   // [MCP-TOOL-LIMITS] message/plan schemas and descriptions carry the CONFIGURED limits.
-  registerOne(server, "register", registerToolConfig.description, REGISTER_INPUT_SHAPE, createRegisterHandler(db, emitter, log, setSession));
+  registerOne(server, "register", registerToolConfig.description, REGISTER_INPUT_SHAPE, createRegisterHandler(db, emitter, log, setSession, getSession));
   registerOne(server, "lock", lockToolConfig.description, LOCK_INPUT_SHAPE, createLockHandler(db, config, emitter, log, getSession));
   registerOne(server, "message", messageToolDescription(config.maxMessageLength), messageInputShape(config.maxMessageLength), createMessageHandler(db, emitter, log, getSession));
   registerOne(server, "plan", planToolDescription(config.maxPlanLength), planInputShape(config.maxPlanLength), createPlanHandler(db, emitter, log, getSession));

@@ -57,6 +57,7 @@ Work still to do lives in the [plans index](../plans/README.md).
 | `[SERVER-SINGLE-INSTANCE]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[SERVER-STATE-ISOLATION]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[SESSION-IDENTITY]` | [tools/register.md](tools/register.md) |
+| `[SESSION-IDENTITY-BIND]` | [tools/register.md](tools/register.md) |
 | `[SESSION-LIFECYCLE]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[STATUS-BOUNDED]` | [tools/status.md](tools/status.md) |
 | `[SWITCHER-CLOUD-DECRYPT]` | [vsix/connection.md](vsix/connection.md) |
@@ -68,6 +69,7 @@ Work still to do lives in the [plans index](../plans/README.md).
 | `[TOOL-PLAN]` | [tools/plan.md](tools/plan.md) |
 | `[TOOL-REGISTER]` | [tools/register.md](tools/register.md) |
 | `[TOOL-STATUS]` | [tools/status.md](tools/status.md) |
+| `[TOOL-WHOAMI]` | [tools/register.md](tools/register.md) |
 | `[VSIX-AGENT-MESSAGES]` | [vsix/views.md](vsix/views.md) |
 | `[VSIX-CONNECTION-SWITCHER]` | [vsix/connection.md](vsix/connection.md) |
 | `[VSIX-COPY-LOCK]` | [vsix/views.md](vsix/views.md) |

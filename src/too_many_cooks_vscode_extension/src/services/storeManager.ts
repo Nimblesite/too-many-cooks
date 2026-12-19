@@ -7,7 +7,7 @@
 
 import type { AgentIdentity, AgentPlan, AppState, FileLock, Message } from '../state/types';
 import type { ConnectionMode, ConnectionTarget } from './connectionTypes';
-import { LOCAL_BASE_URL_PREFIX, buildAuthHeaders, buildBaseUrl, ensureStatusOk, fetchWithAuth, postJsonWithAuth } from './storeManagerHelpers';
+import { LOCAL_BASE_URL_PREFIX, buildAuthHeaders, buildBaseUrl, dispatchStatusData, ensureStatusOk, fetchWithAuth, postJsonWithAuth } from './storeManagerHelpers';
 import { type LogFn, runDetached } from './logging';
 import { checkServerAvailable, isRecord, parseStreamableHttpResponse } from './httpClient';
 import { extractToolResultText, initMcpSession, mcpJsonRpcRequest } from './mcpProtocol';
@@ -45,6 +45,7 @@ export class StoreManager {
   private eventAbortController: AbortController | null = null;
   private innerAbort: (() => void) | null = null;
   private refreshSeq: number = 0;
+  private latestRefresh: Promise<void> | null = null;
   private readonly log: LogFn;
 
   public constructor(workspaceFolder: string, log: LogFn, port: number = DEFAULT_PORT) {
@@ -180,6 +181,8 @@ export class StoreManager {
   public disconnect(): void {
     this.connectPromise = null;
     this.mcpSessionId = null;
+    this.latestRefresh = null;
+    this.refreshSeq += 1;
     this.innerAbort = null;
     this.eventAbortController?.abort();
     this.eventAbortController = null;
@@ -195,32 +198,27 @@ export class StoreManager {
     if (!this.isConnected) { await this.tryReconnect(); }
     this.refreshSeq += 1;
     const seq: number = this.refreshSeq;
-    const response: Response = await fetchWithAuth(
-      `${this.baseUrl}/admin/status`,
-      this.authHeaders,
-    );
+    const run: Promise<void> = this.executeRefresh(seq);
+    this.latestRefresh = run;
+    try {
+      await run;
+    } finally {
+      if (this.latestRefresh === run) { this.latestRefresh = null; }
+    }
+    if (seq !== this.refreshSeq && this.latestRefresh !== null) {
+      await this.latestRefresh;
+    }
+  }
+
+  private async executeRefresh(seq: number): Promise<void> {
+    const response: Response = await fetchWithAuth(`${this.baseUrl}/admin/status`, this.authHeaders);
     if (seq !== this.refreshSeq) { return; }
-    // [VSIX-REFRESH-SURFACE] Issue #43: surface a non-ok response instead of
-    // Silently returning, which would leave stale (pre-delete) data on screen.
+    // [VSIX-REFRESH-SURFACE] Issue #43: surface a non-ok response instead of keeping stale data.
     ensureStatusOk(response);
     const json: unknown = await response.json();
     if (seq !== this.refreshSeq) { return; }
-    if (!isRecord(json)) {
-      this.log('[StoreManager] refreshStatus: response is not a record');
-      return;
-    }
-    const statusData: StatusData = parseStatusResponse(json);
-    const decrypted: StatusData = this.decryptStatus(statusData);
-    this.log(
-      `[StoreManager] refreshStatus: ${String(decrypted.agents.length)} agents, ` +
-      `${String(decrypted.locks.length)} locks, ` +
-      `${String(decrypted.messages.length)} msgs, ` +
-      `${String(decrypted.plans.length)} plans`,
-    );
-    this.store.dispatch({ agents: decrypted.agents, type: 'SetAgents' });
-    this.store.dispatch({ locks: decrypted.locks, type: 'SetLocks' });
-    this.store.dispatch({ messages: decrypted.messages, type: 'SetMessages' });
-    this.store.dispatch({ plans: decrypted.plans, type: 'SetPlans' });
+    if (!isRecord(json)) { this.log('[StoreManager] refreshStatus: response is not a record'); return; }
+    dispatchStatusData(this.store, this.log, this.decryptStatus(parseStatusResponse(json)));
   }
 
   public async forceReleaseLock(filePath: string): Promise<void> {
@@ -282,12 +280,14 @@ export class StoreManager {
   }
 
   private async doCallTool(name: string, args: Readonly<Record<string, unknown>>): Promise<string> {
-    this.mcpSessionId ??= await initMcpSession(this.baseUrl, '/mcp', 'too-many-cooks-vsix');
+    const sessionId: string = name === 'register'
+      ? await initMcpSession(this.baseUrl, '/mcp', 'too-many-cooks-vsix')
+      : (this.mcpSessionId ??= await initMcpSession(this.baseUrl, '/mcp', 'too-many-cooks-vsix'));
     const result: Record<string, unknown> = await mcpJsonRpcRequest({
       baseUrl: this.baseUrl,
       method: 'tools/call',
       params: { arguments: args, name },
-      sessionId: this.mcpSessionId,
+      sessionId,
     });
     const text: string = extractToolResultText(result);
     await this.refreshStatus();

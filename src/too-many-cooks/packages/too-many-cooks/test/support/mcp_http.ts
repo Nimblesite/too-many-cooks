@@ -124,6 +124,18 @@ export class McpHttpClient {
     return initResult;
   }
 
+  /** Opens a fresh unbound MCP session against the same server ([SESSION-IDENTITY-BIND]). */
+  public async cloneUnbound(): Promise<McpHttpClient> {
+    const peer = new McpHttpClient({
+      baseUrl: this.baseUrl,
+      path: this.path,
+      protocolVersion: this.protocolVersion,
+      clientInfo: this.clientInfo,
+    });
+    await peer.initSession();
+    return peer;
+  }
+
   /** Calls a tool and returns the first text content block. */
   public async callTool(
     name: string,

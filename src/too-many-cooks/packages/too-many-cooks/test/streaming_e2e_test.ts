@@ -156,11 +156,13 @@ describe("Streaming E2E - Events Over Streamable HTTP", () => {
   it("admin stream receives events for ALL tool operations", async () => {
     const stream = await connectAdminStream();
 
-    // Register 2 agents
+    // Register 2 agents (one MCP session per agent per [SESSION-IDENTITY-BIND])
     const reg1 = await registerOn(mcpClient, "stream-all-1");
     const key1 = getStringField(reg1, "agent_key");
 
-    await registerOn(mcpClient, SECOND_AGENT);
+    const secondClient = newMcpClient();
+    await secondClient.initSession();
+    await registerOn(secondClient, SECOND_AGENT);
 
     // Wait for register events
     const regEvents = await waitForEvents(stream, 2);
@@ -233,10 +235,12 @@ describe("Streaming E2E - Events Over Streamable HTTP", () => {
   it("stream delivers events for concurrent tool calls", async () => {
     const stream = await connectAdminStream();
 
-    // Register 5 agents concurrently
-    const regPromises = Array.from({ length: CONCURRENT_AGENT_COUNT }, async (_, i) =>
-      mcpClient.callTool("register", { name: `concurrent-${String(i)}` }),
-    );
+    // Register 5 agents concurrently (one session per agent per [SESSION-IDENTITY-BIND])
+    const regPromises = Array.from({ length: CONCURRENT_AGENT_COUNT }, async (_, i) => {
+      const peer = newMcpClient();
+      await peer.initSession();
+      return await peer.callTool("register", { name: `concurrent-${String(i)}` });
+    });
     await Promise.all(regPromises);
 
     // MUST receive events for all 5 registrations

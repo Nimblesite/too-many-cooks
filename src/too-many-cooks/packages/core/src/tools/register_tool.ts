@@ -1,4 +1,5 @@
-/// Register tool - agent registration and reconnection. [TOOL-REGISTER] [SESSION-IDENTITY]
+/// Register tool - agent registration, reconnection, session binding and whoami.
+/// [TOOL-REGISTER] [SESSION-IDENTITY] [SESSION-IDENTITY-BIND] [TOOL-WHOAMI]
 
 import { z } from "zod";
 
@@ -10,24 +11,24 @@ import {
 } from "../notifications.js";
 import type { TooManyCooksDb } from "../db-interface.js";
 import type { Result } from "../result.js";
-import type { AgentRegistration, DbError } from "../types.js";
-import { agentRegistrationToJson } from "../types.js";
+import { type AgentRegistration, type DbError, ERR_UNAUTHORIZED, agentRegistrationToJson } from "../types.js";
 import {
   type CallToolResult,
+  type SessionGetter,
+  type SessionIdentity,
   type SessionSetter,
   type ToolCallback,
   textContent,
 } from "../mcp-types.js";
-import { errorContent, makeErrorResult, toJsonSchema, toolConfig } from "./tool_utils.js";
+import { errorContent, jsonResult, makeErrorResult, toJsonSchema, toolConfig, unknownActionError } from "./tool_utils.js";
+
+const ACTION_WHOAMI: string = "whoami";
 
 /** Register tool input — the ONE source of the wire schema. */
 export const REGISTER_INPUT_SHAPE: z.ZodRawShape = {
-  name: z.string().optional().describe(
-    "FIRST registration: agent name, 1-50 chars",
-  ),
-  key: z.string().optional().describe(
-    "RECONNECT: saved agent_key",
-  ),
+  action: z.enum([ACTION_WHOAMI]).optional().describe("whoami"),
+  name: z.string().optional().describe("FIRST: name (1-50)"),
+  key: z.string().optional().describe("RECONNECT: key"),
 };
 
 /** JSON Schema of the register input (derived from the zod shape). */
@@ -36,9 +37,28 @@ export const REGISTER_INPUT_SCHEMA: Record<string, unknown> = toJsonSchema(REGIS
 /** Tool config for register. */
 export const REGISTER_TOOL_CONFIG = toolConfig(
   "Register Agent",
-  "First: {name} → agent_key (store it). RECONNECT: {key}. Not both.",
+  'First: {name} → key (save). RECONNECT: {key}. {action:"whoami"}.',
   REGISTER_INPUT_SCHEMA
 );
+
+// ---------------------------------------------------------------------------
+// Session binding guard [SESSION-IDENTITY-BIND] (#64, #9)
+// ---------------------------------------------------------------------------
+
+const sessionBoundError = (message: string): CallToolResult =>
+  makeErrorResult({ code: ERR_UNAUTHORIZED, message });
+
+// ---------------------------------------------------------------------------
+// Whoami handler [TOOL-WHOAMI] (#10)
+// ---------------------------------------------------------------------------
+
+const handleWhoami = (getSession: SessionGetter): CallToolResult => {
+  const session: SessionIdentity | null = getSession();
+  if (session === null) {
+    return errorContent("not_registered: call register first");
+  }
+  return jsonResult({ agent_name: session.agentName });
+};
 
 // ---------------------------------------------------------------------------
 // Reconnect handler
@@ -48,9 +68,15 @@ const handleReconnect = async (
   db: TooManyCooksDb,
   emitter: NotificationEmitter,
   log: Logger,
+  getSession: SessionGetter,
   setSession: SessionSetter,
   keyArg: string
 ): Promise<CallToolResult> => {
+  const existing: SessionIdentity | null = getSession();
+  if (existing !== null && existing.agentKey !== keyArg) {
+    log.warn(`Reconnect refused: session already bound to ${existing.agentName}`);
+    return sessionBoundError(`Key does not match this session's bound identity (${existing.agentName})`);
+  }
   const lookupResult: Result<string, DbError> = await db.lookupByKey(keyArg);
   if (!lookupResult.ok) {
     log.warn(`Reconnect failed: ${lookupResult.error.code}`);
@@ -58,63 +84,51 @@ const handleReconnect = async (
   }
   setSession(lookupResult.value, keyArg);
   await db.activate(lookupResult.value);
-  emitter.emit(EVENT_AGENT_ACTIVATED, {
-    agent_name: lookupResult.value,
-  });
+  emitter.emit(EVENT_AGENT_ACTIVATED, { agent_name: lookupResult.value });
   log.info(`Agent reconnected: ${lookupResult.value}`);
-  return {
-    content: [
-      textContent(
-        JSON.stringify({
-          agent_name: lookupResult.value,
-          agent_key: keyArg,
-        })
-      ),
-    ],
-    isError: false,
-  };
+  return jsonResult({ agent_name: lookupResult.value, agent_key: keyArg });
 };
 
 // ---------------------------------------------------------------------------
 // First registration handler
 // ---------------------------------------------------------------------------
 
+const registerOrReset = async (
+  db: TooManyCooksDb,
+  nameArg: string,
+): Promise<Result<AgentRegistration, DbError>> => {
+  const reg: Result<AgentRegistration, DbError> = await db.register(nameArg);
+  if (!reg.ok && reg.error.message.includes("already registered")) {
+    return await db.adminResetKey(nameArg);
+  }
+  return reg;
+};
+
 const handleFirstRegistration = async (
   db: TooManyCooksDb,
   emitter: NotificationEmitter,
   log: Logger,
+  getSession: SessionGetter,
   setSession: SessionSetter,
   nameArg: string
 ): Promise<CallToolResult> => {
-  let reg: Result<AgentRegistration, DbError> = await db.register(nameArg);
-
-  if (!reg.ok && reg.error.message.includes("already registered")) {
-    const resetResult: Result<AgentRegistration, DbError> = await db.adminResetKey(nameArg);
-    if (!resetResult.ok) {
-      log.warn(`Re-registration failed: ${resetResult.error.code}`);
-      return makeErrorResult(resetResult.error);
-    }
-    reg = resetResult;
+  const existing: SessionIdentity | null = getSession();
+  if (existing !== null) {
+    log.warn(`Register refused: session already bound to ${existing.agentName}`);
+    return sessionBoundError(
+      `Session already bound to ${existing.agentName}; open a new MCP session to register another agent`,
+    );
   }
-
+  const reg: Result<AgentRegistration, DbError> = await registerOrReset(db, nameArg);
   if (!reg.ok) {
     log.warn(`Registration failed: ${reg.error.code}`);
     return makeErrorResult(reg.error);
   }
-
   setSession(reg.value.agentName, reg.value.agentKey);
   await db.activate(reg.value.agentName);
-  emitter.emit(EVENT_AGENT_REGISTERED, {
-    agent_name: reg.value.agentName,
-    registered_at: Date.now(),
-  });
+  emitter.emit(EVENT_AGENT_REGISTERED, { agent_name: reg.value.agentName, registered_at: Date.now() });
   log.info(`Agent registered: ${reg.value.agentName}`);
-  return {
-    content: [
-      textContent(JSON.stringify(agentRegistrationToJson(reg.value))),
-    ],
-    isError: false,
-  };
+  return { content: [textContent(JSON.stringify(agentRegistrationToJson(reg.value)))], isError: false };
 };
 
 // ---------------------------------------------------------------------------
@@ -123,16 +137,35 @@ const handleFirstRegistration = async (
 
 type RegisterInputReconnect = { readonly mode: "reconnect"; readonly keyArg: string };
 type RegisterInputNew = { readonly mode: "new"; readonly nameArg: string };
+type RegisterInputWhoami = { readonly mode: "whoami" };
 type RegisterInputError = { readonly mode: "error"; readonly result: CallToolResult };
+type RegisterInput = RegisterInputError | RegisterInputNew | RegisterInputReconnect | RegisterInputWhoami;
 
-const extractNonEmptyString = (value: unknown): string | null => {return typeof value === "string" && value.length > 0 ? value : null};
+const extractNonEmptyString = (value: unknown): string | null =>
+  typeof value === "string" && value.length > 0 ? value : null;
 
-const parseRegisterArgs = (
-  args: Record<string, unknown>
-): RegisterInputError | RegisterInputNew | RegisterInputReconnect => {
+const parseActionArg = (
+  actionArg: string,
+  nameArg: string | null,
+  keyArg: string | null,
+): RegisterInput => {
+  if (actionArg !== ACTION_WHOAMI) {
+    return { mode: "error", result: unknownActionError(actionArg) };
+  }
+  if (nameArg !== null || keyArg !== null) {
+    return { mode: "error", result: errorContent("validation: whoami does not accept name or key") };
+  }
+  return { mode: "whoami" };
+};
+
+const parseRegisterArgs = (args: Record<string, unknown>): RegisterInput => {
+  const actionArg: string | null = extractNonEmptyString(args.action);
   const nameArg: string | null = extractNonEmptyString(args.name);
   const keyArg: string | null = extractNonEmptyString(args.key);
 
+  if (actionArg !== null) {
+    return parseActionArg(actionArg, nameArg, keyArg);
+  }
   if (nameArg !== null && keyArg !== null) {
     return { mode: "error", result: errorContent("validation: pass name OR key, not both") };
   }
@@ -145,25 +178,29 @@ const parseRegisterArgs = (
   return { mode: "error", result: errorContent("missing_parameter: name or key required") };
 };
 
+const noSession: SessionGetter = (): null => null;
+
 /** Create register tool handler. */
 export const createRegisterHandler = (
   db: TooManyCooksDb,
   emitter: NotificationEmitter,
   logger: Logger,
-  setSession: SessionSetter
+  setSession: SessionSetter,
+  getSession: SessionGetter = noSession,
 ): ToolCallback => {
   return async (args: Record<string, unknown>): Promise<CallToolResult> => {
-    const parsed: RegisterInputError | RegisterInputNew | RegisterInputReconnect = parseRegisterArgs(args);
-
+    const parsed: RegisterInput = parseRegisterArgs(args);
     if (parsed.mode === "error") {
       return parsed.result;
     }
+    if (parsed.mode === "whoami") {
+      return handleWhoami(getSession);
+    }
     if (parsed.mode === "reconnect") {
       const log: Logger = logger.child({ tool: "register", mode: "reconnect" });
-      return await handleReconnect(db, emitter, log, setSession, parsed.keyArg);
+      return await handleReconnect(db, emitter, log, getSession, setSession, parsed.keyArg);
     }
-
     const log: Logger = logger.child({ tool: "register", agentName: parsed.nameArg });
-    return await handleFirstRegistration(db, emitter, log, setSession, parsed.nameArg);
+    return await handleFirstRegistration(db, emitter, log, getSession, setSession, parsed.nameArg);
   };
 };
