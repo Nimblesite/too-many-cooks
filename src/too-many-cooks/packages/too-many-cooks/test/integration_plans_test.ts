@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert";
 
 import { assertNonNullish } from "./support/assertions.js";
-import { getRecordArrayField, getRecordField } from "./support/json.js";
+import { getRecordField } from "./support/json.js";
 import {
   type Agent,
   bindIntegrationSuite,
@@ -13,7 +13,6 @@ import {
   callToolArrayField,
   registerAgents,
   registerSingleAgent,
-  statusJson,
 } from "./support/integration_server.js";
 
 const TEST_PORT = 4058;
@@ -41,9 +40,9 @@ describe("Too Many Cooks MCP Server Integration", () => {
     });
   };
 
-  /** The single plan the server reports, asserted to exist. */
+  /** The single plan the server reports via `plan list`, asserted to exist ([STATUS-SCOPED]). */
   const solePlan = async (client: ReturnType<typeof suite.client>) => {
-    const plans = getRecordArrayField(await statusJson(client), "plans");
+    const plans = await callToolArrayField(client, PLAN_TOOL, "list", "plans");
     assert.strictEqual(plans.length, 1, "MUST have exactly 1 plan");
     return assertNonNullish(plans[0], "the single plan");
   };
@@ -85,7 +84,7 @@ describe("Too Many Cooks MCP Server Integration", () => {
     }
 
     // CRITICAL: Should have exactly 3 plans (one per agent), NOT 9
-    const plans = getRecordArrayField(await statusJson(client), "plans");
+    const plans = await callToolArrayField(client, PLAN_TOOL, "list", "plans");
     assert.strictEqual(
       plans.length,
       AGENT_COUNT,

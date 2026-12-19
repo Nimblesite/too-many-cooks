@@ -102,6 +102,13 @@ const expectStreamEvent = async (
   );
 };
 
+/** Registers a third agent on its own MCP session ([SESSION-IDENTITY-BIND]). */
+const registerThirdAgent = async (): Promise<void> => {
+  const third = newClient();
+  await third.initSession();
+  await third.callTool("register", { name: AGENT_3_NAME });
+};
+
 /** Fresh clients + pair registration + open stream + trigger + expect event. */
 const withStreamEvent = async (
   expected: string,
@@ -144,9 +151,9 @@ describe("agent_streaming_e2e_test", () => {
   });
 
   it("agent receives agent_registered notification via stream", async () => {
-    await withStreamEvent(EVENT_AGENT_REGISTERED, async ({ sender }) => {
-      // Register a third agent — agent2 should get notified
-      await sender.callTool("register", { name: AGENT_3_NAME });
+    await withStreamEvent(EVENT_AGENT_REGISTERED, async () => {
+      // Register a third agent on its own session — agent2 should get notified
+      await registerThirdAgent();
     });
   });
 
@@ -191,8 +198,8 @@ describe("agent_streaming_e2e_test", () => {
 
     const stream = await connectAgentEventsStream(BASE_URL, clients.listener.getSessionId());
 
-    // Register agent3 to trigger a notification
-    await clients.sender.callTool("register", { name: AGENT_3_NAME });
+    // Register agent3 on its own session to trigger a notification
+    await registerThirdAgent();
 
     const eventJson = await firstStreamEventJson(stream, DEFAULT_EVENT_TIMEOUT_MS);
 

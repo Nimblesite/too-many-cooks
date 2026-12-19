@@ -42,11 +42,19 @@ const BASE_URL = `http://localhost:${TEST_PORT}`;
 const DIRECT_CLIENT_NAME = 'streaming-test-direct';
 
 suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
-  let directSession: string;
+  let agent1Session = '';
+  let agent2Session = '';
+
+  /** Open a new direct MCP session and register an agent on it ([SESSION-IDENTITY-BIND]). */
+  async function registerDirect(name: string): Promise<{ readonly sessionId: string; readonly key: string }> {
+    const sessionId = await initDirectMcpSession(BASE_URL, MCP_ENDPOINT, DIRECT_CLIENT_NAME);
+    const result = await directToolCall(BASE_URL, sessionId, 'register', { name });
+    return { key: extractKeyFromResult(result), sessionId };
+  }
 
   /** Update the plan of a directly-registered agent over raw HTTP. */
-  async function updatePlanDirect(agentKey: string, agentName: string, currentTask: string, goal: string): Promise<void> {
-    await directToolCall(BASE_URL, directSession, 'plan', {
+  async function updatePlanDirect(sessionId: string, agentKey: string, agentName: string, currentTask: string, goal: string): Promise<void> {
+    await directToolCall(BASE_URL, sessionId, 'plan', {
       action: 'update',
       agent_key: agentKey,
       agent_name: agentName,
@@ -56,8 +64,8 @@ suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
   }
 
   /** Send a message from a directly-registered agent over raw HTTP. */
-  async function sendMessageDirect(agentKey: string, agentName: string, content: string, toAgent: string): Promise<void> {
-    await directToolCall(BASE_URL, directSession, 'message', {
+  async function sendMessageDirect(sessionId: string, agentKey: string, agentName: string, content: string, toAgent: string): Promise<void> {
+    await directToolCall(BASE_URL, sessionId, 'message', {
       action: 'send',
       agent_key: agentKey,
       agent_name: agentName,
@@ -67,12 +75,13 @@ suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
   }
 
   async function acquireLockDirect(
+    sessionId: string,
     agentKey: string,
     agentName: string,
     filePath: string,
     reason: string,
   ): Promise<void> {
-    await directToolCall(BASE_URL, directSession, 'lock', {
+    await directToolCall(BASE_URL, sessionId, 'lock', {
       action: 'acquire',
       agent_key: agentKey,
       agent_name: agentName,
@@ -94,7 +103,6 @@ suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
       () => getTestAPI().getAgentCount() === 0,
       'Store to clear after reset',
     );
-    directSession = await initDirectMcpSession(BASE_URL, MCP_ENDPOINT, DIRECT_CLIENT_NAME);
   });
 
   suiteTeardown(async () => {
@@ -106,8 +114,9 @@ suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
   // =========================================================================
 
   test('STREAM: Register agent via direct HTTP → agent APPEARS in tree WITHOUT refreshStatus', async () => {
-    const result = await directToolCall(BASE_URL, directSession, 'register', { name: agent1Name });
-    agent1Key = extractKeyFromResult(result);
+    const reg = await registerDirect(agent1Name);
+    agent1Session = reg.sessionId;
+    agent1Key = reg.key;
     assertOk(agent1Key.length > 0, 'Should return agent key');
 
     // DO NOT call refreshStatus. The event stream MUST push this.
@@ -119,8 +128,9 @@ suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
   });
 
   test('STREAM: Register second agent via direct HTTP → both agents visible', async () => {
-    const result = await directToolCall(BASE_URL, directSession, 'register', { name: agent2Name });
-    agent2Key = extractKeyFromResult(result);
+    const reg = await registerDirect(agent2Name);
+    agent2Session = reg.sessionId;
+    agent2Key = reg.key;
 
     await waitForCondition(
       () => getTestAPI().getAgentsTreeSnapshot().length >= 2,
@@ -135,7 +145,7 @@ suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
   // =========================================================================
 
   test('STREAM: Acquire lock via direct HTTP → lock APPEARS in locks tree', async () => {
-    await acquireLockDirect(agent1Key, agent1Name, '/stream/test.ts', 'Streaming test');
+    await acquireLockDirect(agent1Session, agent1Key, agent1Name, '/stream/test.ts', 'Streaming test');
 
     const lockItem = getTestAPI().findLockInTree('/stream/test.ts');
     dumpTree('LOCKS after streamed acquire', getTestAPI().getLocksTreeSnapshot());
@@ -143,13 +153,13 @@ suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
   });
 
   test('STREAM: Acquire second lock → both locks visible in tree', async () => {
-    await acquireLockDirect(agent2Key, agent2Name, '/stream/utils.ts', 'Streaming test 2');
+    await acquireLockDirect(agent2Session, agent2Key, agent2Name, '/stream/utils.ts', 'Streaming test 2');
 
     assertLocksInTree(getTestAPI(), ['/stream/test.ts', '/stream/utils.ts'], true);
   });
 
   test('STREAM: Release lock via direct HTTP → lock DISAPPEARS from tree', async () => {
-    await directToolCall(BASE_URL, directSession, 'lock', {
+    await directToolCall(BASE_URL, agent1Session, 'lock', {
       action: 'release',
       agent_key: agent1Key,
       agent_name: agent1Name,
@@ -167,7 +177,7 @@ suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
   // =========================================================================
 
   test('STREAM: Update plan via direct HTTP → plan APPEARS in agent children', async () => {
-    await updatePlanDirect(agent1Key, agent1Name, 'Proving streaming works', 'Stream all the things');
+    await updatePlanDirect(agent1Session, agent1Key, agent1Name, 'Proving streaming works', 'Stream all the things');
 
     await waitForAgentChild(getTestAPI(), agent1Name, 'Stream all the things', 'Plan to appear in agent children via streaming');
 
@@ -179,7 +189,7 @@ suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
   // =========================================================================
 
   test('STREAM: Send message via direct HTTP → message APPEARS in messages tree', async () => {
-    await sendMessageDirect(agent1Key, agent1Name, 'Streamed message proof', agent2Name);
+    await sendMessageDirect(agent1Session, agent1Key, agent1Name, 'Streamed message proof', agent2Name);
 
     await waitForMessageInTree(getTestAPI(), 'Streamed message');
 
@@ -190,7 +200,7 @@ suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
   });
 
   test('STREAM: Broadcast message via direct HTTP → broadcast APPEARS in tree', async () => {
-    await sendMessageDirect(agent2Key, agent2Name, 'STREAM BROADCAST to all', '*');
+    await sendMessageDirect(agent2Session, agent2Key, agent2Name, 'STREAM BROADCAST to all', '*');
 
     await waitForMessageInTree(getTestAPI(), 'STREAM BROADCAST');
 
@@ -214,14 +224,10 @@ suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
     await api.connect();
     await waitForConnection();
 
-    // Re-init direct session after reconnect
-    directSession = await initDirectMcpSession(BASE_URL, MCP_ENDPOINT, DIRECT_CLIENT_NAME);
-
     // Register a new agent via direct HTTP after reconnect
     const reconnectAgent = `stream-reconnect-${Date.now()}`;
-    const result = await directToolCall(BASE_URL, directSession, 'register', { name: reconnectAgent });
-    const reconnectKey = extractKeyFromResult(result);
-    assertOk(reconnectKey.length > 0, 'Should get key after reconnect');
+    const reg = await registerDirect(reconnectAgent);
+    assertOk(reg.key.length > 0, 'Should get key after reconnect');
 
     // Agent MUST appear via streaming after reconnect
     await waitForAgentInTree(api, reconnectAgent);
@@ -233,25 +239,21 @@ suite('Streaming - MCP Server Pushes ALL Changes to VSIX', () => {
   // =========================================================================
 
   test('STREAM: Full round trip - register, lock, plan, message all stream to tree', async () => {
-    // Re-init direct session after reconnect
-    directSession = await initDirectMcpSession(BASE_URL, MCP_ENDPOINT, DIRECT_CLIENT_NAME);
-
     const roundTripAgent = `stream-roundtrip-${testId}`;
-    const rtResult = await directToolCall(BASE_URL, directSession, 'register', { name: roundTripAgent });
-    const rtKey = extractKeyFromResult(rtResult);
+    const { sessionId: rtSession, key: rtKey } = await registerDirect(roundTripAgent);
 
     // Wait for agent to appear via stream
     await waitForAgentInTree(getTestAPI(), roundTripAgent);
 
     // Acquire lock via stream
-    await acquireLockDirect(rtKey, roundTripAgent, '/stream/roundtrip.ts', 'Full round trip');
+    await acquireLockDirect(rtSession, rtKey, roundTripAgent, '/stream/roundtrip.ts', 'Full round trip');
 
     // Update plan via stream
-    await updatePlanDirect(rtKey, roundTripAgent, 'Round trip task', 'Round trip goal');
+    await updatePlanDirect(rtSession, rtKey, roundTripAgent, 'Round trip task', 'Round trip goal');
     await waitForAgentChild(getTestAPI(), roundTripAgent, 'Round trip goal', 'Round trip plan in tree');
 
     // Send message via stream
-    await sendMessageDirect(rtKey, roundTripAgent, 'Round trip message proof', '*');
+    await sendMessageDirect(rtSession, rtKey, roundTripAgent, 'Round trip message proof', '*');
     await waitForMessageInTree(getTestAPI(), 'Round trip message');
 
     // ALL operations verified at tree/DOM level via streaming

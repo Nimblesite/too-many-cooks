@@ -45,18 +45,15 @@ const BASE_URL = `http://localhost:${TEST_PORT}`;
 // The ONLY way the VSIX tree can update after directRegister() is via the admin event stream.
 const DIRECT_CLIENT_NAME = 'sign-in-refresh-test';
 
-async function initDirectSession(): Promise<string> {
-  return await initDirectMcpSession(BASE_URL, MCP_ENDPOINT, DIRECT_CLIENT_NAME);
-}
-
-async function directRegister(sessionId: string, agentName: string): Promise<string> {
+/** Open a fresh direct MCP session and register an external agent ([SESSION-IDENTITY-BIND]). */
+async function directRegister(agentName: string): Promise<string> {
+  const sessionId = await initDirectMcpSession(BASE_URL, MCP_ENDPOINT, DIRECT_CLIENT_NAME);
   const result = await directToolCall(BASE_URL, sessionId, 'register', { name: agentName });
   return extractKeyFromResult(result);
 }
 
 suite('BUG: VSIX tree does not update after SSE stream closes (no reconnect)', () => {
   const testId = Date.now();
-  let sessionId = '';
 
   suiteSetup(async () => {
     await ensureServerReady();
@@ -64,7 +61,6 @@ suite('BUG: VSIX tree does not update after SSE stream closes (no reconnect)', (
       () => getTestAPI().getAgentCount() === 0,
       'Store to clear after reset',
     );
-    sessionId = await initDirectSession();
   });
 
   suiteTeardown(async () => {
@@ -79,7 +75,7 @@ suite('BUG: VSIX tree does not update after SSE stream closes (no reconnect)', (
     const api = getTestAPI();
     const agentName = `baseline-${testId}`;
 
-    const key = await directRegister(sessionId, agentName);
+    const key = await directRegister(agentName);
     assertOk(key.length > 0, 'Registration must return a key');
 
     // SSE stream is alive — event MUST arrive and tree MUST update
@@ -105,7 +101,7 @@ suite('BUG: VSIX tree does not update after SSE stream closes (no reconnect)', (
     api.invalidateEventStream();
 
     const agentName = `signin-after-sse-death-${testId}`;
-    const key = await directRegister(sessionId, agentName);
+    const key = await directRegister(agentName);
     assertOk(key.length > 0, 'Registration must return a key from server');
 
     console.log(`[BUG TEST] ${agentName} registered. SSE stream is dead. Waiting for tree update...`);
