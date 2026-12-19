@@ -185,6 +185,28 @@ describe("AgentEventHub", () => {
     assertSessionsPreserved(hub, sessions);
   });
 
+  it("a push that fails on an active stream keeps every session (the agent may reconnect)", async () => {
+    const sessions: readonly SessionBinding[] = [
+      ["sess-live-a", "live-a"],
+      ["sess-live-b", "live-b"],
+    ];
+    const hub = hubWithSessions(sessions);
+    // Marked active, but the test servers have no transport: every send fails.
+    for (const [sessionId] of sessions) {
+      hub.activeStreamSessions.add(sessionId);
+    }
+    hub.pushEvent(EVENT_AGENT_REGISTERED, { agent_name: "new-agent" });
+    hub.pushToAgent(EVENT_MESSAGE_SENT, { content: "direct" }, "live-a");
+    hub.pushToAgent(EVENT_MESSAGE_SENT, { content: "all" }, BROADCAST_RECIPIENT);
+    await new Promise<void>((resolve: () => void): void => { setImmediate(resolve); });
+    await new Promise<void>((resolve: () => void): void => { setImmediate(resolve); });
+
+    assertSessionsPreserved(hub, sessions);
+    for (const [sessionId] of sessions) {
+      assert.ok(hub.activeStreamSessions.has(sessionId), `${sessionId} stream stays marked active`);
+    }
+  });
+
   it("pushToAgent targeted to specific agent preserves other sessions", () => {
     const sessions: readonly SessionBinding[] = [
       ["sess-target", "target-agent"],

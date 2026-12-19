@@ -8,7 +8,7 @@ import express, { type Express, type Request, type Response } from "express";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { TooManyCooksDb } from "./db-interface.js";
-import { EVENT_AGENT_TAGS_CHANGED } from "./notifications.js";
+import { EVENT_AGENT_TAGS_CHANGED, fireAndForget, makeEventData } from "./notifications.js";
 import { agentTagsChangedPayload, applyAgentTags } from "./tags.js";
 import { sweepExpiredLocks } from "./lock_expiry.js";
 import type { Result } from "./result.js";
@@ -107,19 +107,10 @@ export const createAdminEventHub = (): AdminEventHub => {
     console.error(
       `[TMC] [PUSH] ${event} -> ${String(servers.size)} server(s), ${String(transports.size)} transport(s)`
     );
-    const data: Record<string, unknown> = {
-      event,
-      timestamp: Date.now(),
-      payload,
-    };
-    const pushes: ReadonlyArray<Promise<void>> = [...servers.entries()].map(
-      async (entry: [string, McpServer]): Promise<void> => {
-        await sendToServer(entry, data, servers, transports);
-      }
-    );
-    Promise.all(pushes).catch((error: unknown): void => {
-      console.error(`[TMC] [PUSH] ${event} delivery failed: ${String(error)}`);
-    });
+    const data: Record<string, unknown> = makeEventData(event, payload);
+    for (const entry of servers.entries()) {
+      fireAndForget(sendToServer(entry, data, servers, transports));
+    }
   };
 
   return { transports, servers, pushEvent };
