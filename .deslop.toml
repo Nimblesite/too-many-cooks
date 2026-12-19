@@ -7,7 +7,7 @@
 # that duplicates generated code is still reported.
 
 [threshold]
-max_duplication_percent = 1.07
+max_duplication_percent = 1.04
 
 [defaults]
 report_hide = [
