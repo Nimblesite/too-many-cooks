@@ -7,7 +7,7 @@
       "threshold": 99.5
     },
     "too_many_cooks_vscode_extension": {
-      "threshold": 99
+      "threshold": 99.5
     },
     "website": {
       "threshold": 100
