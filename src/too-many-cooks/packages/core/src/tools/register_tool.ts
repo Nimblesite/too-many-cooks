@@ -183,9 +183,12 @@ const parseRegisterArgs = (args: Record<string, unknown>): RegisterInput => {
 
 const noSession: SessionGetter = (): null => null;
 
-/** [AGENT-TAGS] The tags asked for on this call, validated; null when omitted (tags unchanged). */
-const parseTagsArg = (args: Record<string, unknown>): Result<readonly string[] | null, DbError> =>
-  args.tags === undefined ? success(null) : normalizeTags(args.tags);
+/** [AGENT-TAGS] The tags asked for on this call, validated; null when omitted (tags unchanged).
+ * A lone value counts as one tag, as on /admin/set-tags. */
+const parseTagsArg = (args: Record<string, unknown>): Result<readonly string[] | null, DbError> => {
+  const { tags }: { tags?: unknown } = args;
+  return tags === undefined ? success(null) : normalizeTags(Array.isArray(tags) ? tags : [tags]);
+};
 
 /** [AGENT-TAGS] Set the bound agent's tags after a successful register/reconnect, then push the change. */
 const withTagsApplied = async (

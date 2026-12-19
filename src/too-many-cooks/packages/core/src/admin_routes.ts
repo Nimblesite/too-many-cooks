@@ -8,9 +8,9 @@ import express, { type Express, type Request, type Response } from "express";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { TooManyCooksDb } from "./db-interface.js";
-import { EVENT_AGENT_TAGS_CHANGED, EVENT_LOCK_EXPIRED } from "./notifications.js";
+import { EVENT_AGENT_TAGS_CHANGED } from "./notifications.js";
 import { agentTagsChangedPayload, applyAgentTags } from "./tags.js";
-import { lockExpiredPayload, sweepExpiredLocks } from "./lock_expiry.js";
+import { sweepExpiredLocks } from "./lock_expiry.js";
 import type { Result } from "./result.js";
 import { isRecord } from "./types.js";
 import { optionalString } from "./tools/tool_utils.js";
@@ -314,16 +314,11 @@ export const registerAdminRoutes = (
   app: Express,
   db: TooManyCooksDb,
   hub: AdminEventHub,
-  onLockExpired?: (lock: FileLock) => void,
+  onLockExpired: (lock: FileLock) => void,
   connected: ConnectedAgents = NO_CONNECTED_AGENTS,
 ): void => {
   app.use(express.json());
-  const emitExpired: (lock: FileLock) => void =
-    onLockExpired ??
-    ((lock: FileLock): void => {
-      hub.pushEvent(EVENT_LOCK_EXPIRED, lockExpiredPayload(lock));
-    });
-  registerStatusRoute(app, db, emitExpired, connected);
+  registerStatusRoute(app, db, onLockExpired, connected);
   registerDeleteLockRoute(app, db, hub);
   registerDeleteAgentRoute(app, db, hub);
   registerResetKeyRoute(app, db);

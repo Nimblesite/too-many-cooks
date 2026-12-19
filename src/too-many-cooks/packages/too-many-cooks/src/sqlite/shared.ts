@@ -70,10 +70,6 @@ export const noOpLogger = (): Logger => createLoggerWithContext(createLoggingCon
 /** Generate a fresh message ID. */
 export const newMessageId = (): string => generateKey().substring(0, MESSAGE_ID_LENGTH);
 
-/** SQLite-specific retryable errors. */
-export const isSqliteRetryable = (err: string): boolean =>
-  err.includes("disk I/O error") || err.includes("database is locked") || err.includes("SQLITE_BUSY");
-
 /** Run `op`, converting thrown SQLite errors into ERR_DATABASE results. */
 export const attempt = <T>(op: () => Result<T, DbError>): Result<T, DbError> => {
   try {

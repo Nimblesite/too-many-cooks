@@ -14,13 +14,10 @@ import { databaseOptions } from "./sea.js";
 import {
   type Logger,
   type Result,
-  type RetryPolicy,
   type TooManyCooksDataConfig,
   type TooManyCooksDb,
-  defaultRetryPolicy,
   error,
   success,
-  withRetry,
 } from "too-many-cooks-core";
 
 import { createAdminOps } from "./sqlite/admin.js";
@@ -29,32 +26,19 @@ import { createLockOps } from "./sqlite/locks.js";
 import { createMessageOps } from "./sqlite/messages.js";
 import { createPlanOps } from "./sqlite/plans.js";
 import { createTagOps } from "./sqlite/tags.js";
-import { isSqliteRetryable, noOpLogger, seedBroadcastSentinel } from "./sqlite/shared.js";
+import { noOpLogger, seedBroadcastSentinel } from "./sqlite/shared.js";
 
 /** Enable foreign-key enforcement on every connection. */
 const PRAGMA_FOREIGN_KEYS: string = "foreign_keys = ON";
 
-/** Create database instance with retry policy. */
-export const createDb: (
-  config: TooManyCooksDataConfig,
-  logger?: Logger,
-  retryPolicy?: RetryPolicy
-) => Result<TooManyCooksDb, string> = (
-  config: TooManyCooksDataConfig,
-  logger?: Logger,
-  retryPolicy: RetryPolicy = defaultRetryPolicy
-): Result<TooManyCooksDb, string> => {
+/**
+ * [ARCH-BEHAVIORS] Open (creating and migrating) the database. A locked DB is waited out by
+ * SQLite's busy timeout; one that will not open or migrate is deleted and recreated once.
+ */
+export const createDb = (config: TooManyCooksDataConfig, logger?: Logger): Result<TooManyCooksDb, string> => {
   const log: Logger = logger?.child({ component: "db" }) ?? noOpLogger();
   log.info(`Opening database at ${config.dbPath}`);
-
-  return withRetry(
-    retryPolicy,
-    isSqliteRetryable,
-    () => tryCreateDb(config, log),
-    (attempt: number, err: string, delayMs: number): void => {
-      log.warn(`Attempt ${String(attempt)} failed (retryable): ${err}. Retrying in ${String(delayMs)}ms...`);
-    }
-  );
+  return tryCreateDb(config, log);
 };
 
 /** [DB-MIGRATE] Apply the DataProvider schema and open the DB. */

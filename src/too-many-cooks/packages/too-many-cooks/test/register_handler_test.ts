@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert";
-import type { SessionIdentity } from "too-many-cooks-core";
+import { ERR_VALIDATION, type SessionIdentity } from "too-many-cooks-core";
 import { bindTestDb, registerAgent } from "./support/db_fixture.js";
 import {
   createSessionCapture,
@@ -11,6 +11,13 @@ import {
 } from "./support/handlers.js";
 
 const TEST_DB_PATH = ".test_register_handler.db";
+const MAX_NAME_LENGTH = 50;
+/** [TOOL-REGISTER] Names the DB refuses, with the reason each must report. */
+const REFUSED_NAMES: ReadonlyArray<{ readonly name: string; readonly reason: string }> = [
+  { name: "*", reason: "reserved for broadcasts" },
+  { name: "#team", reason: "reserved for tags" },
+  { name: "x".repeat(MAX_NAME_LENGTH + 1), reason: "1-50 chars" },
+];
 
 /** Session setter that never records (for negative-path tests). */
 const noopSetSession = (): void => { /* noop */ };
@@ -85,6 +92,42 @@ describe("register handler", () => {
     const { parsed, session } = await registerByName("duplicate-agent");
     assert.strictEqual(parsed.agent_name, "duplicate-agent");
     assert.notStrictEqual(session, null);
+  });
+
+  it("refuses reserved and over-long names: no session bound, no agent created", async () => {
+    for (const { name, reason } of REFUSED_NAMES) {
+      const capture = createSessionCapture();
+      const result = await registerHandlerFor(testDb.db(), capture.setSession)({ name }, {});
+      assert.strictEqual(result.isError, true, name);
+      const parsed = parseToolJson(result);
+      assert.strictEqual(parsed.code, ERR_VALIDATION, name);
+      assert.ok(typeof parsed.message === "string" && parsed.message.includes(reason), `${name}: ${String(parsed.message)}`);
+      assert.strictEqual(capture.session(), null, `${name} binds no session`);
+    }
+    const agents = await testDb.db().listAgents();
+    assert.ok(agents.ok);
+    const names = agents.value.map((agent) => agent.agentName);
+    for (const { name } of REFUSED_NAMES) {
+      assert.ok(!names.includes(name), `${name} was not created`);
+    }
+    const exact = await registerByName("y".repeat(MAX_NAME_LENGTH));
+    assert.strictEqual(exact.parsed.agent_name, "y".repeat(MAX_NAME_LENGTH), "50 chars is the limit, inclusive");
+  });
+
+  it("[AGENT-TAGS] a lone tag value counts as one tag; a bad one refuses the call", async () => {
+    const capture = createSessionCapture();
+    const handler = registerHandlerFor(testDb.db(), capture.setSession);
+    assert.strictEqual((await handler({ name: "lone-tag", tags: "UI" }, {})).isError, false);
+    const listed = await testDb.db().listAgents();
+    assert.ok(listed.ok);
+    assert.deepStrictEqual(listed.value.find((agent) => agent.agentName === "lone-tag")?.tags, ["ui"], "a string is one tag, lowercased");
+    for (const tags of [7, "has space", ["ok", "bad!"]]) {
+      const refused = await registerHandlerFor(testDb.db(), noopSetSession)({ name: "bad-tags", tags }, {});
+      assert.strictEqual(refused.isError, true, JSON.stringify(tags));
+      assert.match(String(parseToolJson(refused).message), /invalid tag/u);
+    }
+    const agents = await testDb.db().listAgents();
+    assert.ok(agents.ok && !agents.value.some((agent) => agent.agentName === "bad-tags"), "invalid tags register nobody");
   });
 
   it("rejects unknown action on register", async () => {

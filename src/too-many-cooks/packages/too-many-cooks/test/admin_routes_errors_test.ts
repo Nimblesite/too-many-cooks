@@ -49,13 +49,16 @@ const wrapWithDbFailures = (base: TooManyCooksDb): TooManyCooksDb => ({
   listPlans: async () => await dbFailure(),
 });
 
+/** These suites never expire a lock; the admin routes still require a handler. */
+const ignoreExpiredLock = (): void => { /* no lock expires here */ };
+
 /** Start an ephemeral HTTP server hosting admin routes over `db`. */
 const startAdminApp = async (
   db: TooManyCooksDb,
 ): Promise<{ readonly baseUrl: string; readonly close: () => Promise<void> }> => {
   const app = express();
   const hub = createAdminEventHub();
-  registerAdminRoutes(app, db, hub);
+  registerAdminRoutes(app, db, hub, ignoreExpiredLock);
   const server: Server = await new Promise<Server>((resolve: (s: Server) => void): void => {
     const listening = app.listen(0, (): void => { resolve(listening); });
   });

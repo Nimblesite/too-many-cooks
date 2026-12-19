@@ -62,7 +62,7 @@ Each links to its section: `[TOOL-REGISTER]`, `[TOOL-LOCK]`, `[TOOL-MESSAGE]`, `
 1. **Session auth**: Register (name only) or reconnect (key only) per connection, session identity used for all subsequent calls
 2. **Lock expiry**: Any agent can force_release expired locks
 3. **Optimistic concurrency**: Version column on locks prevents races
-4. **Retry policy**: up to 3 immediate attempts for retryable SQLite errors (`withRetry`, `defaultRetryPolicy`). SQLite is synchronous, so no delay is slept; the computed delay is only reported to `onRetry`
+4. **Opening the DB** (`createDb`): SQLite's busy timeout (better-sqlite3's 5 s default) waits out a locked database. A database that will not open or migrate is deleted and recreated once (`[DB-MIGRATE]`, no legacy DBs). There is no retry loop
 5. **Broadcast messages**: Use `*` as to_agent
 6. **Real-time events**: Server pushes notifications to all connected agents and the VSIX via Streamable HTTP — no polling
 
