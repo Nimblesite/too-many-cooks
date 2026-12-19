@@ -27,8 +27,6 @@ A direct message is **private** by default: only `agent-beta` can read it. No ot
 
 ## Message a tag
 
-> 🚧 Tags are not released yet; they ship in the next version.
-
 ```json
 { "action": "send", "to_agent": "#backend", "content": "API schema changed, rebase before editing routes" }
 ```

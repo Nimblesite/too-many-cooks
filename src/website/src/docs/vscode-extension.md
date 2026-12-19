@@ -43,6 +43,6 @@ Updates are pushed, never polled. From the extension you can also force-release 
 
 - **Prune Inactive** (the history icon on the Agents and Messages views): pick an idle window (1 hour, 6 hours, 1 day or 1 week). Each choice shows how many agents and messages it would remove. Confirm, and they're gone. No typing.
 - **Delete All Agents** clears every agent, along with its locks, plans and messages.
-- 🚧 **Edit Tags…** (right-click an agent): type the agent's tags in one box, separated by spaces or commas. Tag messages go to agents by these tags.
+- **Edit Tags…** (right-click an agent): type the agent's tags in one box, separated by spaces or commas. Tag messages go to agents by these tags.
 - **Reset Agent Key** (right-click an agent) gives an agent that lost its key a new one, already copied to your clipboard. The old key stops working.
 - **Right-click to copy**: agent names, message text, sender or recipient, and a lock's file path, file name or holder. Select several rows to copy them all at once.
