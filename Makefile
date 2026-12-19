@@ -153,9 +153,8 @@ _coverage_check:
 	  THRESHOLD=$$(jq -r --arg n "$$name" '.projects[$$n].threshold // .default_threshold' "$(COVERAGE_THRESHOLDS_FILE)"); \
 	  if [ ! -f "$$summary" ]; then echo "FAIL: $$summary missing — coverage was not computed for $$name"; exit 1; fi; \
 	  PCT=$$(jq -r '.total.lines.pct' "$$summary"); \
-	  PCT_INT=$$(awk "BEGIN{printf \"%d\", $$PCT}"); \
 	  echo "$$name line coverage: $${PCT}% (threshold: $${THRESHOLD}%)"; \
-	  if [ "$$PCT_INT" -lt "$${THRESHOLD}" ]; then echo "FAIL: $$name $${PCT}% < $${THRESHOLD}%"; exit 1; fi; \
+	  if awk -v pct="$$PCT" -v min="$$THRESHOLD" 'BEGIN { exit (pct + 0 >= min + 0) }'; then echo "FAIL: $$name $${PCT}% < $${THRESHOLD}%"; exit 1; fi; \
 	done; \
 	echo "OK: coverage thresholds satisfied"
 
