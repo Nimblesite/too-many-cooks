@@ -4,12 +4,11 @@ import * as vscode from 'vscode';
 import { AGENT_SORTS, type TreeSorts, sortOption } from './treeSort';
 import type { AgentDetails, FileLock, Message } from '../../state/types';
 import { AgentTreeItem } from './agentTreeItem';
-import type { LockTiming } from './lockTiming';
 import { MessageTreeItem } from './messageTreeItem';
 import type { StoreManager } from '../../services/storeManager';
 import { StoreTreeProviderBase } from './storeTreeProviderBase';
 import { createMessageItems } from './messagesTreeProvider';
-import { getLockTiming } from './lockTiming';
+import { getLockExpiresIn } from './lockTiming';
 import { selectAgentDetails } from '../../state/selectors';
 
 /** Agents view rows: agent tree items plus message rows under each agent's Messages node. */
@@ -118,14 +117,8 @@ function appendLocksTooltip(md: vscode.MarkdownString, detail: Readonly<AgentDet
   }
   md.appendMarkdown('---\n\n');
   md.appendMarkdown(`**Locks (${String(detail.locks.length)}):**\n`);
-  const now: number = Date.now();
   for (const lock of detail.locks) {
-    const expired: boolean = lock.expiresAt <= now;
-    let status: string = 'active';
-    if (expired) {
-      status = 'EXPIRED';
-    }
-    md.appendMarkdown(`- \`${lock.filePath}\` (${status})\n`);
+    md.appendMarkdown(`- \`${lock.filePath}\` (active)\n`);
   }
 }
 
@@ -179,7 +172,7 @@ function createLockChild(
   agentName: string,
   now: number,
 ): AgentTreeItem {
-  const { expired, expiresIn }: LockTiming = getLockTiming(lock, now);
+  const expiresIn: number = getLockExpiresIn(lock, now);
   const item: AgentTreeItem = new AgentTreeItem({
     agentName,
     collapsibleState: vscode.TreeItemCollapsibleState.None,
@@ -187,13 +180,9 @@ function createLockChild(
     itemType: 'lock',
     label: lock.filePath,
   });
-  if (expired) {
-    item.description = 'EXPIRED';
-  } else if (lock.reason === null) {
-    item.description = `${String(expiresIn)}s`;
-  } else {
-    item.description = `${String(expiresIn)}s (${lock.reason})`;
-  }
+  item.description = lock.reason === null
+    ? `${String(expiresIn)}s`
+    : `${String(expiresIn)}s (${lock.reason})`;
   item.iconPath = new vscode.ThemeIcon('lock');
   item.contextValue = 'lock';
   return item;

@@ -12,7 +12,7 @@ Every tree view renders in a **defined, deterministic order** — never raw inse
 |------|--------------|-----------------------|-------------|
 | Agents | **`lastActive` descending** (most recently active first) | name, lock count, message count | `agentName` ascending |
 | Messages | **`createdAt` descending** (newest first) | oldest first, unread first, sender, recipient | `id` |
-| Locks / files | **`expiresAt` ascending** (soonest to expire first) | file path, holder (Active and Expired stay separate sections) | `filePath` ascending |
+| Locks / files | **`expiresAt` ascending** (soonest to expire first) | file path, holder (expired locks are auto-removed by `[LOCK-EXPIRE]`) | `filePath` ascending |
 
 Sort comparators are shared across providers (no per-view duplication) in `src/too_many_cooks_vscode_extension/src/ui/tree/treeSort.ts`. The `Sort…` title-bar commands (`tooManyCooks.sortAgents`, `sortMessages`, `sortLocks`) open a quick pick with the current order checked; a key argument applies it directly and an unknown key changes nothing. The choice is stored in workspace state, so it survives reactive refreshes (`[VSIX behavior]`) and reloads. An agent's Messages node always lists newest first.
 

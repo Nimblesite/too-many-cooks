@@ -10,7 +10,6 @@ import {
   selectAgents,
   selectActiveLocks,
   selectConnectionStatus,
-  selectExpiredLocks,
   selectLockCount,
   selectLocks,
   selectMessageCount,
@@ -90,24 +89,12 @@ describe('count selectors', () => {
   });
 });
 
-/** Each lock-filtering selector with the single path it must keep. */
-const LOCK_FILTER_CASES: readonly {
-  readonly expectedPath: string;
-  readonly name: string;
-  readonly select: (state: AppState) => readonly FileLock[];
-}[] = [
-  { expectedPath: '/active.ts', name: 'selectActiveLocks filters to non-expired', select: selectActiveLocks },
-  { expectedPath: '/expired.ts', name: 'selectExpiredLocks filters to expired', select: selectExpiredLocks },
-];
-
 describe('lock filtering selectors', () => {
-  for (const lockCase of LOCK_FILTER_CASES) {
-    it(lockCase.name, () => {
-      const selected: readonly FileLock[] = lockCase.select(makeState({ locks: [ACTIVE_LOCK, EXPIRED_LOCK] }));
-      assert.strictEqual(selected.length, 1);
-      assert.strictEqual(selected[0]?.filePath, lockCase.expectedPath);
-    });
-  }
+  it('selectActiveLocks filters to non-expired locks only', () => {
+    const selected: readonly FileLock[] = selectActiveLocks(makeState({ locks: [ACTIVE_LOCK, EXPIRED_LOCK] }));
+    assert.strictEqual(selected.length, 1);
+    assert.strictEqual(selected[0]?.filePath, '/active.ts');
+  });
 });
 
 /** Expected derived details for one agent in the selection fixture. */

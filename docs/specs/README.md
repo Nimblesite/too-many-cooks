@@ -40,6 +40,7 @@ Work still to do lives in the [plans index](../plans/README.md).
 | `[CONN-LOCAL-SPAWN]` | [vsix/connection.md](vsix/connection.md) |
 | `[EVENTS-NO-POLL]` | [server/events.md](server/events.md) |
 | `[EVENTS-PUSH]` | [server/events.md](server/events.md) |
+| `[LOCK-EXPIRE]` | [tools/lock.md](tools/lock.md) |
 | `[MCP-TOOL-LIMITS]` | [tools/messages.md](tools/messages.md) |
 | `[MSG-AUTO-READ]` | [tools/messages.md](tools/messages.md) |
 | `[MSG-PRIVACY]` | [tools/messages.md](tools/messages.md) |

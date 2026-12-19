@@ -64,13 +64,6 @@ export function selectActiveLocks(state: Readonly<AppState>): readonly FileLock[
   });
 }
 
-export function selectExpiredLocks(state: Readonly<AppState>): readonly FileLock[] {
-  const now: number = Date.now();
-  return state.locks.filter((lock: FileLock): boolean => {
-    return lock.expiresAt <= now;
-  });
-}
-
 export function selectAgentDetails(state: Readonly<AppState>): AgentDetails[] {
   return state.agents.map((agent: AgentIdentity): AgentDetails => {
     return {

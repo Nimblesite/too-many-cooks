@@ -1,93 +1,55 @@
-// TreeDataProvider for file locks view.
+// TreeDataProvider for file locks view. [LOCK-EXPIRE]
 
 import * as vscode from 'vscode';
-import type { AppState, FileLock } from '../../state/types';
 import { LOCK_SORTS, type TreeSorts, sortOption } from './treeSort';
-import { selectActiveLocks, selectExpiredLocks } from '../../state/selectors';
-import type { LockTiming } from './lockTiming';
+import type { FileLock } from '../../state/types';
 import { LockTreeItem } from './lockTreeItem';
 import type { StoreManager } from '../../services/storeManager';
 import { StoreTreeProviderBase } from './storeTreeProviderBase';
-import { getLockTiming } from './lockTiming';
+import { getLockExpiresIn } from './lockTiming';
+import { selectActiveLocks } from '../../state/selectors';
 
-/** One top-level lock category: label, expanded state and its selector. */
-interface LockSection {
-  readonly collapsibleState: vscode.TreeItemCollapsibleState;
-  readonly label: string;
-  readonly select: (state: Readonly<AppState>) => readonly FileLock[];
-}
-
-const SECTION_ACTIVE: LockSection = {
-  collapsibleState: vscode.TreeItemCollapsibleState.Expanded,
-  label: 'Active',
-  select: selectActiveLocks,
-};
-
-const SECTION_EXPIRED: LockSection = {
-  collapsibleState: vscode.TreeItemCollapsibleState.Collapsed,
-  label: 'Expired',
-  select: selectExpiredLocks,
-};
-
-const LOCK_SECTIONS: readonly LockSection[] = [SECTION_ACTIVE, SECTION_EXPIRED];
+const ACTIVE_SECTION_LABEL: string = 'Active';
 
 export class LocksTreeProvider extends StoreTreeProviderBase<LockTreeItem> {
   public constructor(storeManager: Readonly<StoreManager>, private readonly sorts: TreeSorts) {
     super(storeManager);
   }
 
- 
   public getChildren(element?: LockTreeItem): LockTreeItem[] {
     if (typeof element === 'undefined') {
       return this.getRootItems();
     }
 
     if (element.isCategory) {
-      return this.getCategoryChildren(element);
+      return this.getCategoryChildren();
     }
 
     return [];
   }
 
   private getRootItems(): LockTreeItem[] {
-    const { state }: Readonly<StoreManager> = this.storeManager;
-    const items: LockTreeItem[] = [];
-
-    for (const section of LOCK_SECTIONS) {
-      const locks: readonly FileLock[] = section.select(state);
-      if (locks.length > 0) {
-        items.push(createCategoryItem(
-          `${section.label} (${String(locks.length)})`,
-          section.collapsibleState,
-        ));
-      }
-    }
-
-    if (items.length === 0) {
-      items.push(new LockTreeItem({
+    const locks: readonly FileLock[] = selectActiveLocks(this.storeManager.state);
+    if (locks.length === 0) {
+      return [new LockTreeItem({
         collapsibleState: vscode.TreeItemCollapsibleState.None,
         isCategory: false,
         label: 'No locks',
         lock: null,
-      }));
+      })];
     }
-
-    return items;
+    return [createCategoryItem(
+      `${ACTIVE_SECTION_LABEL} (${String(locks.length)})`,
+      vscode.TreeItemCollapsibleState.Expanded,
+    )];
   }
 
-   
-  private getCategoryChildren(element: LockTreeItem): LockTreeItem[] {
-    const rawLabel: vscode.TreeItemLabel | string | undefined = element.label;
-    const label: string = typeof rawLabel === 'string' ? rawLabel : '';
-    const section: LockSection = label.startsWith(SECTION_ACTIVE.label)
-      ? SECTION_ACTIVE
-      : SECTION_EXPIRED;
-    const { state }: Readonly<StoreManager> = this.storeManager;
+  private getCategoryChildren(): LockTreeItem[] {
     const now: number = Date.now();
-
-    return [...section.select(state)].sort(sortOption(LOCK_SORTS, this.sorts.get('locks')).compare).map((lock: Readonly<FileLock>): LockTreeItem => {
-      return createLockItem(lock, now);
-    });
+    const locks: readonly FileLock[] = selectActiveLocks(this.storeManager.state);
+    return [...locks]
+      .sort(sortOption(LOCK_SORTS, this.sorts.get('locks')).compare)
+      .map((lock: Readonly<FileLock>): LockTreeItem => { return createLockItem(lock, now); });
   }
 }
 
@@ -107,21 +69,14 @@ function createCategoryItem(
 }
 
 function createLockItem(lock: Readonly<FileLock>, now: number): LockTreeItem {
-  const { expired, expiresIn }: LockTiming = getLockTiming(lock, now);
-  let desc: string;
-  if (expired) {
-    desc = `${lock.agentName} - EXPIRED`;
-  } else {
-    desc = `${lock.agentName} - ${String(expiresIn)}s`;
-  }
-
+  const expiresIn: number = getLockExpiresIn(lock, now);
   const item: LockTreeItem = new LockTreeItem({
     collapsibleState: vscode.TreeItemCollapsibleState.None,
     isCategory: false,
     label: lock.filePath,
     lock,
   });
-  item.description = desc;
+  item.description = `${lock.agentName} - ${String(expiresIn)}s`;
   item.contextValue = 'lock';
   item.tooltip = createLockTooltip(lock);
   item.command = {
@@ -129,27 +84,17 @@ function createLockItem(lock: Readonly<FileLock>, now: number): LockTreeItem {
     command: 'vscode.open',
     title: 'Open File',
   };
-
-  if (expired) {
-    item.iconPath = new vscode.ThemeIcon('warning', new vscode.ThemeColor('errorForeground'));
-  } else {
-    item.iconPath = new vscode.ThemeIcon('lock');
-  }
-
+  item.iconPath = new vscode.ThemeIcon('lock');
   return item;
 }
 
 function createLockTooltip(lock: Readonly<FileLock>): vscode.MarkdownString {
-  const { expired, expiresIn }: LockTiming = getLockTiming(lock, Date.now());
+  const expiresIn: number = getLockExpiresIn(lock, Date.now());
   const md: vscode.MarkdownString = new vscode.MarkdownString();
   md.appendMarkdown(`**${lock.filePath}**\n\n`);
   md.appendMarkdown(`- **Agent:** ${lock.agentName}\n`);
-  if (expired) {
-    md.appendMarkdown('- **Status:** **EXPIRED**\n');
-  } else {
-    md.appendMarkdown('- **Status:** Active\n');
-    md.appendMarkdown(`- **Expires in:** ${String(expiresIn)}s\n`);
-  }
+  md.appendMarkdown('- **Status:** Active\n');
+  md.appendMarkdown(`- **Expires in:** ${String(expiresIn)}s\n`);
   if (lock.reason !== null) {
     md.appendMarkdown(`- **Reason:** ${lock.reason}\n`);
   }

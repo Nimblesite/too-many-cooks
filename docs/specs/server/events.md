@@ -17,6 +17,7 @@ When ANY of the following happen, the server IMMEDIATELY pushes an MCP `notifica
 | `lock_acquired` | Any agent acquires a file lock | Agents must know which files are locked before editing |
 | `lock_released` | Any agent releases a file lock | Agents must know when files become available |
 | `lock_renewed` | Any agent renews a lock | Agents must know lock state changes |
+| `lock_expired` | Server expires a lock whose TTL elapsed (`[LOCK-EXPIRE]`) | Agents and VSIX drop stale locks without polling or `force_release` |
 | `plan_updated` | Any agent updates their plan | Agents must coordinate work |
 
 ### How it works (implementation)

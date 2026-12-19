@@ -84,7 +84,6 @@ function getItemStyles(): string {
       margin-left: 8px;
     }
     .badge-active { background: var(--vscode-testing-iconPassed); color: white; }
-    .badge-expired { background: var(--vscode-testing-iconFailed); color: white; }
     .empty { color: var(--vscode-descriptionForeground); font-style: italic; }
   </style>`;
 }
@@ -179,19 +178,16 @@ function getRenderLocksScript(): string {
   return `
     function renderLocks() {
       const el = document.getElementById('locksList');
-      const now = Date.now();
       el.innerHTML = state.locks.length === 0
         ? '<li class="empty">No active locks</li>'
-        : state.locks.map(l => {
-          const expired = l.expiresAt < now;
-          return '<li class="list-item">' +
+        : state.locks.map(l =>
+          '<li class="list-item">' +
             '<div class="list-item-header">' + escapeHtml(l.filePath) +
-            '<span class="badge ' + (expired ? 'badge-expired' : 'badge-active') + '">' +
-            (expired ? 'EXPIRED' : 'ACTIVE') + '</span></div>' +
+            '<span class="badge badge-active">ACTIVE</span></div>' +
             '<div class="list-item-detail">Held by: ' + escapeHtml(l.agentName) +
             (l.reason ? ' - ' + escapeHtml(l.reason) : '') +
-            '</div></li>';
-        }).join('');
+            '</div></li>'
+        ).join('');
     }
   `;
 }

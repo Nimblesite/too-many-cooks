@@ -17,7 +17,7 @@ eleventyNavigation:
 | `acquire` | 锁定文件路径 |
 | `release` | 释放你的锁定 |
 | `renew` | 延长锁定过期时间 |
-| `force_release` | 释放过期的锁定（任何智能体） |
+| `force_release` | 管理员手动释放已过期的锁定 |
 | `query` | 检查特定文件是否被锁定 |
 | `list` | 列出所有活跃的锁定 |
 
@@ -33,9 +33,11 @@ eleventyNavigation:
 { "action": "release", "file_path": "src/server.ts" }
 ```
 
-## 注意事项
+## 自动过期
 
-- 锁定默认在 10 分钟后过期
-- `force_release` 仅对过期的锁定有效
+锁定默认在 10 分钟后过期。服务器每秒自动清理已过期的锁定，并在每次读取锁定时清理，随后向已连接的智能体和 VS Code 扩展推送 `lock_expired` 事件（`{ file_path, agent_name }`）。
+
+- 智能体无需调用 `force_release` 清理过期锁定；`force_release` 保留供管理员使用
+- 已过期的锁定无法通过 `renew` 续期，并会自动从 VS Code 面板中移除
 - `query` 和 `list` 不需要身份验证
 - 锁定使用乐观并发（版本列）来防止竞争
