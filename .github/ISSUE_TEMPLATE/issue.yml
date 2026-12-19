@@ -1,0 +1,78 @@
+# Issue form for too-many-cooks: bug, feature or task.
+# Each `body:` item is one input, top to bottom. Editor notes live in these
+# comments; filer guidance lives in `description:` and `placeholder:`.
+# Agents file with `gh issue create` using the same sections, in this order:
+# TL;DR → Details → Steps To Reproduce → Details (for AI) →
+# Acceptance Criteria (for AI) → Screenshots. Do not rename or reorder labels.
+# No labels are auto-applied: triage sets them.
+
+name: Issue report
+description: Report a bug, request a feature, or file a task
+body:
+  - type: textarea
+    id: tldr
+    attributes:
+      label: TL;DR
+      description: One or two sentences a maintainer can act on without reading anything else.
+      placeholder: |
+        Bug: "Prune removes an agent that is still connected but has been quiet for an hour."
+        Feature: "Let an agent subscribe to messages for a tag."
+        Task: "Delete the unused identity.active column."
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Bug — what you expected, what happened, why it is wrong. Feature — the capability and why. Task — what needs doing and why now.
+    validations:
+      required: true
+
+  # Bugs only: features and tasks leave it empty.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps To Reproduce
+      description: Bugs only. Exact steps from a clean machine, using the MCP tools, the CLI or the VS Code extension.
+      placeholder: |
+        1. npx too-many-cooks@<version>
+        2. Agent A: register, then lock src/app.ts
+        3. VS Code: Too Many Cooks → Prune
+        4. Observe: ...
+    validations:
+      required: false
+
+  - type: textarea
+    id: ai-details
+    attributes:
+      label: Details (for AI)
+      description: Structured facts for triage. Paste exact versions, commands and log lines.
+      render: shell
+      placeholder: |
+        too-many-cooks --version: 0.x.y
+        vsix version: 0.x.y
+        os: macOS / Windows / Linux + version
+        mcp client: Claude Code / Codex / Copilot / ...
+        key log lines:
+          <paste>
+    validations:
+      required: false
+
+  - type: textarea
+    id: ai-acceptance
+    attributes:
+      label: Acceptance Criteria (for AI)
+      description: Testable assertions that define "fixed" or "done", each checkable without judgement.
+      placeholder: |
+        "After prune, an agent with an open MCP session is still listed and keeps its locks."
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here (the VS Code tree, the admin view, error output). Optional.
+    validations:
+      required: false
