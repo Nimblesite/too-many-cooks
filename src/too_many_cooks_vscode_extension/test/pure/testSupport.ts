@@ -106,9 +106,12 @@ export function useHttpTestServer(port: number, handle: TestRequestHandler): voi
   before(async (): Promise<void> => {
     await new Promise<void>((resolve: () => void): void => { server.listen(port, resolve); });
   });
-  after(async (): Promise<void> => {
-    await new Promise<void>((resolve: () => void): void => { server.close((): void => { resolve(); }); });
-  });
+  after(async (): Promise<void> => { await closeServer(server); });
+}
+
+/** Close an HTTP server and wait until it has stopped listening. */
+export async function closeServer(server: http.Server): Promise<void> {
+  await new Promise<void>((resolve: () => void): void => { server.close((): void => { resolve(); }); });
 }
 
 /** A store action case: actions applied to a fresh store, then a count assertion. */

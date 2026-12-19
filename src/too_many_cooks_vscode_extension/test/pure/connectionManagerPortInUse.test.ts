@@ -10,7 +10,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createConnectionManager } from '../../src/services/connectionManager';
 import type { ConnectionManager, LocalLaunchSpec } from '../../src/services/connectionManager';
-import { HTTP_NOT_FOUND, HTTP_OK, createLogCollector } from './testSupport';
+import { HTTP_NOT_FOUND, HTTP_OK, closeServer, createLogCollector } from './testSupport';
 
 const OCCUPIED_PORT: number = 4097;
 const STATUS_PATH: string = '/admin/status';
@@ -34,7 +34,7 @@ async function occupy(answersAsTmc: boolean): Promise<Server> {
 
 async function release(server: Server): Promise<void> {
   server.closeAllConnections();
-  await new Promise<void>((resolve: () => void): void => { server.close((): void => { resolve(); }); });
+  await closeServer(server);
 }
 
 /** Start on the occupied port; return the rejection message and the logs. */

@@ -15,6 +15,7 @@ import { SERVER_BINARY, SERVER_NODE_ARGS } from "../src/config.js";
 import {
   STILL_RUNNING,
   buildBaseUrl,
+  closeServer,
   spawnServer,
   waitForExit,
   waitForServer,
@@ -114,7 +115,7 @@ describe("server fatal startup paths", () => {
       await expectExit(server.proc, EXIT_ERROR);
       assert.ok(server.stderr.join("").includes(PORT_IN_USE_MARKER));
     } finally {
-      await new Promise<void>((resolve: () => void): void => { blocker.close((): void => { resolve(); }); });
+      await closeServer(blocker);
     }
   });
 
