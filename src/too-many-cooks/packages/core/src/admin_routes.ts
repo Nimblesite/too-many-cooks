@@ -8,6 +8,8 @@ import express, { type Express, type Request, type Response } from "express";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { TooManyCooksDb } from "./db-interface.js";
+import { EVENT_LOCK_EXPIRED } from "./notifications.js";
+import { lockExpiredPayload, sweepExpiredLocks } from "./lock_expiry.js";
 import type { Result } from "./result.js";
 import { isRecord } from "./types.js";
 import { optionalString } from "./tools/tool_utils.js";
@@ -126,8 +128,13 @@ const requireStringField = (res: Response, body: Record<string, unknown>, field:
 };
 
 /** Register GET /admin/status route. */
-const registerStatusRoute = (app: Express, db: TooManyCooksDb): void => {
+const registerStatusRoute = (
+  app: Express,
+  db: TooManyCooksDb,
+  onLockExpired: (lock: FileLock) => void,
+): void => {
   app.get("/admin/status", async (_req: Request, res: Response) => {
+    await sweepExpiredLocks(db, onLockExpired);
     const agentsResult: Result<readonly AgentIdentity[], DbError> = await db.listAgents();
     const agents: Array<Record<string, unknown>> = agentsResult.ok
       ? agentsResult.value.map(agentIdentityToJson)
@@ -271,9 +278,19 @@ const registerPruneRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventHub
 };
 
 /** Register all admin routes on an Express app. */
-export const registerAdminRoutes = (app: Express, db: TooManyCooksDb, hub: AdminEventHub): void => {
+export const registerAdminRoutes = (
+  app: Express,
+  db: TooManyCooksDb,
+  hub: AdminEventHub,
+  onLockExpired?: (lock: FileLock) => void,
+): void => {
   app.use(express.json());
-  registerStatusRoute(app, db);
+  const emitExpired: (lock: FileLock) => void =
+    onLockExpired ??
+    ((lock: FileLock): void => {
+      hub.pushEvent(EVENT_LOCK_EXPIRED, lockExpiredPayload(lock));
+    });
+  registerStatusRoute(app, db, emitExpired);
   registerDeleteLockRoute(app, db, hub);
   registerDeleteAgentRoute(app, db, hub);
   registerResetKeyRoute(app, db);

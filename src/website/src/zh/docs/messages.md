@@ -28,6 +28,8 @@ eleventyNavigation:
 
 ## 发给标签
 
+> 🚧 标签功能尚未发布，将在下一版本中提供。
+
 ```json
 { "action": "send", "to_agent": "#backend", "content": "API schema changed, rebase before editing routes" }
 ```

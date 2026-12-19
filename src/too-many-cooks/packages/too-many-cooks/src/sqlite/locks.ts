@@ -11,6 +11,7 @@ import {
   type LockResult,
   type Logger,
   type Result,
+  type TooManyCooksDb,
   error,
   fileLockFromJson,
   success,
@@ -26,6 +27,7 @@ import {
   listAll,
   now,
   selectOneOrNull,
+  toRows,
 } from "./shared.js";
 
 /** Fetch the lock row for one file path. */
@@ -44,18 +46,50 @@ const SQL_DELETE_LOCK: string = "DELETE FROM locks WHERE file_path = ?";
 /** Delete a lock held by one agent. */
 const SQL_DELETE_LOCK_FOR_AGENT: string = "DELETE FROM locks WHERE file_path = ? AND agent_name = ?";
 
-/** Extend a lock's expiry (bumps its version). */
+/** Select all expired lock rows. */
+const SQL_SELECT_EXPIRED_LOCKS: string = "SELECT * FROM locks WHERE expires_at <= ?";
+
+/** Delete all expired lock rows. */
+const SQL_DELETE_EXPIRED_LOCKS: string = "DELETE FROM locks WHERE expires_at <= ?";
+
+/** Extend a non-expired lock's expiry (bumps its version). */
 const SQL_RENEW_LOCK: string =
-  "UPDATE locks SET expires_at = ?, version = version + 1 WHERE file_path = ? AND agent_name = ?";
+  "UPDATE locks SET expires_at = ?, version = version + 1 WHERE file_path = ? AND agent_name = ? AND expires_at > ?";
 
 /** Initial version of a freshly inserted lock row. */
 const INITIAL_LOCK_VERSION: number = 1;
 
-/** Query lock for a file path. */
-const queryLock = (db: Database.Database, log: Logger, filePath: string): Result<FileLock | null, DbError> => {
+/** Read the raw lock row without evicting expired rows. */
+const queryRawLock = (db: Database.Database, log: Logger, filePath: string): Result<FileLock | null, DbError> => {
   log.trace(`Querying lock for ${filePath}`);
   return selectOneOrNull(db, SQL_QUERY_LOCK, [filePath], fileLockFromJson);
 };
+
+/** [LOCK-EXPIRE] Query lock for a file path, evicting it if expired. */
+const queryLock = (db: Database.Database, log: Logger, filePath: string): Result<FileLock | null, DbError> => {
+  const existing: Result<FileLock | null, DbError> = queryRawLock(db, log, filePath);
+  if (!existing.ok || existing.value === null) { return existing; }
+  if (existing.value.expiresAt > now()) { return existing; }
+  const delResult: Result<void, DbError> = deleteExpiredLock(db, filePath);
+  return delResult.ok ? success(null) : delResult;
+};
+
+/** [LOCK-EXPIRE] Delete every expired lock atomically and return the removed rows. */
+const expireExpiredLocks = (db: Database.Database, log: Logger): Result<readonly FileLock[], DbError> =>
+  attempt((): Result<readonly FileLock[], DbError> => {
+    const cutoff: number = now();
+    const expired: readonly FileLock[] = db.transaction((): readonly FileLock[] => {
+      const rows: readonly FileLock[] = toRows(db.prepare(SQL_SELECT_EXPIRED_LOCKS).all(cutoff)).map(fileLockFromJson);
+      if (rows.length > 0) {
+        db.prepare(SQL_DELETE_EXPIRED_LOCKS).run(cutoff);
+      }
+      return rows;
+    })();
+    if (expired.length > 0) {
+      log.debug(`Expired ${String(expired.length)} lock(s)`);
+    }
+    return success(expired);
+  });
 
 /** Delete a lock by file path. */
 const deleteExpiredLock = (db: Database.Database, filePath: string): Result<void, DbError> => {
@@ -122,7 +156,7 @@ const takeLock = (
   timeoutMs: number
 ): Result<LockResult, DbError> => {
   const timestamp: number = now();
-  const existing: Result<FileLock | null, DbError> = queryLock(db, log, filePath);
+  const existing: Result<FileLock | null, DbError> = queryRawLock(db, log, filePath);
   if (!existing.ok) {
     return existing;
   }
@@ -173,7 +207,7 @@ const forceReleaseLock = (
 
 /** Delete the lock only once it has actually expired. */
 const evictIfExpired = (db: Database.Database, log: Logger, filePath: string): Result<void, DbError> => {
-  const existing: Result<FileLock | null, DbError> = queryLock(db, log, filePath);
+  const existing: Result<FileLock | null, DbError> = queryRawLock(db, log, filePath);
   if (!existing.ok) {
     return existing;
   }
@@ -189,11 +223,14 @@ const evictIfExpired = (db: Database.Database, log: Logger, filePath: string): R
   return deleteExpiredLock(db, filePath);
 };
 
-/** List all locks. */
-const listLocks = (db: Database.Database, log: Logger): Result<readonly FileLock[], DbError> =>
-  listAll(db, log, SQL_LIST_LOCKS, fileLockFromJson, "locks");
+/** [LOCK-EXPIRE] List all live locks, evicting expired rows first. */
+const listLocks = (db: Database.Database, log: Logger): Result<readonly FileLock[], DbError> => {
+  const swept: Result<readonly FileLock[], DbError> = expireExpiredLocks(db, log);
+  if (!swept.ok) { return swept; }
+  return listAll(db, log, SQL_LIST_LOCKS, fileLockFromJson, "locks");
+};
 
-/** Renew a file lock. */
+/** [LOCK-EXPIRE] Renew a live file lock; expired locks cannot be revived. */
 const renewLock = (
   db: Database.Database,
   log: Logger,
@@ -203,16 +240,21 @@ const renewLock = (
   timeoutMs: number
 ): Result<void, DbError> => {
   log.debug(`Renewing lock on ${filePath} for ${agentName}`);
-  const params: SqliteParams = [now() + timeoutMs, filePath, agentName];
+  const timestamp: number = now();
+  const params: SqliteParams = [timestamp + timeoutMs, filePath, agentName, timestamp];
   return authedWrite(db, agentName, agentKey, SQL_RENEW_LOCK, params, {
     code: ERR_NOT_FOUND,
     message: "Lock not held by you",
   });
 };
 
+/** SQLite lock operations including server-side expiry sweep. */
+export type SqliteLockMethodGroup = LockMethodGroup & Pick<TooManyCooksDb, "expireExpiredLocks">;
+
 /** Build lock operations. */
-export const createLockOps = (db: Database.Database, log: Logger): LockMethodGroup => ({
+export const createLockOps = (db: Database.Database, log: Logger): SqliteLockMethodGroup => ({
   acquireLock: asyncDbOp(acquireLock, db, log),
+  expireExpiredLocks: asyncDbOp(expireExpiredLocks, db, log),
   forceReleaseLock: asyncDbOp(forceReleaseLock, db, log),
   listLocks: asyncDbOp(listLocks, db, log),
   queryLock: asyncDbOp(queryLock, db, log),

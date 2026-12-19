@@ -26,6 +26,7 @@ import {
 
 const TEST_DB_PATH = ".test_locks.db";
 const LOCK_TTL_MS = 60000;
+const SHORT_LOCK_TTL_MS = 1000;
 const LONG_LOCK_TTL_MS = 600000;
 const EXPIRED_TTL_MS = 0;
 
@@ -149,7 +150,7 @@ describe("locks", () => {
 
   it("renewLock extends expiration", async () => {
     const { db, agentName, agentKey } = actor();
-    await acquireFor(db, "/renew/file.dart", { agentName, agentKey }, null, EXPIRED_TTL_MS);
+    await acquireFor(db, "/renew/file.dart", { agentName, agentKey }, null, SHORT_LOCK_TTL_MS);
 
     const lockBefore = await requireLockOn(
       db,

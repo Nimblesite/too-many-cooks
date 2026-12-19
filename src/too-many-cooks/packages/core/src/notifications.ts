@@ -24,6 +24,7 @@ export const EVENT_AGENT_DEACTIVATED: string = "agent_deactivated";
 export const EVENT_LOCK_ACQUIRED: string = "lock_acquired";
 export const EVENT_LOCK_RELEASED: string = "lock_released";
 export const EVENT_LOCK_RENEWED: string = "lock_renewed";
+export const EVENT_LOCK_EXPIRED: string = "lock_expired";
 export const EVENT_MESSAGE_SENT: string = "message_sent";
 export const EVENT_PLAN_UPDATED: string = "plan_updated";
 

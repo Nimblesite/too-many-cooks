@@ -24,6 +24,9 @@ import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
   type AdminEventHub,
   type AgentEventHub,
+  EVENT_LOCK_EXPIRED,
+  type FileLock,
+  LOCK_EXPIRY_SWEEP_MS,
   type Logger,
   type Result,
   type ServerInfo,
@@ -34,8 +37,10 @@ import {
   defaultConfig,
   getServerPort,
   getWorkspaceFolder,
+  lockExpiredPayload,
   registerAdminRoutes,
   serverInfoFor,
+  sweepExpiredLocks,
 } from "too-many-cooks-core";
 
 import { createBackend } from "../src/backend.js";
@@ -207,7 +212,13 @@ const registerStreamableRoutes: (
     new Map<string, StreamableHTTPServerTransport>();
   const agentHub: AgentEventHub = createAgentEventHub();
   const adminHub: AdminEventHub = createAdminEventHub();
-  registerAdminRoutes(app, db, adminHub);
+  const emitLockExpired: (lock: FileLock) => void = (lock: FileLock): void => {
+    const payload: Record<string, unknown> = lockExpiredPayload(lock);
+    adminHub.pushEvent(EVENT_LOCK_EXPIRED, payload);
+    agentHub.pushEvent(EVENT_LOCK_EXPIRED, payload);
+  };
+  registerAdminRoutes(app, db, adminHub, emitLockExpired);
+  startLockExpirySweeper(db, emitLockExpired, log);
   const mcpCtx: McpSessionContext = { transports, db, cfg, log, adminHub, agentHub, serverInfo };
   registerSessionRoutes(
     app,
@@ -231,6 +242,34 @@ const registerStreamableRoutes: (
     },
     log,
   );
+};
+
+/// [LOCK-EXPIRE] Issue #16: periodically sweep expired locks and push `lock_expired`
+/// to both the admin stream and connected agents without requiring any client call.
+const startLockExpirySweeper: (
+  db: TooManyCooksDb,
+  onExpired: (lock: FileLock) => void,
+  log: Logger,
+) => void = (
+  db: TooManyCooksDb,
+  onExpired: (lock: FileLock) => void,
+  log: Logger,
+): void => {
+  let sweeping: boolean = false;
+  const runSweep = async (): Promise<void> => {
+    if (sweeping) { return; }
+    sweeping = true;
+    try {
+      await sweepExpiredLocks(db, onExpired, log);
+    } finally {
+      sweeping = false;
+    }
+  };
+  setInterval((): void => {
+    runSweep().catch((e: unknown): void => {
+      log.warn("Lock expiry sweep error", { error: String(e) });
+    });
+  }, LOCK_EXPIRY_SWEEP_MS);
 };
 
 /**

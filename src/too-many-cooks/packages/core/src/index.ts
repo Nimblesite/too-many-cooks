@@ -8,6 +8,7 @@ export * from "./types.js";
 export * from "./config.js";
 export * from "./mcp-types.js";
 export * from "./notifications.js";
+export * from "./lock_expiry.js";
 export type * from "./db-interface.js";
 export * from "./tools/register_tool.js";
 export * from "./tools/lock_tool.js";

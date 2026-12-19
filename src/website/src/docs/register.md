@@ -19,6 +19,8 @@ Returns `{ agent_name, agent_key, tags }`. **Store the key — it is only return
 
 ## Tags
 
+> 🚧 Tags are not released yet; they ship in the next version.
+
 ```json
 { "name": "agent-alpha", "tags": ["backend", "release"] }
 ```

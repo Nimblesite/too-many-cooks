@@ -6,9 +6,11 @@ import type { Logger } from "../logger.js";
 import type { NotificationEmitter } from "../notifications.js";
 import {
   EVENT_LOCK_ACQUIRED,
+  EVENT_LOCK_EXPIRED,
   EVENT_LOCK_RELEASED,
   EVENT_LOCK_RENEWED,
 } from "../notifications.js";
+import { lockExpiredPayload, sweepExpiredLocks } from "../lock_expiry.js";
 import type { TooManyCooksDataConfig } from "../config.js";
 import type { TooManyCooksDb } from "../db-interface.js";
 import type { Result } from "../result.js";
@@ -51,8 +53,8 @@ export const createLockHandler = (
     const ctx: ActionContext = actionContext(args, logger, "lock", filePath === null ? {} : { filePath });
     if (ctx.isError) {return ctx.result;}
 
-    if (ctx.action === "query") {return await handleQuery(db, filePath);}
-    if (ctx.action === "list") {return await handleList(db);}
+    if (ctx.action === "query") {return await handleQuery(db, emitter, ctx.log, filePath);}
+    if (ctx.action === "list") {return await handleList(db, emitter, ctx.log);}
 
     return await withResolvedAgent(db, args, getSession, async (agentName: string, agentKey: string): Promise<CallToolResult> =>
       await dispatchAction({ action: ctx.action, db, emitter, log: ctx.log, filePath, agentName, agentKey, reason, lockTimeoutMs: config.lockTimeoutMs }));
@@ -192,13 +194,24 @@ const handleRenew = async (
 };
 
 // ---------------------------------------------------------------------------
-// Query
+// Query [LOCK-EXPIRE]
 // ---------------------------------------------------------------------------
 
-const handleQuery = async (db: TooManyCooksDb, filePath: string | null): Promise<CallToolResult> => {
+const emitExpired = (emitter: NotificationEmitter): ((lock: FileLock) => void) =>
+  (lock: FileLock): void => {
+    emitter.emit(EVENT_LOCK_EXPIRED, lockExpiredPayload(lock));
+  };
+
+const handleQuery = async (
+  db: TooManyCooksDb,
+  emitter: NotificationEmitter,
+  log: Logger,
+  filePath: string | null,
+): Promise<CallToolResult> => {
   if (filePath === null) {
     return errorContent("query requires file_path");
   }
+  await sweepExpiredLocks(db, emitExpired(emitter), log);
   const result: Result<FileLock | null, DbError> = await db.queryLock(filePath);
   if (!result.ok) {return makeErrorResult(result.error);}
   if (result.value !== null) {
@@ -208,10 +221,15 @@ const handleQuery = async (db: TooManyCooksDb, filePath: string | null): Promise
 };
 
 // ---------------------------------------------------------------------------
-// List
+// List [LOCK-EXPIRE]
 // ---------------------------------------------------------------------------
 
-const handleList = async (db: TooManyCooksDb): Promise<CallToolResult> => {
+const handleList = async (
+  db: TooManyCooksDb,
+  emitter: NotificationEmitter,
+  log: Logger,
+): Promise<CallToolResult> => {
+  await sweepExpiredLocks(db, emitExpired(emitter), log);
   const result: Result<readonly FileLock[], DbError> = await db.listLocks();
   return listJsonResult(result, "locks", fileLockToJson);
 };

@@ -75,6 +75,9 @@ export type TooManyCooksDb = {
     agentKey: string,
     timeoutMs: number,
   ) => Promise<Result<void, DbError>>;
+  /// [LOCK-EXPIRE] Issue #16: delete every expired lock (expires_at <= now)
+  /// and return the removed locks so the server can push `lock_expired`.
+  readonly expireExpiredLocks?: () => Promise<Result<readonly FileLock[], DbError>>;
   /// [MSG-VISIBILITY] Private (default): only the recipient reads it. Public:
   /// any agent can read it, but it is unread only for its recipient.
   readonly sendMessage: (
