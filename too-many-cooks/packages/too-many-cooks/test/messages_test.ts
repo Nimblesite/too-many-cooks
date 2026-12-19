@@ -164,6 +164,30 @@ describe("messages", () => {
     assert.strictEqual(messages.some((m) => m.content === "Announcement!"), true);
   });
 
+  // [MSG-AUTO-READ] Issue #133: a sender never gets its own broadcast back as
+  // unread — not from getMessages, not in the status overview's counts.
+  it("a sender's own broadcast is never unread for the sender", async () => {
+    const d = requireDb(db);
+    await d.sendMessage(senderName, senderKey, "*", "Own broadcast");
+    await d.sendMessage(receiverName, receiverKey, "*", "Their broadcast");
+
+    const senderOverview = expectOk(await d.getMessageOverview(senderName, 10), "overview must be ok");
+    assert.strictEqual(senderOverview.unread, 1, "only the other agent's broadcast is unread for the sender");
+    assert.deepStrictEqual(senderOverview.recent.map((m) => m.fromAgent), [receiverName], "recent unread excludes own broadcast");
+    assert.strictEqual(senderOverview.total, 2, "both broadcasts stay visible in the total");
+
+    const senderInbox = expectOk(await d.getMessages(senderName, senderKey), "get must be ok");
+    assert.deepStrictEqual(senderInbox.map((m) => m.content), ["Their broadcast"], "the sender's unread inbox excludes its own broadcast");
+
+    const receiverInbox = expectOk(await d.getMessages(receiverName, receiverKey), "get must be ok");
+    assert.deepStrictEqual(receiverInbox.map((m) => m.content), ["Own broadcast"], "the receiver gets the sender's broadcast, not its own");
+
+    const again = expectOk(await d.getMessages(senderName, senderKey), "get must be ok");
+    assert.strictEqual(again.length, 0, "nothing comes back on the next unread poll");
+    const all = expectOk(await d.getMessages(senderName, senderKey, { unreadOnly: false }), "get must be ok");
+    assert.strictEqual(all.length, 2, "unreadOnly=false still lists both broadcasts");
+  });
+
   it("listAllMessages returns all messages", async () => {
     const d = requireDb(db);
     await d.sendMessage(senderName, senderKey, receiverName, "Direct message");

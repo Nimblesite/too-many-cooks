@@ -52,10 +52,11 @@ const SQL_MARK_DIRECT_READ: string = "UPDATE messages SET read_at = ? WHERE id =
 /** Read a message's recipient. */
 const SQL_GET_RECIPIENT: string = "SELECT to_agent FROM messages WHERE id = ?";
 
-/// [MSG-AUTO-READ] A caller's unread inbox, direct + broadcast.
+/// [MSG-AUTO-READ] A caller's unread inbox, direct + broadcast. A sender's own
+/// broadcast is never unread for it (#133). Params: [agentName, agentName, agentName].
 const SQL_UNREAD_FOR_AGENT: string = `SELECT m.* FROM messages m
        WHERE (m.to_agent = ? AND m.read_at IS NULL)
-          OR (m.to_agent = '*'
+          OR (m.to_agent = '*' AND m.from_agent <> ?
               AND NOT EXISTS (SELECT 1 FROM message_reads mr WHERE mr.message_id = m.id AND mr.agent_name = ?))
        ORDER BY m.created_at DESC`;
 
@@ -74,9 +75,9 @@ const MESSAGE_HEADER_COLUMNS: string = "id, from_agent, to_agent, created_at, re
 const VISIBLE_TO_AGENT_WHERE: string = "to_agent = ? OR from_agent = ? OR to_agent = ?";
 
 /// [STATUS-BOUNDED] Predicate: a named caller's UNREAD inbox — mirrors the
-/// getMessages unreadOnly query. Params: [agentName, '*', agentName].
+/// getMessages unreadOnly query. Params: [agentName, '*', agentName, agentName].
 const UNREAD_FOR_AGENT_WHERE: string =
-  "(to_agent = ? AND read_at IS NULL) OR (to_agent = ? AND NOT EXISTS " +
+  "(to_agent = ? AND read_at IS NULL) OR (to_agent = ? AND from_agent <> ? AND NOT EXISTS " +
   "(SELECT 1 FROM message_reads mr WHERE mr.message_id = messages.id AND mr.agent_name = ?))";
 
 /** Insert a message row and return its id. Shared by sendMessage/adminSendMessage. */
@@ -191,7 +192,7 @@ const fetchMessages = (
   unreadOnly: boolean
 ): Result<readonly Message[], DbError> => {
   const sql: string = unreadOnly ? SQL_UNREAD_FOR_AGENT : SQL_VISIBLE_FOR_AGENT;
-  const params: string[] = unreadOnly ? [agentName, agentName] : [agentName];
+  const params: string[] = unreadOnly ? [agentName, agentName, agentName] : [agentName];
   const messageList: Message[] = toRows(db.prepare(sql).all(...params)).map(messageFromJson);
   autoMarkRead(db, log, agentName, messageList);
   return success(messageList);
@@ -269,12 +270,13 @@ const agentMessageOverview = (db: Database.Database, agentName: string, limit: n
     agentName,
     BROADCAST_RECIPIENT,
     agentName,
+    agentName,
   ]);
   const sql: string =
     `SELECT ${MESSAGE_HEADER_COLUMNS} FROM messages WHERE ${UNREAD_FOR_AGENT_WHERE}` +
     " ORDER BY created_at DESC LIMIT ?";
   const rows: ReadonlyArray<Record<string, unknown>> = toRows(
-    db.prepare(sql).all(agentName, BROADCAST_RECIPIENT, agentName, limit)
+    db.prepare(sql).all(agentName, BROADCAST_RECIPIENT, agentName, agentName, limit)
   );
   return { total, unread, recent: rows.map(messageHeaderFromJson) };
 };
