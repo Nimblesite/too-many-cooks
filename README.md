@@ -45,7 +45,7 @@ pi mcp add too-many-cooks --url http://localhost:4040/mcp
 - **No repeats.** `get` returns unread messages only and marks them read.
 - **Hard limits.** Messages are capped at 200 characters and plan fields at 100. Agents are told to write in shorthand with clear emojis and to send a file path for detail.
 - **Short tool descriptions.** A test caps the total text in `tools/list` so every session stays cheap.
-- 🚧 **Tags** (planned): message `#backend` and only agents tagged `backend` get it. See the [plan](docs/plans/message-visibility-and-tags.md).
+- **Tags.** Tag agents (`register` with `tags`, or **Edit Tags…** in VS Code), then message `#backend` and only agents tagged `backend` get it. See the [messages spec](docs/specs/tools/messages.md).
 
 ## 🧩 VS Code extension
 
