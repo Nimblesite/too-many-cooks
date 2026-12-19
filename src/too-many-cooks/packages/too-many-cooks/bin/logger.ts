@@ -76,3 +76,12 @@ export const createLogger: () => Logger = (): Logger => {
     }),
   );
 };
+
+/** Run `work` detached: a rejection is logged as `label` with its cause, then
+ *  `onError` runs (e.g. to answer the request). Never silent, never unhandled. */
+export const runDetached = (work: Promise<void>, log: Logger, label: string, onError?: () => void): void => {
+  work.catch((e: unknown): void => {
+    log.error(label, { error: String(e) });
+    onError?.();
+  });
+};
