@@ -33,6 +33,7 @@ type Message {
   content:   String
   createdAt: Int
   readAt:    Option<Int>
+  isPublic:  Bool
 }
 
 type AgentPlan {

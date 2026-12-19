@@ -9,6 +9,7 @@ import {
   type Message,
   type MessageOverview,
   type Result,
+  type SendMessageOptions,
   type TooManyCooksDataConfig,
   error,
   messageFromJson,
@@ -40,7 +41,7 @@ const INVALID_TO_AGENT: string = "Invalid to_agent in message";
 
 /** Insert a message row. */
 const SQL_INSERT_MESSAGE: string =
-  "INSERT INTO messages (id, from_agent, to_agent, content, created_at) VALUES (?, ?, ?, ?, ?)";
+  "INSERT INTO messages (id, from_agent, to_agent, content, created_at, is_public) VALUES (?, ?, ?, ?, ?, ?)";
 
 /** Record a broadcast read receipt. */
 const SQL_INSERT_BROADCAST_READ: string =
@@ -60,9 +61,10 @@ const SQL_UNREAD_FOR_AGENT: string = `SELECT m.* FROM messages m
               AND NOT EXISTS (SELECT 1 FROM message_reads mr WHERE mr.message_id = m.id AND mr.agent_name = ?))
        ORDER BY m.created_at DESC`;
 
-/// [MSG-AUTO-READ] Every message visible to a caller.
+/// [MSG-AUTO-READ] [MSG-VISIBILITY] Every message a caller may read: its own
+/// inbox plus every public message (broadcasts are public).
 const SQL_VISIBLE_FOR_AGENT: string =
-  "SELECT * FROM messages WHERE (to_agent = ? OR to_agent = '*') ORDER BY created_at DESC";
+  "SELECT * FROM messages WHERE (to_agent = ? OR is_public = 1) ORDER BY created_at DESC";
 
 /// [STATUS-BOUNDED] List every message, newest first.
 const SQL_LIST_ALL_MESSAGES: string = "SELECT * FROM messages ORDER BY created_at DESC";
@@ -70,9 +72,9 @@ const SQL_LIST_ALL_MESSAGES: string = "SELECT * FROM messages ORDER BY created_a
 /// [STATUS-BOUNDED] Issues #41/#42: columns for a message header — never `content`.
 const MESSAGE_HEADER_COLUMNS: string = "id, from_agent, to_agent, created_at, read_at";
 
-/// [STATUS-BOUNDED] Predicate: every message visible to a named caller (own
-/// inbox, own sent, and broadcasts). Params: [agentName, agentName, '*'].
-const VISIBLE_TO_AGENT_WHERE: string = "to_agent = ? OR from_agent = ? OR to_agent = ?";
+/// [STATUS-BOUNDED] [MSG-VISIBILITY] Predicate: every message visible to a named
+/// caller (own inbox, own sent, and public messages). Params: [agentName, agentName].
+const VISIBLE_TO_AGENT_WHERE: string = "to_agent = ? OR from_agent = ? OR is_public = 1";
 
 /// [STATUS-BOUNDED] Predicate: a named caller's UNREAD inbox — mirrors the
 /// getMessages unreadOnly query. Params: [agentName, '*', agentName, agentName].
@@ -87,12 +89,22 @@ export const insertMessage = (
   fromAgent: string,
   toAgent: string,
   content: string,
-  timestamp: number
+  timestamp: number,
+  isPublic: boolean
 ): Result<string, DbError> => {
+  // [MSG-VISIBILITY] A broadcast is public whatever the caller asked.
+  const visible: number = isPublic || toAgent === BROADCAST_RECIPIENT ? 1 : 0;
   return attempt((): Result<string, DbError> => {
-    db.prepare(SQL_INSERT_MESSAGE).run(msgId, fromAgent, toAgent, content, timestamp);
+    db.prepare(SQL_INSERT_MESSAGE).run(msgId, fromAgent, toAgent, content, timestamp, visible);
     return success(msgId);
   });
+};
+
+/** [MSG-VISIBILITY] What a sender asks to deliver. */
+type MessageDraft = {
+  readonly toAgent: string;
+  readonly content: string;
+  readonly isPublic: boolean;
 };
 
 /** Send a message between agents. */
@@ -101,29 +113,25 @@ const sendMessage = (
   log: Logger,
   fromAgent: string,
   fromKey: string,
-  toAgent: string,
-  content: string,
+  draft: MessageDraft,
   maxLen: number
 ): Result<string, DbError> => {
-  log.debug(`Sending message from ${fromAgent} to ${toAgent}`);
-  return authenticated(db, fromAgent, fromKey, (): Result<string, DbError> =>
-    composeMessage(db, fromAgent, toAgent, content, maxLen)
-  );
+  log.debug(`Sending ${draft.isPublic ? "public" : "private"} message from ${fromAgent} to ${draft.toAgent}`);
+  return authenticated(db, fromAgent, fromKey, (): Result<string, DbError> => composeMessage(db, fromAgent, draft, maxLen));
 };
 
 /** Validate then insert a message row. */
 const composeMessage = (
   db: Database.Database,
   fromAgent: string,
-  toAgent: string,
-  content: string,
+  draft: MessageDraft,
   maxLen: number
 ): Result<string, DbError> => {
-  const valid: Result<void, DbError> = validateContentLength(content, maxLen);
+  const valid: Result<void, DbError> = validateContentLength(draft.content, maxLen);
   if (!valid.ok) {
     return valid;
   }
-  return insertMessage(db, newMessageId(), fromAgent, toAgent, content, now());
+  return insertMessage(db, newMessageId(), fromAgent, draft.toAgent, draft.content, now(), draft.isPublic);
 };
 
 /** [MSG-AUTO-READ] Run one read-marking statement for a message. */
@@ -264,7 +272,6 @@ const agentMessageOverview = (db: Database.Database, agentName: string, limit: n
   const total: number = countRows(db, `SELECT COUNT(*) AS c FROM messages WHERE ${VISIBLE_TO_AGENT_WHERE}`, [
     agentName,
     agentName,
-    BROADCAST_RECIPIENT,
   ]);
   const unread: number = countRows(db, `SELECT COUNT(*) AS c FROM messages WHERE ${UNREAD_FOR_AGENT_WHERE}`, [
     agentName,
@@ -319,6 +326,14 @@ export const createMessageOps = (
   getMessageOverview: asyncDbOp(getMessageOverview, db, log),
   listAllMessages: asyncDbOp(listAllMessages, db, log),
   markRead: asyncDbOp(markRead, db, log),
-  sendMessage: async (from: string, key: string, to: string, content: string): Promise<Result<string, DbError>> =>
-    await Promise.resolve(sendMessage(db, log, from, key, to, content, config.maxMessageLength)),
+  sendMessage: async (
+    from: string,
+    key: string,
+    to: string,
+    content: string,
+    options?: SendMessageOptions
+  ): Promise<Result<string, DbError>> =>
+    await Promise.resolve(
+      sendMessage(db, log, from, key, { toAgent: to, content, isPublic: options?.isPublic ?? false }, config.maxMessageLength)
+    ),
 });

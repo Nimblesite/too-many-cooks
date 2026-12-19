@@ -3,6 +3,9 @@
 
 import type { AgentIdentity, AgentPlan, AgentRegistration, DbError, FileLock, LockResult, Message } from "./types.gen.js";
 
+/** SQLite stores a Boolean column as 1 for true. */
+const SQLITE_TRUE: number = 1;
+
 /** Type guard: value is a plain object (Record<string, unknown>). */
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -119,6 +122,7 @@ export const messageToJson: (message: Message) => Record<string, unknown> = (mes
   content: message.content,
   created_at: message.createdAt,
   ...(message.readAt === null ? {} : { read_at: message.readAt }),
+  is_public: message.isPublic,
 }};
 
 /** Deserialize Message from a JSON map. */
@@ -134,6 +138,8 @@ export const messageFromJson: (
   content: typeof json.content === "string" ? json.content : "",
   createdAt: typeof json.created_at === "number" ? json.created_at : 0,
   readAt: typeof json.read_at === "number" ? json.read_at : null,
+  // SQLite rows carry 0/1; JSON carries a boolean.
+  isPublic: json.is_public === true || json.is_public === SQLITE_TRUE,
 }};
 
 /** Serialize AgentPlan to a JSON-compatible map. */

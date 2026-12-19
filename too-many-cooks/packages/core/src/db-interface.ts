@@ -25,6 +25,11 @@ export type MessageHeader = {
   readonly readAt: number | undefined;
 };
 
+/// [MSG-VISIBILITY] Options for sending a message. Broadcasts (`*`) are always public.
+export type SendMessageOptions = {
+  readonly isPublic?: boolean;
+};
+
 /// [STATUS-BOUNDED] Issues #41/#42: bounded overview of a caller's inbox. `total`
 /// and `unread` are counts (O(1) payload); `recent` is a bounded slice of the
 /// caller's most-recent UNREAD inbox headers (own + unread only, no bodies).
@@ -70,11 +75,14 @@ export type TooManyCooksDb = {
     agentKey: string,
     timeoutMs: number,
   ) => Promise<Result<void, DbError>>;
+  /// [MSG-VISIBILITY] Private (default): only the recipient reads it. Public:
+  /// any agent can read it, but it is unread only for its recipient.
   readonly sendMessage: (
     fromAgent: string,
     fromKey: string,
     toAgent: string,
     content: string,
+    options?: SendMessageOptions,
   ) => Promise<Result<string, DbError>>;
   readonly getMessages: (
     agentName: string,

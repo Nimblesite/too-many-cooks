@@ -178,7 +178,7 @@ const adminSendMessage = (
   if (!ensured.ok) {
     return ensured;
   }
-  return insertMessage(db, newMessageId(), fromAgent, toAgent, content, timestamp);
+  return insertMessage(db, newMessageId(), fromAgent, toAgent, content, timestamp, false);
 };
 
 /** Build admin operations and close. */

@@ -32,6 +32,10 @@ import type { ActionContext } from "./tool_utils.js";
 export const messageInputShape = (maxContentLength: number): z.ZodRawShape => ({
   action: z.enum(["send", "get", "mark_read"]).describe("Message action to perform"),
   to_agent: z.string().optional().describe("Recipient name or * for broadcast (for send)"),
+  public: z
+    .boolean()
+    .optional()
+    .describe("For send: true lets any agent read it; default false = only the recipient. Broadcasts are always public."),
   content: limitedText("content", maxContentLength, "Message content (for send)."),
   message_id: z.string().optional().describe("Message ID (for mark_read)"),
   unread_only: z.boolean().optional().describe("Only return unread messages (default: true)"),
@@ -44,7 +48,7 @@ export const messageToolDescription = (maxContentLength: number): string =>
   "Keep it short; put detail in a file and send its path. " +
   "Send/receive messages. You must register first. " +
   "REQUIRED: action (send|get|mark_read). " +
-  "For send: to_agent, content. For mark_read: message_id. " +
+  "For send: to_agent, content, optional public (default private: only the recipient reads it). For mark_read: message_id. " +
   'Example send: {"action":"send","to_agent":"other","content":"hello"}';
 
 /** JSON Schema of the message input at the default limit (derived from the zod shape). */
@@ -72,15 +76,7 @@ const dispatchAction = async (
 ): Promise<CallToolResult> => {
   switch (action) {
     case "send":
-      return await handleSend(
-        db,
-        emitter,
-        log,
-        agentName,
-        agentKey,
-        optionalString(args, "to_agent"),
-        optionalString(args, "content")
-      );
+      return await handleSend(db, emitter, log, agentName, agentKey, args);
     case "get":
       return await handleGet(
         db,
@@ -128,13 +124,16 @@ const handleSend = async (
   log: Logger,
   agentName: string,
   agentKey: string,
-  toAgent: string | null,
-  content: string | null
+  args: Record<string, unknown>
 ): Promise<CallToolResult> => {
+  const toAgent: string | null = optionalString(args, "to_agent");
+  const content: string | null = optionalString(args, "content");
   if (toAgent === null || content === null) {
     return errorContent("send requires to_agent and content");
   }
-  const result: Result<string, DbError> = await db.sendMessage(agentName, agentKey, toAgent, content);
+  // [MSG-VISIBILITY] Private unless the sender says otherwise.
+  const isPublic: boolean = args.public === true;
+  const result: Result<string, DbError> = await db.sendMessage(agentName, agentKey, toAgent, content, { isPublic });
   if (!result.ok) {return makeErrorResult(result.error);}
   emitter.emitToAgent(
     EVENT_MESSAGE_SENT,

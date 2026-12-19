@@ -77,6 +77,10 @@ tables:
       - name: read_at
         type: BigInt
         isNullable: true
+      - name: is_public
+        type: Boolean
+        isNullable: false
+        defaultValue: "false"
     primaryKey:
       columns: [id]
     foreignKeys:

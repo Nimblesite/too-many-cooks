@@ -122,6 +122,7 @@ export function parseMessage(raw: Readonly<Record<string, unknown>>): Message {
     createdAt: numberField(raw, 'created_at'),
     fromAgent: stringField(raw, 'from_agent'),
     id: stringField(raw, 'id'),
+    isPublic: boolField(raw, 'is_public'),
     readAt: nullableNumberField(raw, 'read_at'),
     toAgent: stringField(raw, 'to_agent'),
   };
