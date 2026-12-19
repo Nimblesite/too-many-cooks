@@ -57,11 +57,9 @@ function log(message: string): void {
   process.stdout.write(`[EXT] ${fullMessage}\n`);
 }
 
+/** The `tooManyCooks.port` setting (package.json supplies the default). */
 function resolvePort(): number {
-  const envPort: string | undefined = process.env.TMC_PORT;
-  if (typeof envPort === 'string' && envPort.length > 0) { return parseInt(envPort, 10); }
-  const config: vscode.WorkspaceConfiguration = vscode.workspace.getConfiguration('tooManyCooks');
-  return config.get<number>('port') ?? DEFAULT_PORT;
+  return vscode.workspace.getConfiguration('tooManyCooks').get<number>('port') ?? DEFAULT_PORT;
 }
 
  
@@ -171,26 +169,20 @@ function createProviders(storeManager: StoreManager, sorts: TreeSorts): Provider
 }
 
 function startAutoConnect(pickerDeps: ConnectionPickerDeps, storeManager: StoreManager): void {
-  runDetached(autoConnectOnActivation(pickerDeps, storeManager), log, 'Auto-connect failed');
+  runDetached(autoConnectOnActivation(pickerDeps, storeManager), log, 'Auto-connect FAILED');
 }
 
+/** Restore the last connection (it logs its own failures), then connect if
+ *  still disconnected. A connect failure surfaces via runDetached's log. */
 async function autoConnectOnActivation(
   pickerDeps: ConnectionPickerDeps,
   storeManager: Readonly<StoreManager>,
 ): Promise<void> {
-  try {
-    await restoreLastConnection(pickerDeps);
-    log('Auto-connect: restore attempted');
-  } catch (err: unknown) {
-    log(`Auto-connect restore FAILED: ${String(err)}`);
-  }
+  await restoreLastConnection(pickerDeps);
+  log('Auto-connect: restore attempted');
   if (!storeManager.isConnected) {
-    try {
-      await storeManager.connect();
-      log('Auto-connect: SUCCESS');
-    } catch (err: unknown) {
-      log(`Auto-connect FAILED: ${String(err)}`);
-    }
+    await storeManager.connect();
+    log('Auto-connect: SUCCESS');
   }
 }
 

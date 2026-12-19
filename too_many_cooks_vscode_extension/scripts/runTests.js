@@ -90,6 +90,15 @@ async function main() {
     logToFile('INFO', 'CI:', process.env.CI || 'false');
     logToFile('INFO', 'DISPLAY:', process.env.DISPLAY || 'unset');
 
+    // The extension reads its port from the tooManyCooks.port setting only, so
+    // point it at the suite server through the throwaway user settings.
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tmc-vsc-'));
+    fs.mkdirSync(path.join(userDataDir, 'User'), { recursive: true });
+    fs.writeFileSync(
+      path.join(userDataDir, 'User', 'settings.json'),
+      JSON.stringify({ 'tooManyCooks.port': Number(process.env.TMC_PORT) }),
+    );
+
     const exitCode = await runTests({
       vscodeExecutablePath,
       extensionDevelopmentPath,
@@ -100,7 +109,7 @@ async function main() {
         '--no-sandbox',
         // Short path: VS Code's IPC socket lives in the user-data dir and macOS
         // caps socket paths at 103 chars (.vscode-test/user-data is too deep).
-        `--user-data-dir=${fs.mkdtempSync(path.join(os.tmpdir(), 'tmc-vsc-'))}`,
+        `--user-data-dir=${userDataDir}`,
       ],
       extensionTestsEnv: {
         VERBOSE_LOGGING: 'true',
