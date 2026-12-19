@@ -12,3 +12,4 @@
 ///   }));
 
 export { runDbContractTests } from "./db-contract/run.js";
+export { waitPastTimestamp } from "./db-contract/setup.test.js";

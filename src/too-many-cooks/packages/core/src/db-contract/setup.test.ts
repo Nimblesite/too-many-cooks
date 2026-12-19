@@ -92,6 +92,13 @@ const isOkResult = <T>(
   result: { readonly ok: boolean; readonly value?: T; readonly error?: unknown },
 ): result is OkResult<T> => result.ok;
 
+/** Yield to the event loop until Date.now() passes `timestamp` ([DEDUP-DESLOP]: the one copy, shared with the server tests). */
+export const waitPastTimestamp = async (timestamp: number): Promise<void> => {
+  while (Date.now() <= timestamp) {
+    await new Promise<void>((resolve: () => void): void => { setImmediate(resolve); });
+  }
+};
+
 /** Unwrap a successful Result or throw. */
 export const unwrap = <T>(
   result: { readonly ok: boolean; readonly value?: T; readonly error?: unknown },

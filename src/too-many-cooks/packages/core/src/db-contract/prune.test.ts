@@ -16,6 +16,7 @@ import {
   freshInstance,
   registerAgent,
   unwrap,
+  waitPastTimestamp,
 } from "./setup.test.js";
 import type { DbFactory, DbInstance } from "./setup.test.js";
 
@@ -48,13 +49,6 @@ type PruneAgents = {
   readonly live2: AgentRegistration;
 };
 
-/** Yield to the event loop until the wall clock has moved past `cutoff`. */
-const passCutoff = async (cutoff: number): Promise<void> => {
-  while (Date.now() <= cutoff) {
-    await new Promise<void>((resolve: () => void): void => { setImmediate(resolve); });
-  }
-};
-
 /** Send a message and fail the test on error. */
 const send = async (inst: DbInstance, from: AgentRegistration, to: string, content: string): Promise<void> => {
   unwrap(await inst.db.sendMessage(from.agentName, from.agentKey, to, content));
@@ -74,7 +68,7 @@ const seedScenario = async (inst: DbInstance): Promise<{ readonly agents: PruneA
   await send(inst, agents.live, agents.live2.agentName, "old-live-chatter");
   await send(inst, agents.live, BROADCAST_RECIPIENT, "old-broadcast");
   const cutoff: number = Date.now();
-  await passCutoff(cutoff);
+  await waitPastTimestamp(cutoff);
   unwrap(await inst.db.updatePlan(agents.live.agentName, agents.live.agentKey, "live goal", "live task"));
   unwrap(await inst.db.updatePlan(agents.live2.agentName, agents.live2.agentKey, "live2 goal", "live2 task"));
   await send(inst, agents.live, agents.live2.agentName, NEW_MESSAGE);
@@ -161,7 +155,7 @@ export const runPruneTests = (createTestDb: DbFactory): void => {
       const active: AgentRegistration = await registerAgent(inst, "active");
       unwrap(await inst.db.adminSendMessage(active.agentName, GHOST_PEER, "old-to-ghost"));
       const cutoff: number = Date.now();
-      await passCutoff(cutoff);
+      await waitPastTimestamp(cutoff);
       await send(inst, active, idle.agentName, NEW_TO_STALE);
       unwrap(await inst.db.adminSendMessage(active.agentName, GHOST_PEER, NEW_TO_GHOST));
 

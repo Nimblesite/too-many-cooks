@@ -200,14 +200,8 @@ export const createSessionCapture = (): SessionCapture => {
   };
 };
 
-/** Yields to the event loop until Date.now() passes `timestamp` ([DEDUP-DESLOP]). */
-export const waitPastTimestamp = async (timestamp: number): Promise<void> => {
-  while (Date.now() <= timestamp) {
-    await new Promise<void>((resolve: () => void): void => {
-      setImmediate(resolve);
-    });
-  }
-};
+/** [DEDUP-DESLOP] One copy, in the core contract scaffold. */
+export { waitPastTimestamp } from "too-many-cooks-core";
 
 /** Expected scoped locks/plans summary shape from `status` ([STATUS-SCOPED]). */
 export type ScopedSummaryExpectation = {
