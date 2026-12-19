@@ -1,6 +1,6 @@
 /// Mode switch test — proves switching between local and cloud targets works.
 ///
-/// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
+/// Spec: docs/specs/vsix/connection.md [VSIX-CONNECTION-SWITCHER]
 ///
 /// Tests prove:
 /// 1. ConnectionManager starts disconnected

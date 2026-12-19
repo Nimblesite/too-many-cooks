@@ -1,6 +1,6 @@
 // Store manager - orchestrates MCP server connection and state.
 //
-// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
+// Spec: docs/specs/vsix/connection.md [VSIX-CONNECTION-SWITCHER]
 //
 // Accepts a ConnectionTarget (local or cloud) to determine base URL and auth headers.
 // In cloud mode, all HTTP requests include Authorization, X-Tenant-Id, X-Workspace-Id headers.

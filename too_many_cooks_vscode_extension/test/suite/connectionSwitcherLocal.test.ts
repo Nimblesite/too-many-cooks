@@ -1,6 +1,6 @@
 // Connection Switcher E2E Tests — consolidated.
 //
-// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
+// Spec: docs/specs/vsix/connection.md [VSIX-CONNECTION-SWITCHER]
 //
 // FEWER TESTS, MORE ASSERTIONS. Every test proves multiple things.
 // Proper cleanup via resetServerState in teardown.

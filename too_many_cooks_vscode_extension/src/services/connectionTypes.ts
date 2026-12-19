@@ -1,6 +1,6 @@
 // Connection target types for the VSIX connection switcher.
 //
-// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
+// Spec: docs/specs/vsix/connection.md [VSIX-CONNECTION-SWITCHER]
 
 /** MCP transport protocol. */
 export type Transport = 'http-streamable' | 'stdio';

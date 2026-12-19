@@ -31,7 +31,7 @@ This package is used by:
 
 ## Documentation
 
-See the [spec](https://github.com/Nimblesite/too-many-cooks/blob/main/docs/spec.md) for the full protocol specification.
+See the [spec](https://github.com/Nimblesite/too-many-cooks/blob/main/docs/specs/README.md) for the full protocol specification.
 
 [tmc-mcp.dev](https://tmc-mcp.dev)
 

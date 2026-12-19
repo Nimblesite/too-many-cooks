@@ -1,6 +1,6 @@
 /// ConnectionManager pure tests — proves lifecycle, state transitions, and error handling.
 ///
-/// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
+/// Spec: docs/specs/vsix/connection.md [VSIX-CONNECTION-SWITCHER]
 ///
 /// These tests exercise ConnectionManager without spawning a real server.
 /// Cloud validation uses a real HTTP call so we test with an unreachable URL.

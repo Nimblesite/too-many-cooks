@@ -57,7 +57,7 @@ Then run **Too Many Cooks: Choose Connection Mode** → **Start Local Server** t
 
 ## Documentation
 
-See the [spec](docs/spec.md) for the full protocol specification.
+See the [spec](docs/specs/README.md) for the full protocol specification.
 
 [tmc-mcp.dev](https://tmc-mcp.dev)
 

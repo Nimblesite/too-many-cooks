@@ -1,6 +1,6 @@
 /// Tests for MCP Config Manager — agent detection and config writing.
 ///
-/// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
+/// Spec: docs/specs/vsix/connection.md [VSIX-CONNECTION-SWITCHER]
 
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert';

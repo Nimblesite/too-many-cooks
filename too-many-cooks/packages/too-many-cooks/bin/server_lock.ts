@@ -1,6 +1,6 @@
 /// Per-folder single-instance lock for the Too Many Cooks server.
 ///
-/// Spec: docs/spec.md [SERVER-SINGLE-INSTANCE], [SERVER-LOCKFILE], [SERVER-NO-KILL].
+/// Spec: docs/specs/server/lifecycle.md [SERVER-SINGLE-INSTANCE], [SERVER-LOCKFILE], [SERVER-NO-KILL].
 ///
 /// This lives in the LOCAL server package (not shared core) on purpose: the lock
 /// is process-local (it uses `process.pid`/`process.kill`) and only the local

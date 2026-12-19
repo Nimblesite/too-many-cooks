@@ -1,6 +1,6 @@
 // Connection picker — Quick Pick UI for choosing local or cloud mode.
 //
-// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
+// Spec: docs/specs/vsix/connection.md [VSIX-CONNECTION-SWITCHER]
 
 import * as vscode from 'vscode';
 import type { AgentType, CloudTarget, ConnectionTarget } from '../services/connectionTypes';

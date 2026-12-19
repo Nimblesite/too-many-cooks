@@ -1,6 +1,6 @@
 /// Tests for connection types — type validation for local and cloud targets.
 ///
-/// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
+/// Spec: docs/specs/vsix/connection.md [VSIX-CONNECTION-SWITCHER]
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert';

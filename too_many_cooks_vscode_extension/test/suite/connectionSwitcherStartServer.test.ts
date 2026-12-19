@@ -16,7 +16,7 @@
 // Deliberately free of the `vscode` module so the exact same lifecycle can also
 // be validated outside the Extension Host under plain `mocha`.
 //
-// Spec: docs/spec.md [CONN-LOCAL-SPAWN]
+// Spec: docs/specs/vsix/connection.md [CONN-LOCAL-SPAWN]
 
 import * as os from 'os';
 import * as fs from 'fs';

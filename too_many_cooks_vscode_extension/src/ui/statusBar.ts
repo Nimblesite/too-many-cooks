@@ -1,6 +1,6 @@
 // Status bar item showing connection mode, transport, and agent/lock/message counts.
 //
-// Spec: docs/spec.md [VSIX-CONNECTION-SWITCHER]
+// Spec: docs/specs/vsix/connection.md [VSIX-CONNECTION-SWITCHER]
 
 import * as vscode from 'vscode';
 import type { AppState, ConnectionStatus } from '../state/types';

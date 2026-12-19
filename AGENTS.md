@@ -119,5 +119,7 @@ too-many-cooks/                      # MCP server monorepo (npm workspaces)
 too_many_cooks_vscode_extension/     # VSIX (src/state/types.gen.ts from core's models.td)
 website/                             # docs site (Eleventy)
 scripts/                             # build/test/codegen scripts
-docs/                                # spec.md, specs/ (behaviour specs)
+docs/specs/                          # behaviour specs, one file per area; README.md = area + spec-ID index
+docs/plans/                          # work plans with checklists; README.md = priority index (pick work here)
+docs/research/                       # background write-ups
 ```
