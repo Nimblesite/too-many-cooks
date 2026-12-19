@@ -13,6 +13,7 @@ MCP server that coordinates AI agents editing the same codebase: file locks, pla
 **Language:** TypeScript / Node.js · **CI:** `make ci` · **Test:** `make test` · **Lint:** `make lint`
 
 ## Basics
+- ⛔ **CLOUD INTEGRATION IS ON PAUSE. DO NOT TOUCH IT.** No work on cloud mode, encryption/decryption, the cloud DB client, cloud config, or the VSIX cloud connection: no code, tests, specs, refactors, dedup or "fixes". Not even when an audit, coverage gap or hook points at it. Leave it exactly as it is until the user lifts the pause. ([CLOUD-PAUSE])
 - NEVER KILL (pkill) THE VSCODE PROCESS!!!
 - Register on Too Many Cooks immediately and KEEP YOUR KEY. Check messages regularly, lock files before editing, unlock after. Don't edit locked files; signal intent via plans and messages.
 - **[TMC-SYNC]** Read TMC every 5 minutes in a loop. Joining mid-way → read the captain's plan, claim an `open:` job, start now. Report each step to the captain; move only on its `GO`. Push captain = holder of the `captain:too-many-cooks` lock; only it pushes.
