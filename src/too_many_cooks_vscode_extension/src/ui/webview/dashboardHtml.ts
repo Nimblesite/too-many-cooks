@@ -84,6 +84,15 @@ function getItemStyles(): string {
       margin-left: 8px;
     }
     .badge-active { background: var(--vscode-testing-iconPassed); color: white; }
+    .chip {
+      display: inline-block;
+      padding: 1px 7px;
+      margin: 0 4px 2px 0;
+      border-radius: 10px;
+      font-size: 0.75em;
+      color: white;
+      background: hsl(var(--chip-hue), 55%, 40%);
+    }
     .empty { color: var(--vscode-descriptionForeground); font-style: italic; }
   </style>`;
 }
@@ -168,6 +177,7 @@ function getRenderAgentsScript(): string {
         : state.agents.map(a =>
           '<li class="list-item">' +
           '<div class="list-item-header">' + escapeHtml(a.agentName) + '</div>' +
+          '<div class="chips">' + a.tags.map(chipHtml).join('') + '</div>' +
           '<div class="list-item-detail">Last active: ' + formatTime(a.lastActive) + '</div>' +
           '</li>').join('');
     }
@@ -201,8 +211,8 @@ function getRenderMessagesScript(): string {
         ? '<li class="empty">No messages</li>'
         : sorted.map(m =>
           '<li class="list-item">' +
-          '<div class="list-item-header">' + escapeHtml(m.fromAgent) +
-          ' -> ' + (m.toAgent === '*' ? 'All' : escapeHtml(m.toAgent)) + '</div>' +
+          '<div class="list-item-header">' + (m.isPublic ? '🌐 ' : '🔒 ') + escapeHtml(m.fromAgent) +
+          ' -> ' + (m.toTag ? chipHtml(m.toTag) : escapeHtml(m.target)) + '</div>' +
           '<div class="list-item-detail">' +
           escapeHtml(m.content.substring(0, 100)) +
           (m.content.length > 100 ? '...' : '') +
@@ -234,6 +244,10 @@ function getUtilScript(): string {
       const div = document.createElement('div');
       div.textContent = str;
       return div.innerHTML;
+    }
+
+    function chipHtml(tag) {
+      return '<span class="chip" style="--chip-hue:' + Number(tag.hue) + '">#' + escapeHtml(tag.name) + '</span>';
     }
 
     function formatTime(ts) {

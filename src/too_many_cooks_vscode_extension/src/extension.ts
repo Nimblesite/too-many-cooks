@@ -34,6 +34,7 @@ import { createTestAPI } from './testApi';
 import { createTreeSorts } from './ui/tree/treeSort';
 import { getDialogService } from './services/dialogService';
 import { getFilePathFromItem } from './ui/tree/treeItemUtils';
+import { registerEditTagsCommand } from './ui/editTagsCommand';
 import { registerPruneCommand } from './ui/pruneCommand';
 import { registerResetKeyCommand } from './ui/resetKeyCommand';
 import { registerSendMessageCommand } from './ui/sendMessageCommand';
@@ -202,6 +203,7 @@ function registerAllCommands(
   context.subscriptions.push(registerDeleteAllAgentsCommand(sm, log));
   context.subscriptions.push(registerPruneCommand(sm, log));
   context.subscriptions.push(registerResetKeyCommand(sm, log));
+  context.subscriptions.push(registerEditTagsCommand(sm, log));
   context.subscriptions.push(registerSendMessageCommand(sm, log));
   context.subscriptions.push(registerCopyMessageContentCommand());
   context.subscriptions.push(registerCopyMessageAsQuoteCommand());

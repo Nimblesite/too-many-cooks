@@ -7,6 +7,7 @@ export interface DialogInputOptions {
   readonly password?: boolean;
   readonly placeHolder?: string;
   readonly prompt?: string;
+  readonly value?: string;
 }
 
 /** Subset of vscode.MessageOptions the extension uses, with readonly fields. */

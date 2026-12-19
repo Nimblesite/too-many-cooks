@@ -1,6 +1,6 @@
 // TestAPI interface and factory for integration tests.
 
-import type * as vscode from 'vscode';
+import * as vscode from 'vscode';
 import type { AgentDetails, AgentIdentity, AgentPlan, FileLock, Message } from './state/types';
 import type { AgentsTreeProvider } from './ui/tree/agentsTreeProvider';
 import type { LockTreeItem } from './ui/tree/lockTreeItem';
@@ -13,6 +13,8 @@ import { selectAgentDetails } from './state/selectors';
 export interface TreeItemSnapshot {
   readonly children?: readonly TreeItemSnapshot[];
   readonly description?: string;
+  /** ThemeIcon id, for message rows ([VSIX-TAG-CHIPS]). */
+  readonly icon?: string;
   readonly label: string;
 }
 
@@ -89,10 +91,8 @@ function toSnapshot<TItem extends vscode.TreeItem>(
 function toMessageSnapshot(item: MessageTreeItem): TreeItemSnapshot {
   const label: string = extractStringField(item, 'label');
   const desc: string = extractStringField(item, 'description');
-  if (desc.length > 0) {
-    return { description: desc, label };
-  }
-  return { label };
+  const icon: Record<string, string> = item.iconPath instanceof vscode.ThemeIcon ? { icon: item.iconPath.id } : {};
+  return desc.length > 0 ? { description: desc, label, ...icon } : { label, ...icon };
 }
 
 function findByLabel(snapshots: readonly TreeItemSnapshot[], name: string): TreeItemSnapshot | null {

@@ -252,6 +252,9 @@ export class StoreManager {
     return parseAgentRegistration(parseStreamableHttpResponse(text));
   }
 
+  /** [AGENT-TAGS] Replace `agentName`'s tags (`[]` clears); the server validates them. */
+  public async setAgentTags(agentName: string, tags: readonly string[]): Promise<void> { await this.postAdmin('/admin/set-tags', { agentName, tags }); }
+
   public async sendMessage(fromAgent: string, toAgent: string, content: string): Promise<void> {
     await this.postAdmin('/admin/send-message', { content, fromAgent, toAgent });
   }

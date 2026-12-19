@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import type { AgentIdentity, AgentPlan, AppState, FileLock, Message } from '../../state/types';
 import { type LogFn, runDetached } from '../../services/logging';
+import { messageTarget, tagHue } from '../tags';
 import { selectAgents, selectLocks, selectMessages, selectPlans } from '../../state/selectors';
 import type { StoreManager } from '../../services/storeManager';
 import { getDashboardHtml } from './dashboardHtml';
@@ -53,6 +54,11 @@ export class DashboardPanel {
   }
 }
 
+/** [VSIX-TAG-CHIPS] A chip: the tag and its stable hue. */
+function tagChip(tag: string): Record<string, unknown> {
+  return { hue: tagHue(tag), name: tag };
+}
+
 function buildWebviewData(state: Readonly<AppState>): Record<string, unknown> {
   return {
     agents: selectAgents(state).map(
@@ -61,6 +67,7 @@ function buildWebviewData(state: Readonly<AppState>): Record<string, unknown> {
           agentName: agent.agentName,
           lastActive: agent.lastActive,
           registeredAt: agent.registeredAt,
+          tags: agent.tags.map(tagChip),
         };
       },
     ),
@@ -82,8 +89,11 @@ function buildWebviewData(state: Readonly<AppState>): Record<string, unknown> {
           createdAt: msg.createdAt,
           fromAgent: msg.fromAgent,
           id: msg.id,
+          isPublic: msg.isPublic,
           readAt: msg.readAt,
+          target: messageTarget(msg),
           toAgent: msg.toAgent,
+          toTag: msg.toTag === null ? null : tagChip(msg.toTag),
         };
       },
     ),

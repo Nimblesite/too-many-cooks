@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import { type Comparator, MESSAGE_SORTS, type TreeSorts, sortOption } from './treeSort';
 import { getRelativeTime, getRelativeTimeShort } from './relativeTime';
+import { messageTarget, messageTargetLong } from '../tags';
 import type { Message } from '../../state/types';
 import { MessageTreeItem } from './messageTreeItem';
 import type { StoreManager } from '../../services/storeManager';
@@ -41,12 +42,7 @@ export function createMessageItems(
 }
 
 export function createMessageItem(msg: Readonly<Message>): MessageTreeItem {
-  let target: string;
-  if (msg.toAgent === '*') {
-    target = 'all';
-  } else {
-    target = msg.toAgent;
-  }
+  const target: string = messageTarget(msg);
   const relativeTime: string = getRelativeTimeShort(msg.createdAt);
    
   let statusPart: string = '';
@@ -63,23 +59,16 @@ export function createMessageItem(msg: Readonly<Message>): MessageTreeItem {
   item.contextValue = 'message';
   item.tooltip = createTooltip(msg);
 
-  if (msg.readAt === null) {
-    item.iconPath = new vscode.ThemeIcon(
-      'circle-filled',
-      new vscode.ThemeColor('charts.yellow'),
-    );
-  }
+  // [VSIX-TAG-CHIPS] Unread wins; otherwise a globe for public, a lock for private.
+  item.iconPath = msg.readAt === null
+    ? new vscode.ThemeIcon('circle-filled', new vscode.ThemeColor('charts.yellow'))
+    : new vscode.ThemeIcon(msg.isPublic ? 'globe' : 'lock');
 
   return item;
 }
 
 function createTooltip(msg: Readonly<Message>): vscode.MarkdownString {
-  let target: string;
-  if (msg.toAgent === '*') {
-    target = 'Everyone (broadcast)';
-  } else {
-    target = msg.toAgent;
-  }
+  const target: string = messageTargetLong(msg);
   const quotedContent: string = msg.content.split('\n').join('\n> ');
   const sentDate: Date = new Date(msg.createdAt);
   const relativeTime: string = getRelativeTime(msg.createdAt);
@@ -90,6 +79,7 @@ function createTooltip(msg: Readonly<Message>): vscode.MarkdownString {
   md.appendMarkdown(`> ${quotedContent}\n\n`);
   md.appendMarkdown('---\n\n');
   md.appendMarkdown(`**Sent:** ${String(sentDate)} (${relativeTime})\n\n`);
+  md.appendMarkdown(`**Visibility:** ${msg.isPublic ? 'public' : 'private'}\n\n`);
 
   if (msg.readAt === null) {
     md.appendMarkdown('**Status:** Unread\n\n');

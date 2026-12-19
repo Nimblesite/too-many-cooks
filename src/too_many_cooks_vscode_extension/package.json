@@ -149,6 +149,12 @@
         "category": "Too Many Cooks"
       },
       {
+        "command": "tooManyCooks.editAgentTags",
+        "title": "Edit Tags…",
+        "category": "Too Many Cooks",
+        "icon": "$(tag)"
+      },
+      {
         "command": "tooManyCooks.copyLockPath",
         "title": "Copy File Path",
         "category": "Too Many Cooks"
@@ -272,6 +278,11 @@
           "command": "tooManyCooks.resetAgentKey",
           "when": "view == tooManyCooksAgents && viewItem == deletableAgent",
           "group": "2_actions@2"
+        },
+        {
+          "command": "tooManyCooks.editAgentTags",
+          "when": "view == tooManyCooksAgents && viewItem == deletableAgent",
+          "group": "2_actions@3"
         },
         {
           "command": "tooManyCooks.sendMessage",

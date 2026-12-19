@@ -38,11 +38,11 @@ Specs: [`[MSG-PRIVACY]`, `[MSG-VISIBILITY]`, `[MSG-TAGS]`](../specs/tools/messag
 - [ ] `status` recent headers carry `to_tag`
 
 ### `[VSIX-TAG-CHIPS]`
-- [ ] Parse `tags`, `is_public` and `to_tag`
-- [ ] Chips in the dashboard, with a stable colour per tag
-- [ ] `#tag` descriptions in the Agents and Messages trees; lock and globe icons
-- [ ] An **Edit Tags…** context command that calls `/admin/set-tags`
-- [ ] E2E: tags set by MCP show as chips; edited tags reach the server; tag message chips
+- [x] Parse `tags`, `is_public` and `to_tag`
+- [x] Chips in the dashboard, with a stable colour per tag (`src/ui/tags.ts` `tagHue`)
+- [x] `#tag` descriptions in the Agents and Messages trees; lock and globe icons
+- [x] An **Edit Tags…** context command that calls `/admin/set-tags`
+- [ ] E2E: `editAgentTags.test.ts` written (edit/cancel/refuse/clear, tag message row, lock/globe icons); needs a green headless run
 
 ### Docs and ship
 - [x] Spec sections

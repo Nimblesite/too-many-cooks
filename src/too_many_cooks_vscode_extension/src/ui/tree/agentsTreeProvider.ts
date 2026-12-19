@@ -10,6 +10,7 @@ import { StoreTreeProviderBase } from './storeTreeProviderBase';
 import { createMessageItems } from './messagesTreeProvider';
 import { getLockExpiresIn } from './lockTiming';
 import { selectAgentDetails } from '../../state/selectors';
+import { tagLabels } from '../tags';
 
 /** Agents view rows: agent tree items plus message rows under each agent's Messages node. */
 export type AgentsViewItem = AgentTreeItem | MessageTreeItem;
@@ -70,10 +71,9 @@ function createAgentItem(detail: Readonly<AgentDetails>): AgentTreeItem {
     parts.push(formatCount(msgCount, 'msg'));
   }
 
-  let desc: string = 'idle';
-  if (parts.length > 0) {
-    desc = parts.join(', ');
-  }
+  const activity: string = parts.length > 0 ? parts.join(', ') : 'idle';
+  // [VSIX-TAG-CHIPS] Tags lead the description.
+  const desc: string = detail.agent.tags.length > 0 ? `${tagLabels(detail.agent.tags)} · ${activity}` : activity;
 
   const item: AgentTreeItem = new AgentTreeItem({
     agentName: detail.agent.agentName,
