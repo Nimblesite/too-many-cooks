@@ -16,29 +16,29 @@ Thumbs.db
 node_modules/
 
 # Build outputs
-too-many-cooks/build/
-too-many-cooks/packages/core/build/
-too-many-cooks/packages/local/build/
-too-many-cooks/packages/cloud-proxy/build/
-too_many_cooks_vscode_extension/out/
+src/too-many-cooks/build/
+src/too-many-cooks/packages/core/build/
+src/too-many-cooks/packages/local/build/
+src/too-many-cooks/packages/cloud-proxy/build/
+src/too_many_cooks_vscode_extension/out/
 *.tsbuildinfo
 
 # Logs
-too-many-cooks/logs/
-too_many_cooks_vscode_extension/logs/
+src/too-many-cooks/logs/
+src/too_many_cooks_vscode_extension/logs/
 scripts/logs/
 
 # Coverage
-too-many-cooks/coverage/
-too_many_cooks_vscode_extension/coverage/
-too_many_cooks_vscode_extension/coverage-integration/
-too_many_cooks_vscode_extension/.v8-coverage/
-website/coverage/
+src/too-many-cooks/coverage/
+src/too_many_cooks_vscode_extension/coverage/
+src/too_many_cooks_vscode_extension/coverage-integration/
+src/too_many_cooks_vscode_extension/.v8-coverage/
+src/website/coverage/
 
 # Test artifacts
 test-results/
-too_many_cooks_vscode_extension/.vscode-test/
-website/playwright-report/
+src/too_many_cooks_vscode_extension/.vscode-test/
+src/website/playwright-report/
 
 # Distributed files
 *.vsix
@@ -46,7 +46,7 @@ website/playwright-report/
 too-many-cooks-0.4.0.tar.gz
 
 # Website
-website/_site/
+src/website/_site/
 
 # Runtime data
 .too_many_cooks/
@@ -60,13 +60,13 @@ codegen/.dart_tool/
 
 .test-vsix-workspace/
 
-too-many-cooks/packages/too-many-cooks/logs/
+src/too-many-cooks/packages/too-many-cooks/logs/
 
 
 
-too-many-cooks/packages/too-many-cooks/build
-too-many-cooks/packages/too-many-cooks/coverage
-too-many-cooks/packages/too-many-cooks/.v8-coverage/
+src/too-many-cooks/packages/too-many-cooks/build
+src/too-many-cooks/packages/too-many-cooks/coverage
+src/too-many-cooks/packages/too-many-cooks/.v8-coverage/
 .ghissues/
 
 
@@ -77,12 +77,12 @@ logs/
 
 .deslop/
 # [DB-MIGRATE] DataProviderMigrate binaries — fetched by scripts/fetch-dataprovider.mjs, shipped in the npm package
-too-many-cooks/packages/too-many-cooks/dataprovider/
+src/too-many-cooks/packages/too-many-cooks/dataprovider/
 
 # Single-executable server: pinned Node runtimes cache + staged VSIX payload
-too-many-cooks/.sea-cache/
-too_many_cooks_vscode_extension/bin/
-too_many_cooks_vscode_extension/shipwright.json
+src/too-many-cooks/.sea-cache/
+src/too_many_cooks_vscode_extension/bin/
+src/too_many_cooks_vscode_extension/shipwright.json
 
 # Factory run state (deadline, log)
 .factory/

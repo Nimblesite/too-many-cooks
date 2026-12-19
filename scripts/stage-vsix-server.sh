@@ -9,7 +9,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-EXT="$ROOT/too_many_cooks_vscode_extension"
+EXT="$ROOT/src/too_many_cooks_vscode_extension"
 TARGET="${1:-$(node -p 'process.platform + "-" + process.arch')}"
 
 rm -rf "$EXT/bin"

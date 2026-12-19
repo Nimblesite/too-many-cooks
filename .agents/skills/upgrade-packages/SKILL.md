@@ -9,9 +9,9 @@ argument-hint: "[--check-only] [--major] [package-name]"
 `--check-only` stops after listing. `--major` takes breaking bumps. A package name upgrades just that package.
 
 Manifests:
-- `too-many-cooks/package.json` (workspaces `packages/core` and `packages/too-many-cooks`)
-- `too_many_cooks_vscode_extension/package.json`
-- `website/package.json`
+- `src/too-many-cooks/package.json` (workspaces `packages/core` and `packages/too-many-cooks`)
+- `src/too_many_cooks_vscode_extension/package.json`
+- `src/website/package.json`
 
 In each: `npm outdated` to list, `npm update` to upgrade (with `--major`: `npx npm-check-updates -u && npm install`).
 

@@ -55,10 +55,10 @@ Duplicate code is the #1 review rejection. Follow [deslop for AI](https://deslop
 ## Models — typeDiagram ([MODEL-TYPEDIAGRAM])
 - **All models MUST be declared in typeDiagram (`.td`) and code-generated.** Never hand-write model types. Syntax: [language reference](https://typediagram.dev/docs/language-reference.html).
 - Generate with `scripts/generate-models.sh` (`typediagram --to typescript`). Output files are `*.gen.ts` — DO NOT EDIT them.
-- One source: `too-many-cooks/packages/core/src/models.td` generates both `packages/core/src/types.gen.ts` and the VSIX `src/state/types.gen.ts`. JSON mappers live in `packages/core/src/types-json.ts`.
+- One source: `src/too-many-cooks/packages/core/src/models.td` generates both `packages/core/src/types.gen.ts` and the VSIX `src/state/types.gen.ts`. JSON mappers live in `packages/core/src/types-json.ts`.
 
 ## Database — DataProvider Migrations ([DB-MIGRATE])
-- **Schema is defined ONLY in DataProvider YAML** (`too-many-cooks/packages/too-many-cooks/schema/tmc-schema.yaml`) and applied with the **`DataProviderMigrate` CLI** ([docs](https://dataprovider.tech/docs/migrations/)). The same YAML targets SQLite and PostgreSQL.
+- **Schema is defined ONLY in DataProvider YAML** (`src/too-many-cooks/packages/too-many-cooks/schema/tmc-schema.yaml`) and applied with the **`DataProviderMigrate` CLI** ([docs](https://dataprovider.tech/docs/migrations/)). The same YAML targets SQLite and PostgreSQL.
 - Use the standalone per-platform CLI binaries from [GitHub Releases](https://github.com/Nimblesite/DataProvider/releases), pinned in `scripts/dataprovider-version`. Never shell out to `npx`/network at runtime to create a DB. **Using .NET is ILLEGAL** — no `dotnet` CLI, no installed runtime; ship the self-contained binary (guarded by `test/migrate_no_dotnet_test.ts`).
 - **Prisma is banned.** Raw DDL (`CREATE TABLE`, etc.) is ILLEGAL. All schema changes are YAML edits.
 - Enforce referential integrity (FKs); `onDelete: Cascade` is fine.
@@ -106,18 +106,18 @@ make setup   # install dependencies
 - `make test` is fail-fast (never `--no-fail-fast`) and enforces coverage from `coverage-thresholds.json` only — not env vars or CI YAML. Ratchet up only. To debug one test, invoke the runner directly.
 
 ## Web & SEO
-Before editing `website/` (Eleventy), read [Succeeding in AI Search](https://developers.google.com/search/blog/2025/05/succeeding-in-ai-search), [SEO Starter Guide](https://developers.google.com/search/docs/fundamentals/seo-starter-guide), [Using Gen AI Content](https://developers.google.com/search/docs/fundamentals/using-gen-ai-content).
+Before editing `src/website/` (Eleventy), read [Succeeding in AI Search](https://developers.google.com/search/blog/2025/05/succeeding-in-ai-search), [SEO Starter Guide](https://developers.google.com/search/docs/fundamentals/seo-starter-guide), [Using Gen AI Content](https://developers.google.com/search/docs/fundamentals/using-gen-ai-content).
 
 ## Codebase Structure
 
 ```
-too-many-cooks/                      # MCP server monorepo (npm workspaces)
+src/too-many-cooks/                      # MCP server monorepo (npm workspaces)
   packages/core/                     # shared types, tools, server, DB contract tests
   packages/too-many-cooks/           # server entrypoint: SQLite + encrypted cloud backends
     schema/                          # DataProvider YAML schema (DB source of truth)
   napper/                            # HTTP admin/smoke test suites
-too_many_cooks_vscode_extension/     # VSIX (src/state/types.gen.ts from core's models.td)
-website/                             # docs site (Eleventy)
+src/too_many_cooks_vscode_extension/     # VSIX (src/state/types.gen.ts from core's models.td)
+src/website/                             # docs site (Eleventy)
 scripts/                             # build/test/codegen scripts
 docs/specs/                          # behaviour specs, one file per area; README.md = area + spec-ID index
 docs/plans/                          # work plans with checklists; README.md = priority index (pick work here)

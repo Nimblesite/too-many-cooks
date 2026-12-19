@@ -6,7 +6,7 @@ CRITICAL: THERE IS ONLY ONE SERVER **PER WORKSPACE FOLDER**. IT SERVES BOTH MCP 
 
 MCP server enabling multiple AI agents to safely edit a git repository simultaneously. Provides advisory file locking, agent identity, inter-agent messaging, plan visibility, and real-time event notifications.
 
-**Location**: `too-many-cooks/` (server monorepo), `too_many_cooks_vscode_extension/` (VSIX), `website/` (docs).
+**Location**: `src/too-many-cooks/` (server monorepo), `src/too_many_cooks_vscode_extension/` (VSIX), `src/website/` (docs).
 
 **Tech Stack**: TypeScript 7 on Node.js, SQLite (better-sqlite3) with DataProvider migrations, express, @modelcontextprotocol/sdk
 
@@ -49,9 +49,9 @@ ONE HTTP server:
 
 | Package | Role |
 |---------|------|
-| `too-many-cooks/packages/core/` | Shared types (`models.td` → `types.gen.ts`), MCP tools, server wiring, DB contract tests. Published as `too-many-cooks-core`. |
-| `too-many-cooks/packages/too-many-cooks/` | Server entrypoint: SQLite and encrypted cloud backends, DataProvider schema. Published as `too-many-cooks`. |
-| `too_many_cooks_vscode_extension/` | VSCode extension. Talks to server via `/admin/*` REST endpoints. Receives all state changes via Streamable HTTP push. Tree views for agents, locks, messages, plans. |
+| `src/too-many-cooks/packages/core/` | Shared types (`models.td` → `types.gen.ts`), MCP tools, server wiring, DB contract tests. Published as `too-many-cooks-core`. |
+| `src/too-many-cooks/packages/too-many-cooks/` | Server entrypoint: SQLite and encrypted cloud backends, DataProvider schema. Published as `too-many-cooks`. |
+| `src/too_many_cooks_vscode_extension/` | VSCode extension. Talks to server via `/admin/*` REST endpoints. Receives all state changes via Streamable HTTP push. Tree views for agents, locks, messages, plans. |
 
 ---
 

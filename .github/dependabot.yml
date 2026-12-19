@@ -53,9 +53,9 @@ updates:
   # One grouped PR per directory, every bump type collapsed in.
   - package-ecosystem: npm
     directories:
-      - /too-many-cooks
-      - /too_many_cooks_vscode_extension
-      - /website
+      - /src/too-many-cooks
+      - /src/too_many_cooks_vscode_extension
+      - /src/website
     target-branch: "dependabot-upgrades"
     schedule:
       interval: weekly

@@ -11,5 +11,6 @@ Gate: `coverage-thresholds.json`, which only ratchets up. Tests are E2E and blac
 - [ ] Server: the 500 paths in `admin_routes` (a DB failure maps to 500 with the error code)
 - [ ] Server: SQLite lock races (concurrent acquire, renew after expiry)
 - [ ] Server: `bin/server` argument and exit paths
+- [ ] Flake: `startLocalServerPicker` once accepted the picker's 2nd row ("Connect to TMC Cloud") on a cold VS Code start; `runAndAcceptFirst` must select the row by label, not press Enter blindly
 - [ ] Ratchet the MCP threshold to the measured value
 - [ ] VSIX: cloud lines, but only once `[CLOUD-PAUSE]` is lifted

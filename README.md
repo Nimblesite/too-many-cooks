@@ -2,7 +2,7 @@
 
 Multi-agent coordination MCP server. Lets multiple AI agents safely edit the same codebase simultaneously using file locking, messaging, and shared plans.
 
-![Too Many Cooks VSCode Extension dashboard](https://raw.githubusercontent.com/Nimblesite/too-many-cooks/main/website/src/assets/images/vsix-dashboard.png)
+![Too Many Cooks VSCode Extension dashboard](https://raw.githubusercontent.com/Nimblesite/too-many-cooks/main/src/website/src/assets/images/vsix-dashboard.png)
 
 ## Quick Start
 
@@ -44,8 +44,8 @@ Then run **Too Many Cooks: Choose Connection Mode** → **Start Local Server** t
 
 | Package | Description |
 |---------|-------------|
-| [too-many-cooks](too-many-cooks/) | MCP server + data layer (TypeScript/Node.js) |
-| [too_many_cooks_vscode_extension](too_many_cooks_vscode_extension/) | VSCode extension for monitoring agent coordination |
+| [too-many-cooks](src/too-many-cooks/) | MCP server + data layer (TypeScript/Node.js) |
+| [too_many_cooks_vscode_extension](src/too_many_cooks_vscode_extension/) | VSCode extension for monitoring agent coordination |
 
 ## Features
 

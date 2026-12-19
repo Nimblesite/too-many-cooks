@@ -1,5 +1,5 @@
 {
-  "$schema": "./too-many-cooks/node_modules/oxlint/configuration_schema.json",
+  "$schema": "./src/too-many-cooks/node_modules/oxlint/configuration_schema.json",
   "plugins": [
     "eslint",
     "typescript",

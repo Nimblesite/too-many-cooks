@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 import { downloadVerified, extract, parseSums } from "./lib/fetch-verified.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const WORKSPACE = join(ROOT, "too-many-cooks");
+const WORKSPACE = join(ROOT, "src", "too-many-cooks");
 const PKG = join(WORKSPACE, "packages", "too-many-cooks");
 const SCRIPTS = join(ROOT, "scripts");
 const NODE_VERSION = readFileSync(join(SCRIPTS, "sea-node-version"), "utf8").trim();

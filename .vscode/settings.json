@@ -2,7 +2,7 @@
   "_agent_pmo": "74cf183",
   "nodejs-testing.enabled": true,
   "nodejs-testing.include": [
-    "too-many-cooks/test/**/*_test.ts"
+    "src/too-many-cooks/test/**/*_test.ts"
   ],
   "nodejs-testing.nodeArgs": [
     "--import",

@@ -15,10 +15,10 @@ stamp() {
   (cd "$1" && npm version "$VERSION" --no-git-tag-version --allow-same-version --ignore-scripts >/dev/null)
 }
 
-stamp "$ROOT/too-many-cooks/packages/core"
-stamp "$ROOT/too-many-cooks/packages/too-many-cooks"
-(cd "$ROOT/too-many-cooks/packages/too-many-cooks" && npm pkg set "dependencies.too-many-cooks-core=^$VERSION")
-stamp "$ROOT/too_many_cooks_vscode_extension"
+stamp "$ROOT/src/too-many-cooks/packages/core"
+stamp "$ROOT/src/too-many-cooks/packages/too-many-cooks"
+(cd "$ROOT/src/too-many-cooks/packages/too-many-cooks" && npm pkg set "dependencies.too-many-cooks-core=^$VERSION")
+stamp "$ROOT/src/too_many_cooks_vscode_extension"
 
 MANIFEST="$ROOT/shipwright.json"
 jq --arg v "$VERSION" '.product.version = $v' "$MANIFEST" > "$MANIFEST.tmp"

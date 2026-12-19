@@ -61,7 +61,7 @@ Stale-lock recovery is mandatory: a server that was `SIGKILL`ed leaves a lock be
 
 ### `[SERVER-ROUTE-SESSIONS]` — One session plumbing for `/mcp` and `/admin/events`
 
-Both Streamable HTTP endpoints share one implementation (`too-many-cooks/packages/too-many-cooks/bin/session_routes.ts`). Each `initialize` creates a transport keyed by its session ID. Later requests must carry a known `mcp-session-id`. Closing a transport removes it from its session map.
+Both Streamable HTTP endpoints share one implementation (`src/too-many-cooks/packages/too-many-cooks/bin/session_routes.ts`). Each `initialize` creates a transport keyed by its session ID. Later requests must carry a known `mcp-session-id`. Closing a transport removes it from its session map.
 
 ### `[SESSION-LIFECYCLE]` — Session edge cases on the wire
 

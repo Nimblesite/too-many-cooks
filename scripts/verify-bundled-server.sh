@@ -11,7 +11,7 @@ set -euo pipefail
 TARGET="${1:?usage: verify-bundled-server.sh <target> <version>}"
 VERSION="${2:?usage: verify-bundled-server.sh <target> <version>}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-EXE="$ROOT/too_many_cooks_vscode_extension/bin/$TARGET/too-many-cooks"
+EXE="$ROOT/src/too_many_cooks_vscode_extension/bin/$TARGET/too-many-cooks"
 if [[ "$TARGET" == win32-* ]]; then EXE="$EXE.exe"; fi
 PORT=4199
 ATTEMPTS=150
