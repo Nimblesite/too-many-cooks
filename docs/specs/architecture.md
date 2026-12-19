@@ -2,7 +2,7 @@
 
 CRITICAL: THERE IS ONLY ONE SERVER **PER WORKSPACE FOLDER**. IT SERVES BOTH MCP and ADMIN ROUTES. One folder → exactly one server. Two folders → two independent servers that **never** touch each other's port, process, database, or logs. See [Server Lifecycle & Process Isolation](server/lifecycle.md).
 
-## Overview
+## `[ARCH-OVERVIEW]` — Overview
 
 MCP server enabling multiple AI agents to safely edit a git repository simultaneously. Provides advisory file locking, agent identity, inter-agent messaging, plan visibility, and real-time event notifications.
 
@@ -45,7 +45,7 @@ ONE HTTP server:
 ---
 
 
-## Package Structure
+## `[ARCH-PACKAGES]` — Package structure
 
 | Package | Role |
 |---------|------|
@@ -55,20 +55,20 @@ ONE HTTP server:
 
 ---
 
-## Key Behaviors
+## `[ARCH-BEHAVIORS]` — Key behaviors
 
 Each links to its section: `[TOOL-REGISTER]`, `[TOOL-LOCK]`, `[TOOL-MESSAGE]`, `[EVENTS-PUSH]`.
 
 1. **Session auth**: Register (name only) or reconnect (key only) per connection, session identity used for all subsequent calls
 2. **Lock expiry**: Any agent can force_release expired locks
 3. **Optimistic concurrency**: Version column on locks prevents races
-4. **Retry policy**: 3 attempts, exponential backoff for transient database errors
+4. **Retry policy**: up to 3 immediate attempts for retryable SQLite errors (`withRetry`, `defaultRetryPolicy`). SQLite is synchronous, so no delay is slept; the computed delay is only reported to `onRetry`
 5. **Broadcast messages**: Use `*` as to_agent
 6. **Real-time events**: Server pushes notifications to all connected agents and the VSIX via Streamable HTTP — no polling
 
 ---
 
-## Defaults
+## `[ARCH-DEFAULTS]` — Defaults
 
 | Setting | Value |
 |---------|-------|

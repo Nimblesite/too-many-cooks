@@ -3,7 +3,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { parseStreamableHttpResponse } from '../../src/services/httpClient';
-import { describeIsRecordSuite } from './testSupport';
 
 /** assert.throws predicate: any Error whose message contains the fragment. */
 function isErrorWith(fragment = ''): (err: unknown) => boolean {
@@ -15,8 +14,6 @@ function assertParsedId(streamText: string, expectedId: number): void {
   const result: Record<string, unknown> = parseStreamableHttpResponse(streamText);
   assert.strictEqual(result.id, expectedId);
 }
-
-describeIsRecordSuite();
 
 describe('parseStreamableHttpResponse', () => {
   it('parses direct JSON response', () => {

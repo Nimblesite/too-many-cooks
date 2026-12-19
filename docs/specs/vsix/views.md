@@ -1,8 +1,8 @@
 # VSIX views and commands
 
-## VSIX behavior
+## `[VSIX-VIEWS]` — VSIX behavior
 
-The VSIX connects to `/admin/events` (Streamable HTTP) on startup and receives the same event stream as agents. When an `agent_deactivated` event arrives, the VSIX immediately reflects this in the tree view (greyed out, offline indicator, etc.). No polling — the VSIX is purely reactive to push events.
+The VSIX connects to `/admin/events` (Streamable HTTP) on startup and receives the same event stream as agents. When an `agent_deactivated` event arrives, the VSIX refreshes and the agent's row switches to the disconnected (unplugged) icon (`[CONN-ACTIVE]`, `[VSIX-PRUNE]`). No polling — the VSIX is purely reactive to push events.
 
 ### `[VSIX-SORT]` — Tree views are sorted; default order is defined and user-selectable
 

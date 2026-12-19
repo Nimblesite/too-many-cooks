@@ -1,4 +1,4 @@
-// Too Many Cooks VSCode Extension - TypeScript.
+// Too Many Cooks VSCode Extension - TypeScript ([VSIX-VIEWS]).
 // Visualizes the Too Many Cooks multi-agent coordination system.
 //
 // Spec: docs/specs/vsix/connection.md [VSIX-CONNECTION-SWITCHER]

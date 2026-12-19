@@ -19,6 +19,7 @@ import { createMcpConfigManager } from '../../src/services/mcpConfigManager';
 import { resolveServerLaunch } from '../../src/services/serverResolver';
 import { restoreLastConnection } from '../../src/ui/connectionPicker';
 import { setGlobalSetting } from './settings';
+import { closeServer } from '../pure/testSupport';
 import { shipwrightVscodeApi } from '../../src/services/shipwrightVscodeApi';
 
 /** A port of its own, clear of the suite server and the picker suite's 4143. */
@@ -122,7 +123,7 @@ suite('Restore last connection on activation', () => {
       assertEqual(fs.existsSync(config), false, 'no agent config written for a refused restore');
       assertEqual(deps.globalState.get<LocalTarget>(STATE_KEY)?.port, RESTORE_PORT, 'the saved target survives a refused restore');
     } finally {
-      await new Promise<void>((resolve: () => void): void => { squatter.close((): void => { resolve(); }); });
+      await closeServer(squatter);
     }
   });
 

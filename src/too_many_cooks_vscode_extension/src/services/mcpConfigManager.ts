@@ -6,7 +6,7 @@ import type { AgentType, HttpStreamableConfig, StdioConfig } from './connectionT
 import { dirname, join } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { LogFn } from './logging';
-import { isRecord } from './httpClient';
+import { isRecord } from '../state/models-json.gen';
 
 /** MCP server entry name in agent config files. */
 const MCP_SERVER_NAME: string = 'too-many-cooks';

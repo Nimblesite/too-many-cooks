@@ -1,5 +1,7 @@
 // HTTP client utilities for MCP server communication.
 
+import { isRecord } from '../state/models-json.gen';
+
 const CONTENT_TYPE_JSON: string = 'application/json';
 const MCP_ACCEPT_HEADER: string = 'application/json, text/event-stream';
 export const DATA_PREFIX: string = 'data: ';
@@ -61,10 +63,6 @@ export async function checkServerAvailable(baseUrl: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function parseStreamableHttpResponse(text: string): Record<string, unknown> {

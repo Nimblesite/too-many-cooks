@@ -25,7 +25,8 @@ import { createConnectionManager } from '../../src/services/connectionManager';
 import { resolveServerLaunch } from '../../src/services/serverResolver';
 import type { ConnectionManager, LocalLaunchSpec } from '../../src/services/connectionManager';
 import type { ConnectionTarget } from '../../src/services/connectionTypes';
-import { checkServerAvailable, isRecord } from '../../src/services/httpClient';
+import { checkServerAvailable } from '../../src/services/httpClient';
+import { isRecord } from '../../src/state/models-json.gen';
 import { removeDir } from '../pure/testSupport';
 import { assertEqual, assertOk, delay } from './testHelpers';
 

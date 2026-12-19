@@ -34,5 +34,8 @@
         ]
       }
     ]
-  }
+  },
+  "ignorePatterns": [
+    "**/*.gen.ts"
+  ]
 }

@@ -27,7 +27,7 @@ export type RetryPolicy = {
   readonly baseDelayMs: number;
 };
 
-/** Default retry policy. */
+/** [ARCH-BEHAVIORS] Default retry policy: 3 immediate attempts. */
 export const defaultRetryPolicy: RetryPolicy = {
   maxAttempts: 3,
   baseDelayMs: 100,

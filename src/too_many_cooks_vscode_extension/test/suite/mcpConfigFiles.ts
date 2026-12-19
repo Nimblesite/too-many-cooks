@@ -2,7 +2,7 @@
 // implementation, shared by every suite that checks what the extension wrote.
 
 import * as fs from 'fs';
-import { isRecord } from '../../src/services/httpClient';
+import { isRecord } from '../../src/state/models-json.gen';
 
 /** Read an MCP config file and return its mcpServers object. */
 export function readMcpServers(filePath: string): Record<string, unknown> {

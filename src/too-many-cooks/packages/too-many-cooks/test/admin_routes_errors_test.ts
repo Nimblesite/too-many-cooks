@@ -22,7 +22,7 @@ import {
 
 import { bindTestDb } from "./support/db_fixture.js";
 import { getArrayField, getStringField, parseJsonRecord } from "./support/json.js";
-import { postAdmin } from "./support/server_process.js";
+import { closeServer, postAdmin } from "./support/server_process.js";
 
 const TEST_DB_PATH = ".test_admin_routes_errors.db";
 const HTTP_OK = 200;
@@ -64,7 +64,7 @@ const startAdminApp = async (
   return {
     baseUrl: `http://127.0.0.1:${String(port)}`,
     close: async (): Promise<void> => {
-      await new Promise<void>((resolve: () => void): void => { server.close((): void => { resolve(); }); });
+      await closeServer(server);
     },
   };
 };

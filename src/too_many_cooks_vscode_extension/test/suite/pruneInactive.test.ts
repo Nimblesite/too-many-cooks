@@ -242,10 +242,10 @@ suite('Prune Inactive — command E2E', () => {
     const stillWorks = await directToolCall(TEST_BASE_URL, liveSession, 'plan', { action: 'update', current_task: 'still here', goal: 'kept' });
     assertOk(!stillWorks.includes('UNAUTHORIZED'), `kept agent still authenticates: ${stillWorks}`);
 
-    // Its session closes: shown disconnected, and the next prune removes it with its lock.
+    // Its session closes: the pushed agent_deactivated ([CONN-LIFECYCLE]) alone flips it to
+    // disconnected (no manual refresh), and the next prune removes it with its lock.
     await closeMcpSession(TEST_BASE_URL, MCP_ENDPOINT, liveSession);
-    await api.refreshStatus();
-    await waitForCondition(() => isConnected(api, liveName) === false, `${liveName} to show disconnected`);
+    await waitForCondition(() => isConnected(api, liveName) === false, `${liveName} to show disconnected via push`);
     assertConnection(api, liveName, false, 'session closed');
     await pruneConfirmed(api, (await passMillisecond()) + 1, liveName);
     assertLocksInTree(api, [CONNECTED_LOCK], false);

@@ -3,8 +3,8 @@
 import assert from 'node:assert';
 import { readFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
-import { after, before, describe, it } from 'node:test';
-import { isRecord } from '../../src/services/httpClient';
+import { after, before, it } from 'node:test';
+import { isRecord } from '../../src/state/models-json.gen';
 import { Store } from '../../src/state/store';
 import type { AppState } from '../../src/state/types';
 import type { AgentIdentity, AgentPlan, AppAction, FileLock, Message } from '../../src/state/types';
@@ -106,9 +106,12 @@ export function useHttpTestServer(port: number, handle: TestRequestHandler): voi
   before(async (): Promise<void> => {
     await new Promise<void>((resolve: () => void): void => { server.listen(port, resolve); });
   });
-  after(async (): Promise<void> => {
-    await new Promise<void>((resolve: () => void): void => { server.close((): void => { resolve(); }); });
-  });
+  after(async (): Promise<void> => { await closeServer(server); });
+}
+
+/** Close an HTTP server and wait until it has stopped listening. */
+export async function closeServer(server: http.Server): Promise<void> {
+  await new Promise<void>((resolve: () => void): void => { server.close((): void => { resolve(); }); });
 }
 
 /** A store action case: actions applied to a fresh store, then a count assertion. */
@@ -131,40 +134,6 @@ export function describeCollectionActionCases(cases: readonly CollectionActionCa
       );
     });
   }
-}
-
-/** Assert a field reader falls back for a wrong-typed value and for a missing key. */
-export function assertFieldFallback(
-  reader: (record: Record<string, unknown>, key: string) => unknown,
-  key: string,
-  invalidValue: unknown,
-  fallback: unknown,
-): void {
-  assert.strictEqual(reader({ [key]: invalidValue }, key), fallback, `${key} wrong type`);
-  assert.strictEqual(reader({}, key), fallback, `${key} missing`);
-}
-
-/** Values the record guard must reject. */
-const NON_RECORD_VALUES: readonly unknown[] = [null, [], 'string', 42, undefined, true];
-
-/**
- * Shared suite for the snake_case record guard.
- * [MODEL-PARSE-RECORD] Both parser modules assert the same contract, so it
- * lives here once instead of being copy-pasted per module.
- */
-export function describeIsRecordSuite(): void {
-  describe('isRecord', () => {
-    it('returns true for plain objects', () => {
-      assert.strictEqual(isRecord({}), true);
-      assert.strictEqual(isRecord({ key: 'val' }), true);
-    });
-
-    it('returns false for non-objects', () => {
-      for (const value of NON_RECORD_VALUES) {
-        assert.strictEqual(isRecord(value), false, `isRecord(${String(value)})`);
-      }
-    });
-  });
 }
 
 /** Assert every expected key/value pair matches on the actual object. */

@@ -84,6 +84,7 @@ jobs:
 
       # vsce is version-pinned: a floating `npx @vscode/vsce` would fetch and run
       # the latest release at package time — a supply-chain risk. Bump deliberately.
+      # [RELEASE-TYPES-VSCODE] vsce package fails here (PR time) if @types/vscode outruns engines.vscode.
       - name: Package the ${{ matrix.target }} VSIX
         working-directory: src/too_many_cooks_vscode_extension
         env:

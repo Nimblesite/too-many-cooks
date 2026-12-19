@@ -1,6 +1,6 @@
 # Server lifecycle and process isolation
 
-## Server Lifecycle & Process Isolation
+## `[SERVER-LIFECYCLE]` — Server lifecycle and process isolation
 
 > **The cardinal rule: a Too Many Cooks process NEVER interferes with another process.** It does not kill it, signal it, or take its port. Isolation is by **workspace folder**. This section is non-negotiable and is enforced by tests. Spec IDs below are referenced from the code and tests (`grep [SERVER-`).
 

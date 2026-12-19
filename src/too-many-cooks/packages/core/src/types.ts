@@ -3,6 +3,7 @@
 // Re-export generated model types and serializers.
 export type * from "./types.gen.js";
 export * from "./types-json.js";
+export * from "./models-json.js";
 
 /** Error code for resource not found. */
 export const ERR_NOT_FOUND: string = "NOT_FOUND";

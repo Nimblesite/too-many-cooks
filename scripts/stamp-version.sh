@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stamp a release version into every published package.json and the
+# [RELEASE-DRY-RUN] Stamp a release version into every published package.json and the
 # shipwright.json product version. Sources stay 0.0.0-dev; only release runners
 # stamp. release.yml and the stamp tests all call THIS script, so the tested
 # stamping path is the shipped one. First-class `npm version` / `npm pkg set` /

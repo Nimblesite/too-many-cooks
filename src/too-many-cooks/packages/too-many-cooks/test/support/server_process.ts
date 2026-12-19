@@ -4,6 +4,7 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
+import type { Server } from "node:http";
 
 import { SERVER_BINARY, SERVER_NODE_ARGS } from "../../src/config.js";
 import { parseJsonRecord } from "./json.js";
@@ -189,4 +190,9 @@ export const resetServerViaAdmin = async (baseUrl: string): Promise<void> => {
   if (reply.status >= HTTP_ERROR_MIN) {
     throw new Error(`Failed to reset server: ${String(reply.status)}`);
   }
+};
+
+/** Close an HTTP server and wait until it has stopped listening. */
+export const closeServer = async (server: Server): Promise<void> => {
+  await new Promise<void>((resolve: () => void): void => { server.close((): void => { resolve(); }); });
 };

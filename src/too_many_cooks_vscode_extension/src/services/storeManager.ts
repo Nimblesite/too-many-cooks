@@ -9,12 +9,12 @@ import type { AgentIdentity, AgentPlan, AppState, FileLock, Message } from '../s
 import type { ConnectionMode, ConnectionTarget } from './connectionTypes';
 import { LOCAL_BASE_URL_PREFIX, buildAuthHeaders, buildBaseUrl, dispatchStatusData, ensureStatusOk, fetchWithAuth, postJsonWithAuth } from './storeManagerHelpers';
 import { type LogFn, runDetached } from './logging';
-import { checkServerAvailable, isRecord, parseStreamableHttpResponse } from './httpClient';
+import { agentRegistrationFromJson, isRecord } from '../state/models-json.gen';
+import { checkServerAvailable, parseStreamableHttpResponse } from './httpClient';
 import { closeMcpSession, extractToolResultText, initMcpSession, mcpJsonRpcRequest } from './mcpProtocol';
 import type { AgentRegistration } from '../state/types.gen';
 import type { StatusData } from './statusParser';
 import { Store } from '../state/store';
-import { parseAgentRegistration } from '../state/modelParsers';
 import { parseStatusResponse } from './statusParser';
 import { startAdminEventStream } from './adminEventStream';
 
@@ -245,7 +245,7 @@ export class StoreManager {
   /** [VSIX-RESET-KEY] Issue a fresh key for `agentName`; its old key stops working. */
   public async resetAgentKey(agentName: string): Promise<AgentRegistration> {
     const text: string = await postJsonWithAuth(`${this.baseUrl}/admin/reset-key`, { agentName }, this.authHeaders);
-    return parseAgentRegistration(parseStreamableHttpResponse(text));
+    return agentRegistrationFromJson(parseStreamableHttpResponse(text));
   }
 
   /** [AGENT-TAGS] Replace `agentName`'s tags (`[]` clears); the server validates them. */
