@@ -2,8 +2,9 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert";
-import { ERR_VALIDATION, type SessionIdentity } from "too-many-cooks-core";
+import { ERR_VALIDATION, type SessionIdentity, success } from "too-many-cooks-core";
 import { bindTestDb, registerAgent } from "./support/db_fixture.js";
+import { createInMemoryDb } from "./support/in_memory_db.js";
 import {
   createSessionCapture,
   parseToolJson,
@@ -128,6 +129,23 @@ describe("register handler", () => {
     }
     const agents = await testDb.db().listAgents();
     assert.ok(agents.ok && !agents.value.some((agent) => agent.agentName === "bad-tags"), "invalid tags register nobody");
+  });
+
+  it("[AGENT-TAGS] a backend without tag support refuses tags but still registers", async () => {
+    const backend = createInMemoryDb({
+      activate: async () => await Promise.resolve(success(undefined)),
+      register: async (agentName: string) => await Promise.resolve(success({ agentKey: "k-no-tags", agentName })),
+    });
+    const capture = createSessionCapture();
+    const handler = registerHandlerFor(backend, capture.setSession);
+    const refused = await handler({ name: "no-tag-backend", tags: ["ui"] }, {});
+    assert.strictEqual(refused.isError, true);
+    const parsed = parseToolJson(refused);
+    assert.strictEqual(parsed.code, ERR_VALIDATION);
+    assert.strictEqual(parsed.message, "tags are not supported by this backend");
+    assert.strictEqual(capture.session()?.agentName, "no-tag-backend", "the registration itself stands");
+    const untagged = await registerHandlerFor(backend, noopSetSession)({ name: "no-tag-backend-2" }, {});
+    assert.strictEqual(untagged.isError, false, "no tags asked, nothing refused");
   });
 
   it("rejects unknown action on register", async () => {
