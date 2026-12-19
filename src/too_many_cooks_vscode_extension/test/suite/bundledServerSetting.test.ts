@@ -9,7 +9,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { setGlobalSetting } from './settings';
 import type { LocalLaunchSpec } from '../../src/services/connectionManager';
-import { isRecord } from '../../src/services/httpClient';
+import { isRecord } from '../../src/state/models-json.gen';
 import { resolveServerLaunch } from '../../src/services/serverResolver';
 import { shipwrightVscodeApi } from '../../src/services/shipwrightVscodeApi';
 

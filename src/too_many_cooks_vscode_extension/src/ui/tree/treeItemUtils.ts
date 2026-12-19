@@ -2,7 +2,7 @@
 
 import type * as vscode from 'vscode';
 import { collectDistinct, pickSelection } from '../treeSelection';
-import { isRecord } from '../../services/httpClient';
+import { isRecord } from '../../state/models-json.gen';
 
 function stringProperty(value: unknown, key: string): string | null {
   if (!isRecord(value)) { return null; }

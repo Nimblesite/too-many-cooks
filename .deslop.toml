@@ -5,11 +5,18 @@
 # among them cannot be fixed in place. report_hide keeps them in the analysis
 # and only hides a cluster whose members are ALL generated: hand-written code
 # that duplicates generated code is still reported.
+#
+# The VSIX models-json.gen.ts is a byte-for-byte copy of core's models-json.ts
+# (the ONE source, analysed there), so it is excluded outright; the VSIX pure
+# test "models-json.gen drift guard" fails if the copy ever diverges.
 
 [threshold]
-max_duplication_percent = 1.04
+max_duplication_percent = 0.99
 
 [defaults]
+exclude = [
+  "**/too_many_cooks_vscode_extension/src/state/models-json.gen.ts",
+]
 report_hide = [
   "**/*.gen.ts",
 ]

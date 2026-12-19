@@ -1,7 +1,7 @@
 // Shared by the E2E tests that drive a server the extension spawns itself:
 // poll its /admin/status and wait on conditions slower than the event timeout.
 
-import { isRecord } from '../../src/services/httpClient';
+import { isRecord } from '../../src/state/models-json.gen';
 import { runAndAcceptFirst } from './quickPick';
 
 /** A cold bundled binary creates its database before it answers. */

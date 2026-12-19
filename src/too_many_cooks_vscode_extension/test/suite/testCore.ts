@@ -6,7 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as fs from 'fs';
 import type { TestAPI } from '../../src/testApi';
-import { isRecord } from '../../src/services/httpClient';
+import { isRecord } from '../../src/state/models-json.gen';
 import { initMcpSession } from '../../src/services/mcpProtocol';
 const EXTENSION_ID = 'Nimblesite.too-many-cooks';
 const CI_TIMEOUT_MULTIPLIER = process.env.CI ? 10 : 1;

@@ -1,6 +1,7 @@
 // MCP protocol helpers - session initialization, requests, and tool results.
 
-import { isRecord, parseStreamableHttpResponse, streamableHttpPost } from './httpClient';
+import { parseStreamableHttpResponse, streamableHttpPost } from './httpClient';
+import { isRecord } from '../state/models-json.gen';
 
 const SESSION_ID_HEADER: string = 'mcp-session-id';
 const DELETE_METHOD: string = 'DELETE';

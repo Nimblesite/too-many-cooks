@@ -1,14 +1,8 @@
 // Parse server status JSON into typed state objects.
 
 import type { AgentIdentity, AgentPlan, FileLock, Message } from '../state/types';
-import {
-  parseAgentIdentity,
-  parseAgentPlan,
-  parseArray,
-  parseFileLock,
-  parseMessage,
-  stringArrayField,
-} from '../state/modelParsers';
+import { agentIdentityFromJson, agentPlanFromJson, fileLockFromJson, messageFromJson, stringArray } from '../state/models-json.gen';
+import { parseArray } from '../state/modelParsers';
 
 // Parsed status response from the server.
 export interface StatusData {
@@ -22,10 +16,10 @@ export interface StatusData {
 
 export function parseStatusResponse(json: Readonly<Record<string, unknown>>): StatusData {
   return {
-    agents: parseArray(json.agents, parseAgentIdentity),
-    connected: stringArrayField(json, 'connected'),
-    locks: parseArray(json.locks, parseFileLock),
-    messages: parseArray(json.messages, parseMessage),
-    plans: parseArray(json.plans, parseAgentPlan),
+    agents: parseArray(json.agents, agentIdentityFromJson),
+    connected: stringArray(json.connected),
+    locks: parseArray(json.locks, fileLockFromJson),
+    messages: parseArray(json.messages, messageFromJson),
+    plans: parseArray(json.plans, agentPlanFromJson),
   };
 }

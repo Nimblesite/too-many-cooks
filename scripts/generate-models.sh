@@ -1,7 +1,7 @@
 #!/bin/bash
 # Generate TypeScript model interfaces from the TypeDiagram source ([MODEL-TYPEDIAGRAM]).
 # Source of truth: src/too-many-cooks/packages/core/src/models.td — ONE source for the
-# server (core) and the VSIX; JSON mappers live in core/src/types-json.ts.
+# server (core) and the VSIX. Deserializers: core/src/models-json.ts (copied to the VSIX below); serializers: core/src/types-json.ts.
 # Tool: typeDiagram (https://typediagram.dev) -- `typediagram --to typescript`.
 #
 # typeDiagram's TypeScript emitter currently outputs MUTABLE fields and uses
@@ -28,3 +28,11 @@ for out in "${OUTPUTS[@]}"; do
   printf '%s\n\n%s\n' "$BANNER" "$GENERATED" > "$out"
   echo "Generated $out"
 done
+
+# [DEDUP-DESLOP] The VSIX parses the same wire JSON as the server: copy core's
+# dependency-free deserializers in (VSIX imports have no .js suffix).
+JSON_SOURCE="$ROOT_DIR/src/too-many-cooks/packages/core/src/models-json.ts"
+JSON_OUT="$ROOT_DIR/src/too_many_cooks_vscode_extension/src/state/models-json.gen.ts"
+JSON_BANNER="// Copied by scripts/generate-models.sh from src/too-many-cooks/packages/core/src/models-json.ts. DO NOT EDIT."
+printf '%s\n\n%s\n' "$JSON_BANNER" "$(sed 's|"./types.gen.js"|"./types.gen"|' "$JSON_SOURCE")" > "$JSON_OUT"
+echo "Generated $JSON_OUT"

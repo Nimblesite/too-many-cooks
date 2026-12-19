@@ -24,7 +24,7 @@ import {
 } from './testHelpers';
 
 import { getServerEntry, readMcpServers } from './mcpConfigFiles';
-import { isRecord } from '../../src/services/httpClient';
+import { isRecord } from '../../src/state/models-json.gen';
 
 import * as fs from 'fs';
 import * as path from 'path';
