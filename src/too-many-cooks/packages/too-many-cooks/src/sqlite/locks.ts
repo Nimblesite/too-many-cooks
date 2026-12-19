@@ -4,7 +4,6 @@ import type Database from "better-sqlite3";
 
 import {
   type DbError,
-  ERR_DATABASE,
   ERR_LOCK_HELD,
   ERR_NOT_FOUND,
   type FileLock,
@@ -12,6 +11,7 @@ import {
   type Logger,
   type Result,
   type TooManyCooksDb,
+  andThen,
   error,
   fileLockFromJson,
   success,
@@ -108,26 +108,15 @@ const insertLock = (
   expiresAt: number,
   reason: string | null | undefined
 ): Result<LockResult, DbError> => {
-  try {
+  // One synchronous writer per workspace ([SERVER-SINGLE-INSTANCE]): no row can appear between the
+  // holder check and this insert, so any throw here is a DATABASE error.
+  return attempt((): Result<LockResult, DbError> => {
     db.prepare(SQL_INSERT_LOCK).run(filePath, agentName, timestamp, expiresAt, reason ?? null);
-    return success({
-      acquired: true,
-      lock: {
-        filePath,
-        agentName,
-        acquiredAt: timestamp,
-        expiresAt,
-        reason: reason ?? null,
-        version: INITIAL_LOCK_VERSION,
-      },
-      error: null,
-    });
-  } catch (e: unknown) {
-    const msg: string = String(e);
-    return msg.includes("UNIQUE")
-      ? success({ acquired: false, lock: null, error: "Lock race condition" })
-      : error({ code: ERR_DATABASE, message: msg });
-  }
+    const lock: FileLock = {
+      filePath, agentName, acquiredAt: timestamp, expiresAt, reason: reason ?? null, version: INITIAL_LOCK_VERSION,
+    };
+    return success({ acquired: true, lock, error: null });
+  });
 };
 
 /** Acquire a file lock. */
@@ -156,25 +145,16 @@ const takeLock = (
   timeoutMs: number
 ): Result<LockResult, DbError> => {
   const timestamp: number = now();
-  const existing: Result<FileLock | null, DbError> = queryRawLock(db, log, filePath);
-  if (!existing.ok) {
-    return existing;
-  }
-  const current: FileLock | null = existing.value;
-  if (current !== null && current.expiresAt > timestamp) {
-    return success({
-      acquired: false,
-      lock: null,
-      error: `Held by ${current.agentName} until ${String(current.expiresAt)}`,
-    });
-  }
-  if (current !== null) {
-    const delResult: Result<void, DbError> = deleteExpiredLock(db, filePath);
-    if (!delResult.ok) {
-      return delResult;
+  const insert = (): Result<LockResult, DbError> =>
+    insertLock(db, filePath, agentName, timestamp, timestamp + timeoutMs, reason);
+  return andThen(queryRawLock(db, log, filePath), (current: FileLock | null): Result<LockResult, DbError> => {
+    if (current === null) {
+      return insert();
     }
-  }
-  return insertLock(db, filePath, agentName, timestamp, timestamp + timeoutMs, reason);
+    return current.expiresAt > timestamp
+      ? success({ acquired: false, lock: null, error: `Held by ${current.agentName} until ${String(current.expiresAt)}` })
+      : andThen(deleteExpiredLock(db, filePath), insert);
+  });
 };
 
 /** Release a file lock. */
@@ -207,28 +187,20 @@ const forceReleaseLock = (
 
 /** Delete the lock only once it has actually expired. */
 const evictIfExpired = (db: Database.Database, log: Logger, filePath: string): Result<void, DbError> => {
-  const existing: Result<FileLock | null, DbError> = queryRawLock(db, log, filePath);
-  if (!existing.ok) {
-    return existing;
-  }
-  if (existing.value === null) {
-    return error({ code: ERR_NOT_FOUND, message: "No lock exists" });
-  }
-  if (existing.value.expiresAt > now()) {
-    return error({
-      code: ERR_LOCK_HELD,
-      message: `Lock not expired, held by ${existing.value.agentName}`,
-    });
-  }
-  return deleteExpiredLock(db, filePath);
+  return andThen(queryRawLock(db, log, filePath), (current: FileLock | null): Result<void, DbError> => {
+    if (current === null) {
+      return error({ code: ERR_NOT_FOUND, message: "No lock exists" });
+    }
+    return current.expiresAt > now()
+      ? error({ code: ERR_LOCK_HELD, message: `Lock not expired, held by ${current.agentName}` })
+      : deleteExpiredLock(db, filePath);
+  });
 };
 
 /** [LOCK-EXPIRE] List all live locks, evicting expired rows first. */
-const listLocks = (db: Database.Database, log: Logger): Result<readonly FileLock[], DbError> => {
-  const swept: Result<readonly FileLock[], DbError> = expireExpiredLocks(db, log);
-  if (!swept.ok) { return swept; }
-  return listAll(db, log, SQL_LIST_LOCKS, fileLockFromJson, "locks");
-};
+const listLocks = (db: Database.Database, log: Logger): Result<readonly FileLock[], DbError> =>
+  andThen(expireExpiredLocks(db, log), (): Result<readonly FileLock[], DbError> =>
+    listAll(db, log, SQL_LIST_LOCKS, fileLockFromJson, "locks"));
 
 /** [LOCK-EXPIRE] Renew a live file lock; expired locks cannot be revived. */
 const renewLock = (

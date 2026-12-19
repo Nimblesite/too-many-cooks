@@ -20,3 +20,7 @@ export const error = <T = never, E = string>(err: E): Result<T, E> => {return {
   ok: false,
   error: err,
 }};
+
+/** Run `next` on a success; an error passes through unchanged. */
+export const andThen = <T, TNext, E>(result: Result<T, E>, next: (value: T) => Result<TNext, E>): Result<TNext, E> =>
+  result.ok ? next(result.value) : result;
