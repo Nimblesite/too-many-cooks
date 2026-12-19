@@ -13,7 +13,7 @@ import {
   waitForServer,
 } from "./support/server_process.js";
 import { type McpHttpClient, clientFactory } from "./support/mcp_http.js";
-import { getRecordArrayField, getStringField, parseJsonRecord } from "./support/json.js";
+import { getRecordArrayField, getRecordField, getStringField, parseJsonRecord } from "./support/json.js";
 import type { SseEventCollector } from "./support/sse.js";
 import { collectEvents, connectAgentEventsStream } from "./support/streaming.js";
 
@@ -76,6 +76,8 @@ describe("tag messages over the MCP wire", () => {
         parseJsonRecord(await agent.client.callTool("message", { action: "get", unread_only: unreadOnly })),
         "messages",
       ).map((m) => `${getStringField(m, "content")}@${String(m.to_tag)}`);
+    const recent = getRecordArrayField(getRecordField(parseJsonRecord(await member.client.callTool("status", {})), "messages"), "recent");
+    assert.deepStrictEqual(recent.map((h) => h.to_tag), ["backend"], "status recent header carries the tag");
     assert.deepStrictEqual(await read(member, true), [`${CONTENT}@backend`], "member reads it with its tag");
     assert.deepStrictEqual(await read(outsider, false), [], "non-member cannot read it at all");
     assert.deepStrictEqual(await read(sender, true), [], "sender's unread stays empty");

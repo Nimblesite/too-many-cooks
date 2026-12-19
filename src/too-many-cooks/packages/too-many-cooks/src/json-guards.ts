@@ -17,4 +17,5 @@ export const messageHeaderFromJson: (raw: Record<string, unknown>) => MessageHea
   toAgent: typeof raw.to_agent === "string" ? raw.to_agent : "",
   createdAt: typeof raw.created_at === "number" ? raw.created_at : 0,
   readAt: typeof raw.read_at === "number" ? raw.read_at : undefined,
+  toTag: typeof raw.to_tag === "string" ? raw.to_tag : undefined,
 });

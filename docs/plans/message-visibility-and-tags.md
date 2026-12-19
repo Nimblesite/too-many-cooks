@@ -35,7 +35,7 @@ Specs: [`[MSG-PRIVACY]`, `[MSG-VISIBILITY]`, `[MSG-TAGS]`](../specs/tools/messag
 - [x] Visibility and unread checks are membership-based at read time; read receipts go to `message_reads`
 - [x] Notifications go to tag members only (`emitToAgents`), never the sender
 - [x] Tests: a member and a non-member each read (unread and all); a late joiner sees earlier messages; the sender is excluded; public tag messages (`message_tags_test.ts`, `message_tags_wire_test.ts`)
-- [ ] `status` recent headers carry `to_tag`
+- [x] `status` recent headers carry `to_tag`
 
 ### `[VSIX-TAG-CHIPS]`
 - [x] Parse `tags`, `is_public` and `to_tag`

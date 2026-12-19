@@ -23,6 +23,8 @@ export type MessageHeader = {
   readonly toAgent: string;
   readonly createdAt: number;
   readonly readAt: number | undefined;
+  /** [MSG-TAGS] The tag a tag message went to. */
+  readonly toTag: string | undefined;
 };
 
 /// [MSG-VISIBILITY] Options for sending a message. Broadcasts (`*`) are always public.

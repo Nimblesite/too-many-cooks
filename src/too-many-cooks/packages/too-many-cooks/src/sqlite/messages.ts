@@ -84,7 +84,7 @@ const SQL_VISIBLE_FOR_AGENT: string =
 const SQL_LIST_ALL_MESSAGES: string = "SELECT * FROM messages ORDER BY created_at DESC";
 
 /// [STATUS-BOUNDED] Issues #41/#42: columns for a message header — never `content`.
-const MESSAGE_HEADER_COLUMNS: string = "id, from_agent, to_agent, created_at, read_at";
+const MESSAGE_HEADER_COLUMNS: string = "id, from_agent, to_agent, created_at, read_at, to_tag";
 
 /// [STATUS-BOUNDED] [MSG-VISIBILITY] [MSG-TAGS] Predicate: every message visible
 /// to a named caller (own inbox, own sent, public, and tag messages for its

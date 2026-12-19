@@ -27,6 +27,7 @@ const messageHeaderToJson = (header: MessageHeader): Record<string, unknown> => 
   to_agent: header.toAgent,
   created_at: header.createdAt,
   ...(header.readAt === undefined ? {} : { read_at: header.readAt }),
+  ...(header.toTag === undefined ? {} : { to_tag: header.toTag }),
 });
 
 /// [STATUS-SCOPED] Issue #42: caller's own locks in full, everyone else's as a count.
