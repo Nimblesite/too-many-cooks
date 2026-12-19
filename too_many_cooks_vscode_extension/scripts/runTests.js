@@ -77,7 +77,7 @@ async function main() {
   logToFile('INFO', 'Extension development path:', extensionDevelopmentPath);
   logToFile('INFO', 'Extension tests path:', extensionTestsPath);
 
-  let server = { stop: async () => undefined };
+  let server = { stop: async () => undefined, workspace: null };
   try {
     server = await ensureServer(logToFile);
     // Always the isolated, cached test build (same as CI). Never the system
@@ -106,6 +106,8 @@ async function main() {
         VERBOSE_LOGGING: 'true',
         TMC_TEST_LOG_FILE: LOG_FILE,
         ...(process.env.TMC_PORT ? { TMC_PORT: process.env.TMC_PORT } : {}),
+        // Lets a suite reach the server's own DB (e.g. to age a lock past expiry).
+        ...(server.workspace ? { TMC_TEST_SERVER_WORKSPACE: server.workspace } : {}),
         ...(process.env.TMC_TEST_GREP ? { TMC_TEST_GREP: process.env.TMC_TEST_GREP } : {}),
         ...(process.env.NODE_V8_COVERAGE ? { NODE_V8_COVERAGE: process.env.NODE_V8_COVERAGE } : {}),
       },
