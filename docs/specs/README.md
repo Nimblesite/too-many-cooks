@@ -67,6 +67,7 @@ Work still to do lives in the [plans index](../plans/README.md).
 | `[SERVER-NO-KILL]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[SERVER-PORT-CONFLICT]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[SERVER-ROUTE-SESSIONS]` | [server/lifecycle.md](server/lifecycle.md) |
+| `[SERVER-PORT-VALID]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[SERVER-SINGLE-INSTANCE]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[SERVER-STATE-ISOLATION]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[SESSION-IDENTITY]` | [tools/register.md](tools/register.md) |

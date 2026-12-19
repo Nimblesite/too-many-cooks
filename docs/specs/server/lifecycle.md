@@ -6,6 +6,10 @@
 
 The server's workspace folder is `TMC_WORKSPACE` (falling back to `process.cwd()`), and its port is `TMC_PORT` (falling back to `4040`). Everything that follows is keyed off that one folder.
 
+### `[SERVER-PORT-VALID]` — A bad TMC_PORT refuses to start
+
+`TMC_PORT` must be a whole number from 1 to 65535 (digits only). Anything else (`abc`, `40x`, `0`, `-5`, `65536`, `1e3`, empty) exits non-zero with `TMC_PORT must be a whole number from 1 to 65535 (got "…")` on stderr, **before** the folder lock is taken. It never falls back silently to 4040 or binds a truncated port.
+
 ### `[SERVER-NO-KILL]` — Never kill another process
 
 The server **MUST NOT** run `lsof`, `kill`, `kill -9`, `taskkill`, `process.kill(pid, <signal>)`, or any other mechanism that terminates or signals a process it did not itself spawn. There is no "port takeover". If a port is occupied, the owner is left **completely untouched** — it may belong to a different project, a different tool, or nothing to do with Too Many Cooks at all. Killing it is data loss for someone else.
