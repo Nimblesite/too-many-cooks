@@ -6,7 +6,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert";
-import { closeSync, mkdtempSync, openSync, rmSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 
@@ -277,6 +277,22 @@ describe("db-sqlite unwritable paths", () => {
       const result = createDb(createDataConfig({ dbPath: join(blocker, "sub", "data.db") }));
       if (result.ok) { assert.fail("expected error"); }
       assert.ok(result.error.startsWith("Failed to create database directory"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("db-sqlite unusable db file", () => {
+  it("[DB-MIGRATE] a DB path that is a directory is refused, never deleted", () => {
+    const dir = newTempDir();
+    try {
+      const dbPath = join(dir, "data.db");
+      mkdirSync(join(dbPath, "keep"), { recursive: true });
+      const result = createDb(createDataConfig({ dbPath }));
+      if (result.ok) { assert.fail("expected error"); }
+      assert.ok(result.error.startsWith(`Failed to delete corrupt DB at ${dbPath}`), result.error);
+      assert.ok(existsSync(join(dbPath, "keep")), "the directory and its contents survive");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

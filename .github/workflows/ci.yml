@@ -132,7 +132,11 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-vsix
-          path: src/too_many_cooks_vscode_extension/coverage-integration/coverage-summary.json
+          # [VSIX-E2E-CI] lcov.info too: the E2E never runs locally, so CI is the only
+          # place an agent can read which VSIX lines are uncovered.
+          path: |
+            src/too_many_cooks_vscode_extension/coverage-integration/coverage-summary.json
+            src/too_many_cooks_vscode_extension/coverage-integration/lcov.info
           if-no-files-found: error
 
   test-website:

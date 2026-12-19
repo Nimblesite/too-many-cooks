@@ -93,13 +93,13 @@ export const sendNotification: (
 /** Swallow promise rejection silently. */
 const noop: () => void = (): void => { /* Noop */ };
 
-/** Fire-and-forget a promise. */
-const fireAndForget: (promise: Promise<void>) => void = (promise: Promise<void>): void => {
+/** Fire-and-forget a promise (agent and admin pushes). */
+export const fireAndForget: (promise: Promise<void>) => void = (promise: Promise<void>): void => {
   promise.catch(noop);
 };
 
-/** Build a structured event data envelope. */
-const makeEventData: (
+/** Build the event envelope every push carries (agent and admin streams). */
+export const makeEventData: (
   event: string,
   payload: Record<string, unknown>,
 ) => Record<string, unknown> = (

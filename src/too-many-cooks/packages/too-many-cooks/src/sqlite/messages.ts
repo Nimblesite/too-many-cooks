@@ -192,7 +192,8 @@ const runMarkRead = (
 };
 
 /** Auto-mark fetched messages as read. Direct messages update read_at;
- *  broadcasts insert into message_reads. Failures are logged, never thrown. */
+ *  broadcasts insert into message_reads. Runs inside getMessages' attempt(), so a
+ *  failure surfaces as a DATABASE error, never a throw. */
 const autoMarkRead = (
   db: Database.Database,
   log: Logger,
@@ -204,20 +205,12 @@ const autoMarkRead = (
     return;
   }
   const timestamp: number = now();
-  try {
-    const directStmt: Database.Statement = db.prepare(SQL_MARK_DIRECT_READ);
-    const broadcastStmt: Database.Statement = db.prepare(SQL_INSERT_BROADCAST_READ);
-    for (const msg of unread) {
-      try {
-        runMarkRead(directStmt, broadcastStmt, agentName, msg, timestamp);
-      } catch (innerErr: unknown) {
-        log.warn(`Failed to mark message ${msg.id} as read: ${String(innerErr)}`);
-      }
-    }
-    log.debug(`Auto-marked ${String(unread.length)} messages as read for ${agentName}`);
-  } catch (e: unknown) {
-    log.warn(`Failed to auto-mark messages read: ${String(e)}`);
+  const directStmt: Database.Statement = db.prepare(SQL_MARK_DIRECT_READ);
+  const broadcastStmt: Database.Statement = db.prepare(SQL_INSERT_BROADCAST_READ);
+  for (const msg of unread) {
+    runMarkRead(directStmt, broadcastStmt, agentName, msg, timestamp);
   }
+  log.debug(`Auto-marked ${String(unread.length)} messages as read for ${agentName}`);
 };
 
 /** Get messages for an agent. */

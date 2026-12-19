@@ -29,11 +29,7 @@ const canonical = (raw: readonly unknown[]): readonly string[] =>
   [...new Set(raw.map((tag: unknown): string => String(tag).toLowerCase()))].sort();
 
 /** Validate and canonicalise a tag list: an array of 1-30 char `[a-z0-9-]` tags (any case), at most 10. */
-export const normalizeTags = (raw: unknown): Result<readonly string[], DbError> => {
-  if (!Array.isArray(raw)) {
-    return invalid("tags must be an array of strings");
-  }
-  const entries: readonly unknown[] = raw;
+export const normalizeTags = (entries: readonly unknown[]): Result<readonly string[], DbError> => {
   const bad: number = firstBadTag(entries);
   if (bad >= 0) {
     return invalid(`invalid tag ${String(entries[bad])}: use 1-${String(MAX_TAG_LENGTH)} chars of a-z, 0-9, -`);
