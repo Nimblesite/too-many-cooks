@@ -12,7 +12,7 @@ import { download, downloadVerified, extract, parseSums } from "./lib/fetch-veri
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const VERSION = readFileSync(join(ROOT, "scripts", "dataprovider-version"), "utf8").trim();
-const OUT_DIR = join(ROOT, "too-many-cooks", "packages", "too-many-cooks", "dataprovider");
+const OUT_DIR = join(ROOT, "src", "too-many-cooks", "packages", "too-many-cooks", "dataprovider");
 const RELEASE_URL = `https://github.com/Nimblesite/DataProvider/releases/download/v${VERSION}`;
 const TOOL = "DataProviderMigrate";
 const SUMS_FILE = `${TOOL}-SHA256SUMS`;

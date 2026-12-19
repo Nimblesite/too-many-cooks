@@ -24,7 +24,7 @@ gh issue list --repo Nimblesite/too-many-cooks --state open --limit 200 \
   --json number,title,labels,author,createdAt,comments,reactionGroups,body
 ```
 
-Check TMC `status` and drop anything another agent has locked or named. Quality work also counts: duplicate or dead code (deslop), spec drift against `docs/spec.md`, stale packages, coverage gaps, and VSIX UX defects.
+Check TMC `status` and drop anything another agent has locked or named. Quality work also counts: duplicate or dead code (deslop), spec drift against `docs/specs/README.md`, stale packages, coverage gaps, and VSIX UX defects.
 
 ## 2. Filters
 

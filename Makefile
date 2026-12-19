@@ -30,14 +30,14 @@ endif
 # ---------------------------------------------------------------------------
 COVERAGE_THRESHOLDS_FILE := coverage-thresholds.json
 
-MCP_DIR := too-many-cooks
-EXT_DIR := too_many_cooks_vscode_extension
-WEB_DIR := website
+MCP_DIR := src/too-many-cooks
+EXT_DIR := src/too_many_cooks_vscode_extension
+WEB_DIR := src/website
 SHIPWRIGHT_REV := 369a32556f44c8db581b5886bc47756d3ad660a4
 # This machine as a Shipwright/VSIX target (darwin-arm64, linux-x64, ...).
 HOST_TARGET := $(shell node -p "process.platform + '-' + process.arch")
 # Source version (0.0.0-dev; only release runners stamp a real one).
-SOURCE_VERSION := $(shell node -p "require('./too-many-cooks/packages/too-many-cooks/package.json').version")
+SOURCE_VERSION := $(shell node -p "require('./src/too-many-cooks/packages/too-many-cooks/package.json').version")
 
 # =============================================================================
 # Standard Targets

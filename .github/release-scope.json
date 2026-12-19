@@ -1,6 +1,6 @@
 {
   "binary": [
-    "too-many-cooks/**",
+    "src/too-many-cooks/**",
     "scripts/stamp-version.sh",
     "scripts/shipwright.schema.json",
     "shipwright.json",
@@ -9,8 +9,8 @@
     ".oxlintrc.json",
     "Makefile"
   ],
-  "vsix": ["too_many_cooks_vscode_extension/**"],
-  "website": ["website/**"],
+  "vsix": ["src/too_many_cooks_vscode_extension/**"],
+  "website": ["src/website/**"],
   "ignore": [
     "**/*.md",
     "LICENSE",

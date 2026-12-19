@@ -54,13 +54,13 @@ jobs:
 
       - name: Resolve the version under test
         id: version
-        run: echo "VERSION=$(node -p 'require("./too-many-cooks/packages/too-many-cooks/package.json").version')" >> "$GITHUB_OUTPUT"
+        run: echo "VERSION=$(node -p 'require("./src/too-many-cooks/packages/too-many-cooks/package.json").version')" >> "$GITHUB_OUTPUT"
 
       # --ignore-scripts: no dependency install script runs. better-sqlite3 ships
       # Node-API prebuilds for every target, so npm's default node-gyp rebuild
       # (which needs a C++ toolchain, absent on some runners) is never needed.
       - name: Install and build the server
-        working-directory: too-many-cooks
+        working-directory: src/too-many-cooks
         run: |
           set -euo pipefail
           npm ci --ignore-scripts
@@ -79,13 +79,13 @@ jobs:
         run: bash scripts/verify-bundled-server.sh "$TARGET" "$VERSION"
 
       - name: Install extension dependencies
-        working-directory: too_many_cooks_vscode_extension
+        working-directory: src/too_many_cooks_vscode_extension
         run: npm ci
 
       # vsce is version-pinned: a floating `npx @vscode/vsce` would fetch and run
       # the latest release at package time — a supply-chain risk. Bump deliberately.
       - name: Package the ${{ matrix.target }} VSIX
-        working-directory: too_many_cooks_vscode_extension
+        working-directory: src/too_many_cooks_vscode_extension
         env:
           VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
@@ -124,7 +124,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${STAMP_VERSION#v}"
-          VERSION="${VERSION:-$(jq -r .version too-many-cooks/packages/too-many-cooks/package.json)}"
+          VERSION="${VERSION:-$(jq -r .version src/too-many-cooks/packages/too-many-cooks/package.json)}"
           for target in darwin-arm64 darwin-x64 linux-x64 win32-x64; do
             bash scripts/verify-vsix.sh "dist/too-many-cooks-${target}-${VERSION}.vsix" "$target" "$VERSION"
           done

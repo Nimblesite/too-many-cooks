@@ -1,0 +1,245 @@
+// TestAPI interface and factory for integration tests.
+
+import * as vscode from 'vscode';
+import type { AgentDetails, AgentIdentity, AgentPlan, FileLock, Message } from './state/types';
+import type { AgentsTreeProvider } from './ui/tree/agentsTreeProvider';
+import type { LockTreeItem } from './ui/tree/lockTreeItem';
+import type { LocksTreeProvider } from './ui/tree/locksTreeProvider';
+import type { MessageTreeItem } from './ui/tree/messageTreeItem';
+import type { MessagesTreeProvider } from './ui/tree/messagesTreeProvider';
+import type { StoreManager } from './services/storeManager';
+import { selectAgentDetails } from './state/selectors';
+
+export interface TreeItemSnapshot {
+  readonly children?: readonly TreeItemSnapshot[];
+  readonly description?: string;
+  /** ThemeIcon id, for message rows ([VSIX-TAG-CHIPS]). */
+  readonly icon?: string;
+  readonly label: string;
+}
+
+export interface TestAPIConfig {
+  readonly agentsProvider: AgentsTreeProvider;
+  readonly locksProvider: LocksTreeProvider;
+  readonly logMessages: readonly string[];
+  readonly messagesProvider: MessagesTreeProvider;
+  readonly storeManager: StoreManager;
+}
+
+export interface TestAPI {
+  readonly callTool: (name: string, args: Readonly<Record<string, unknown>>) => Promise<string>;
+  readonly connect: () => Promise<void>;
+  readonly deleteAllAgents: () => Promise<void>;
+  readonly invalidateMcpSession: () => void;
+  readonly invalidateEventStream: () => void;
+  readonly deleteAgent: (agentName: string) => Promise<void>;
+  readonly disconnect: () => Promise<void>;
+  readonly findAgentInTree: (agentName: string) => TreeItemSnapshot | null;
+  readonly findLockInTree: (filePath: string) => TreeItemSnapshot | null;
+  readonly findMessageInTree: (content: string) => TreeItemSnapshot | null;
+  readonly forceReleaseLock: (filePath: string) => Promise<void>;
+  readonly getAgentCount: () => number;
+  readonly getAgentDetails: () => AgentDetails[];
+  readonly getAgents: () => readonly AgentIdentity[];
+  readonly getAgentsTreeSnapshot: () => TreeItemSnapshot[];
+  readonly getConnectionStatus: () => string;
+  readonly getLockCount: () => number;
+  readonly getLockTreeItemCount: () => number;
+  readonly getLocks: () => readonly FileLock[];
+  readonly getLocksTreeSnapshot: () => TreeItemSnapshot[];
+  readonly getLogMessages: () => string[];
+  readonly getMessageCount: () => number;
+  readonly getMessageTreeItemCount: () => number;
+  readonly getMessages: () => readonly Message[];
+  readonly getMessagesTreeSnapshot: () => TreeItemSnapshot[];
+  readonly getPlans: () => readonly AgentPlan[];
+  readonly getUnreadMessageCount: () => number;
+  readonly isConnected: () => boolean;
+  readonly isConnecting: () => boolean;
+  readonly refreshStatus: () => Promise<void>;
+  readonly sendMessage: (fromAgent: string, toAgent: string, content: string) => Promise<void>;
+  readonly getStoreManager: () => StoreManager;
+}
+
+ 
+function extractStringField(item: vscode.TreeItem, key: 'label' | 'description'): string {
+  const value: unknown = item[key];
+  return typeof value === 'string' ? value : '';
+}
+
+interface ProviderWithChildren<TItem> {
+  readonly getChildren: (element?: TItem) => TItem[];
+}
+
+function toSnapshot<TItem extends vscode.TreeItem>(
+  item: TItem,
+  provider: Readonly<ProviderWithChildren<TItem>>,
+): TreeItemSnapshot {
+  const label: string = extractStringField(item, 'label');
+  const desc: string = extractStringField(item, 'description');
+  const children: TItem[] = provider.getChildren(item);
+  if (children.length === 0) {
+    return desc.length > 0 ? { description: desc, label } : { label };
+  }
+  const mapped: TreeItemSnapshot[] = children.map(
+    (child: TItem): TreeItemSnapshot => { return toSnapshot(child, provider); },
+  );
+  return desc.length > 0 ? { children: mapped, description: desc, label } : { children: mapped, label };
+}
+
+ 
+function toMessageSnapshot(item: MessageTreeItem): TreeItemSnapshot {
+  const label: string = extractStringField(item, 'label');
+  const desc: string = extractStringField(item, 'description');
+  const icon: Record<string, string> = item.iconPath instanceof vscode.ThemeIcon ? { icon: item.iconPath.id } : {};
+  return desc.length > 0 ? { description: desc, label, ...icon } : { label, ...icon };
+}
+
+function findByLabel(snapshots: readonly TreeItemSnapshot[], name: string): TreeItemSnapshot | null {
+  return findInTree(
+    snapshots,
+    (item: Readonly<TreeItemSnapshot>): boolean => { return item.label === name; },
+  );
+}
+
+function findByContent(snapshots: readonly TreeItemSnapshot[], content: string): TreeItemSnapshot | null {
+  return findInTree(
+    snapshots,
+    (item: Readonly<TreeItemSnapshot>): boolean => {
+      return item.description?.includes(content) ?? false;
+    },
+  );
+}
+
+function findInTree(
+  items: readonly TreeItemSnapshot[],
+  predicate: (item: Readonly<TreeItemSnapshot>) => boolean,
+): TreeItemSnapshot | null {
+  for (const item of items) {
+    if (predicate(item)) { return item; }
+    if (typeof item.children !== 'undefined') {
+      const found: TreeItemSnapshot | null = findInTree(item.children, predicate);
+      if (found !== null) { return found; }
+    }
+  }
+  return null;
+}
+
+function countLockTreeItems(locksProvider: Readonly<LocksTreeProvider>): number {
+  const categories: LockTreeItem[] = locksProvider.getChildren();
+   
+  let count: number = 0;
+  for (const cat of categories) {
+    count += locksProvider.getChildren(cat).length;
+  }
+  return count;
+}
+
+ 
+function countMessageTreeItems(messagesProvider: Readonly<MessagesTreeProvider>): number {
+  return messagesProvider.getChildren().filter(
+     
+    (item: MessageTreeItem): boolean => { return extractStringField(item, 'label') !== 'No messages'; },
+  ).length;
+}
+
+function mapSnapshots<TItem extends vscode.TreeItem>(
+  provider: Readonly<ProviderWithChildren<TItem>>,
+): TreeItemSnapshot[] {
+  return provider.getChildren().map(
+    (item: TItem): TreeItemSnapshot => { return toSnapshot(item, provider); },
+  );
+}
+
+function countUnread(storeManager: Readonly<StoreManager>): number {
+  return storeManager.state.messages.filter(
+    (msg: Readonly<Message>): boolean => { return msg.readAt === null; },
+  ).length;
+}
+
+function createAsyncMethods(
+  sm: Readonly<StoreManager>,
+): Pick<TestAPI, 'callTool' | 'connect' | 'deleteAgent' | 'deleteAllAgents' | 'disconnect' | 'forceReleaseLock' | 'invalidateEventStream' | 'invalidateMcpSession' | 'refreshStatus' | 'sendMessage'> {
+  return {
+    callTool: async (name: string, args: Readonly<Record<string, unknown>>): Promise<string> => {
+      const result: string = await sm.callTool(name, args);
+      return result;
+    },
+    connect: async (): Promise<void> => { await sm.connect(); },
+    deleteAgent: async (agentName: string): Promise<void> => { await sm.deleteAgent(agentName); },
+    deleteAllAgents: async (): Promise<void> => { await sm.deleteAllAgents(); },
+    disconnect: async (): Promise<void> => { await Promise.resolve(); sm.disconnect(); },
+    forceReleaseLock: async (fp: string): Promise<void> => { await sm.forceReleaseLock(fp); },
+    invalidateEventStream: (): void => { sm.invalidateEventStream(); },
+    invalidateMcpSession: (): void => { sm.invalidateMcpSession(); },
+    refreshStatus: async (): Promise<void> => { await sm.refreshStatus(); },
+    sendMessage: async (fromAgent: string, toAgent: string, content: string): Promise<void> => {
+      await sm.sendMessage(fromAgent, toAgent, content);
+    },
+  };
+}
+
+function createTreeMethods(
+  agentsProvider: Readonly<AgentsTreeProvider>,
+  locksProvider: Readonly<LocksTreeProvider>,
+  messagesProvider: Readonly<MessagesTreeProvider>,
+): Pick<TestAPI, 'findAgentInTree' | 'findLockInTree' | 'findMessageInTree' | 'getAgentsTreeSnapshot' | 'getLocksTreeSnapshot' | 'getMessagesTreeSnapshot'> {
+  return {
+    findAgentInTree: (name: string): TreeItemSnapshot | null => {
+      return findByLabel(mapSnapshots(agentsProvider), name);
+    },
+    findLockInTree: (filePath: string): TreeItemSnapshot | null => {
+      return findByLabel(mapSnapshots(locksProvider), filePath);
+    },
+    findMessageInTree: (content: string): TreeItemSnapshot | null => {
+      return findByContent(messagesProvider.getChildren().map(toMessageSnapshot), content);
+    },
+    getAgentsTreeSnapshot: (): TreeItemSnapshot[] => { return mapSnapshots(agentsProvider); },
+    getLocksTreeSnapshot: (): TreeItemSnapshot[] => { return mapSnapshots(locksProvider); },
+    getMessagesTreeSnapshot: (): TreeItemSnapshot[] => {
+      return messagesProvider.getChildren().map(toMessageSnapshot);
+    },
+  };
+}
+
+interface StateMethodsConfig {
+  readonly locksProvider: LocksTreeProvider;
+  readonly logMessages: readonly string[];
+  readonly messagesProvider: MessagesTreeProvider;
+  readonly storeManager: StoreManager;
+}
+
+function createStateMethods(
+  config: Readonly<StateMethodsConfig>,
+): Pick<TestAPI, 'getAgentCount' | 'getAgentDetails' | 'getAgents' | 'getConnectionStatus' | 'getLockCount' | 'getLocks' | 'getLockTreeItemCount' | 'getLogMessages' | 'getMessageCount' | 'getMessages' | 'getMessageTreeItemCount' | 'getPlans' | 'getUnreadMessageCount' | 'isConnected' | 'isConnecting'> {
+  const { locksProvider, logMessages, messagesProvider, storeManager }: Readonly<StateMethodsConfig> = config;
+  return {
+    getAgentCount: (): number => { return storeManager.state.agents.length; },
+    getAgentDetails: (): AgentDetails[] => { return selectAgentDetails(storeManager.state); },
+    getAgents: (): readonly AgentIdentity[] => { return storeManager.state.agents; },
+    getConnectionStatus: (): string => { return storeManager.state.connectionStatus; },
+    getLockCount: (): number => { return storeManager.state.locks.length; },
+    getLockTreeItemCount: (): number => { return countLockTreeItems(locksProvider); },
+    getLocks: (): readonly FileLock[] => { return storeManager.state.locks; },
+    getLogMessages: (): string[] => { return [...logMessages]; },
+    getMessageCount: (): number => { return storeManager.state.messages.length; },
+    getMessageTreeItemCount: (): number => { return countMessageTreeItems(messagesProvider); },
+    getMessages: (): readonly Message[] => { return storeManager.state.messages; },
+    getPlans: (): readonly AgentPlan[] => { return storeManager.state.plans; },
+    getUnreadMessageCount: (): number => { return countUnread(storeManager); },
+    isConnected: (): boolean => { return storeManager.isConnected; },
+    isConnecting: (): boolean => { return storeManager.isConnecting; },
+  };
+}
+
+ 
+export function createTestAPI(config: TestAPIConfig): TestAPI {
+  const { agentsProvider, locksProvider, logMessages, messagesProvider, storeManager }:
+    Readonly<TestAPIConfig> = config;
+  return {
+    ...createAsyncMethods(storeManager),
+    ...createTreeMethods(agentsProvider, locksProvider, messagesProvider),
+    ...createStateMethods({ locksProvider, logMessages, messagesProvider, storeManager }),
+    getStoreManager: (): StoreManager => {return storeManager},
+  } satisfies TestAPI;
+}

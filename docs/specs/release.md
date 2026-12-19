@@ -140,6 +140,6 @@ bash scripts/verify-bundled-server.sh "$T" 9.9.9-rc.1
 bash scripts/verify-vsix.sh "tmc-$T.vsix" "$T" 9.9.9-rc.1
 ```
 
-Then tag the version in `too-many-cooks/CHANGELOG.md` (next: `v0.16.0`; a
+Then tag the version in `src/too-many-cooks/CHANGELOG.md` (next: `v0.16.0`; a
 hyphenated tag such as `v0.16.0-rc.1` publishes as a prerelease and skips the
 website deploy).
