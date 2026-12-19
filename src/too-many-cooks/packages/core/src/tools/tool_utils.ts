@@ -144,10 +144,6 @@ export const actionContext = (
   return { isError: false, action: actionOrError, log: logger.child({ tool, action: actionOrError, ...logFields }) };
 };
 
-/** Sentence stating that over-limit input is rejected outright, never truncated. */
-export const rejectedNeverTruncated = (subject: string): string =>
-  `Longer ${subject} are REJECTED, never truncated. `;
-
 /** Shared shape of every tool's registration config. */
 export type ToolConfig<Schema> = {
   readonly title: string;
@@ -182,7 +178,7 @@ export const withResolvedAgent = async <T>(
 
 /** Optional agent-key override shared by every tool that acts as an agent. */
 export const agentKeyField: z.ZodOptional<z.ZodString> = z.string().optional().describe(
-  "Agent key for authentication (optional, uses session if omitted)",
+  "Default: session",
 );
 
 /** Rejection text for an over-long field: states the actual length AND the limit. */
@@ -195,7 +191,7 @@ export const limitedText = (field: string, max: number, purpose: string): z.ZodO
   z.string()
     .max(max, { error: (issue: { readonly input?: unknown }): string => tooLongMessage(field, issue.input, max) })
     .optional()
-    .describe(`${purpose} HARD LIMIT: ${String(max)} characters.`);
+    .describe(`${purpose}max ${String(max)} characters`);
 
 /** JSON Schema of a tool's zod input shape — derived, never hand-written. */
 export const toJsonSchema = (shape: z.ZodRawShape): Record<string, unknown> =>

@@ -20,7 +20,6 @@ import {
   listJsonResult,
   makeErrorResult,
   optionalString,
-  rejectedNeverTruncated,
   toJsonSchema,
   toolConfig,
   unknownActionError,
@@ -30,26 +29,21 @@ import type { ActionContext } from "./tool_utils.js";
 
 /** Message tool input — the ONE source of the wire schema. [MCP-TOOL-LIMITS] */
 export const messageInputShape = (maxContentLength: number): z.ZodRawShape => ({
-  action: z.enum(["send", "get", "mark_read"]).describe("Message action to perform"),
-  to_agent: z.string().optional().describe("Recipient name or * for broadcast (for send)"),
+  action: z.enum(["send", "get", "mark_read"]).describe("get: your unread only"),
+  to_agent: z.string().optional().describe("send: agent name, or * for all"),
   public: z
     .boolean()
     .optional()
-    .describe("For send: true lets any agent read it; default false = only the recipient. Broadcasts are always public."),
-  content: limitedText("content", maxContentLength, "Message content (for send)."),
-  message_id: z.string().optional().describe("Message ID (for mark_read)"),
-  unread_only: z.boolean().optional().describe("Only return unread messages (default: true)"),
+    .describe("send: true = anyone may read"),
+  content: limitedText("content", maxContentLength, ""),
+  message_id: z.string().optional().describe("mark_read"),
+  unread_only: z.boolean().optional().describe("Default true"),
   agent_key: agentKeyField,
 });
 
 /** Message tool description — leads with the hard limit agents keep missing. */
 export const messageToolDescription = (maxContentLength: number): string =>
-  `HARD LIMIT: content must be ${String(maxContentLength)} characters or fewer. ${rejectedNeverTruncated("messages")}` +
-  "Keep it short; put detail in a file and send its path. " +
-  "Send/receive messages. You must register first. " +
-  "REQUIRED: action (send|get|mark_read). " +
-  "For send: to_agent, content, optional public (default private: only the recipient reads it). For mark_read: message_id. " +
-  'Example send: {"action":"send","to_agent":"other","content":"hello"}';
+  `HARD LIMIT: ${String(maxContentLength)} characters. Be terse: shorthand, clear emojis, paths for detail.`;
 
 /** JSON Schema of the message input at the default limit (derived from the zod shape). */
 export const MESSAGE_INPUT_SCHEMA: Record<string, unknown> = toJsonSchema(messageInputShape(DEFAULT_MAX_MESSAGE_LENGTH));

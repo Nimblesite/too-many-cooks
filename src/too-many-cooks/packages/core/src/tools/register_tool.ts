@@ -23,10 +23,10 @@ import { errorContent, makeErrorResult, toJsonSchema, toolConfig } from "./tool_
 /** Register tool input — the ONE source of the wire schema. */
 export const REGISTER_INPUT_SHAPE: z.ZodRawShape = {
   name: z.string().optional().describe(
-    "Your unique agent name, 1-50 chars. For FIRST registration only. Do NOT send with key.",
+    "FIRST registration: agent name, 1-50 chars",
   ),
   key: z.string().optional().describe(
-    "Your secret key from a previous registration. For RECONNECT only. Do NOT send with name.",
+    "RECONNECT: saved agent_key",
   ),
 };
 
@@ -36,12 +36,7 @@ export const REGISTER_INPUT_SCHEMA: Record<string, unknown> = toJsonSchema(REGIS
 /** Tool config for register. */
 export const REGISTER_TOOL_CONFIG = toolConfig(
   "Register Agent",
-  "Register a new agent or reconnect with an existing key. " +
-    'FIRST TIME: pass "name" only. Returns key \u2014 store it! ' +
-    'RECONNECT: pass "key" only. Server looks up your name. ' +
-    "Passing both name and key is an error. " +
-    'Example first: {"name": "my-agent"} ' +
-    'Example reconnect: {"key": "abc123..."}',
+  "First: {name} → agent_key (store it). RECONNECT: {key}. Not both.",
   REGISTER_INPUT_SCHEMA
 );
 

@@ -33,6 +33,9 @@ const OVER_PLAN = MAX_PLAN + 1;
 const FILL = "x";
 const AGENT = "limits-agent";
 const CLIENT = { name: "tool-limits-test", version: "1.0.0" };
+/** [MCP-TOOL-CONCISE] Every agent pays for tools/list on every session: cap its prose. */
+const TOOL_TEXT_BUDGET = 700;
+const TOOL_DESCRIPTION_MAX = 120;
 
 type ToolInfo = { readonly description: string; readonly properties: Record<string, unknown> };
 
@@ -118,6 +121,18 @@ describe("tool length limits on the wire", () => {
     assert.ok(client !== undefined, "client not connected");
     return client;
   };
+
+  it("[MCP-TOOL-CONCISE] tools/list prose stays within the token budget", () => {
+    const infos: readonly ToolInfo[] = ["register", "lock", "message", "plan", "status"].map((name: string) => toolInfo(tools, name));
+    for (const info of infos) {
+      assert.ok(info.description.length <= TOOL_DESCRIPTION_MAX, `too long (${String(info.description.length)}): ${info.description}`);
+    }
+    const propText: readonly string[] = infos.flatMap((info: ToolInfo) =>
+      Object.values(info.properties).map((prop: unknown): string => (isRecord(prop) && typeof prop.description === "string" ? prop.description : "")),
+    );
+    const total: number = [...infos.map((info: ToolInfo) => info.description), ...propText].join("").length;
+    assert.ok(total <= TOOL_TEXT_BUDGET, `tools/list prose is ${String(total)} chars; budget ${String(TOOL_TEXT_BUDGET)}`);
+  });
 
   it("message tool description states the configured character limit", () => {
     assertDescriptionStatesLimit("message", MAX_MESSAGE);

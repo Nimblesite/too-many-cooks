@@ -38,7 +38,7 @@ export const STATUS_INPUT_SCHEMA: Record<string, unknown> = toJsonSchema(STATUS_
 /** Tool config for status. */
 export const STATUS_TOOL_CONFIG = toolConfig(
   "Status",
-  "Get system overview: agents, locks, plans, messages",
+  "Agents, locks, plans, your unread count.",
   STATUS_INPUT_SCHEMA
 );
 

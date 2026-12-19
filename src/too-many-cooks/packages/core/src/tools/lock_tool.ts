@@ -21,9 +21,9 @@ import type { ActionContext } from "./tool_utils.js";
 /** Lock tool input — the ONE source of the wire schema. */
 export const LOCK_INPUT_SHAPE: z.ZodRawShape = {
   action: z.enum(["acquire", "release", "force_release", "renew", "query", "list"])
-    .describe("Lock action to perform"),
-  file_path: z.string().optional().describe("File path to lock (required except for list)"),
-  reason: z.string().optional().describe("Why you need this lock (optional, for acquire)"),
+    .describe("force_release: expired locks only"),
+  file_path: z.string().optional().describe("Required except for list"),
+  reason: z.string().optional().describe("acquire: why (short)"),
   agent_key: agentKeyField,
 };
 
@@ -33,11 +33,7 @@ export const LOCK_INPUT_SCHEMA: Record<string, unknown> = toJsonSchema(LOCK_INPU
 /** Tool config for lock. */
 export const LOCK_TOOL_CONFIG = toolConfig(
   "File Lock",
-  "Manage file locks. You must register first. " +
-    "REQUIRED: action (acquire|release|force_release|renew|query|list). " +
-    "For acquire/release/renew: file_path. For query: file_path. " +
-    'Example: {"action":"acquire","file_path":"/path/file.dart",' +
-    ' "reason":"editing"}',
+  "Lock a file before editing; release when done.",
   LOCK_INPUT_SCHEMA
 );
 

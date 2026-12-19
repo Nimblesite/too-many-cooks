@@ -20,7 +20,6 @@ import {
   listJsonResult,
   makeErrorResult,
   optionalString,
-  rejectedNeverTruncated,
   toJsonSchema,
   toolConfig,
   unknownActionError,
@@ -30,20 +29,15 @@ import type { ActionContext } from "./tool_utils.js";
 
 /** Plan tool input — the ONE source of the wire schema. [MCP-TOOL-LIMITS] */
 export const planInputShape = (maxFieldLength: number): z.ZodRawShape => ({
-  action: z.enum(["update", "get", "list"]).describe("Plan action to perform"),
-  goal: limitedText("goal", maxFieldLength, "Your goal (for update)."),
-  current_task: limitedText("current_task", maxFieldLength, "What you are doing now (for update)."),
+  action: z.enum(["update", "get", "list"]).describe("update: goal, current_task"),
+  goal: limitedText("goal", maxFieldLength, ""),
+  current_task: limitedText("current_task", maxFieldLength, "doing now; "),
   agent_key: agentKeyField,
 });
 
 /** Plan tool description — leads with the hard limit agents keep missing. */
 export const planToolDescription = (maxFieldLength: number): string =>
-  `HARD LIMIT: goal and current_task must each be ${String(maxFieldLength)} characters or fewer. ${rejectedNeverTruncated("values")}` +
-  "Manage your plan. You must register first (except list). " +
-  "REQUIRED: action (update|get|list). " +
-  "For update: goal, current_task. " +
-  'Example: {"action":"update","goal":"Fix bug",' +
-  ' "current_task":"Reading code"}';
+  `HARD LIMIT: ${String(maxFieldLength)} characters per field. Terse.`;
 
 /** JSON Schema of the plan input at the default limit (derived from the zod shape). */
 export const PLAN_INPUT_SCHEMA: Record<string, unknown> = toJsonSchema(planInputShape(DEFAULT_MAX_PLAN_LENGTH));
