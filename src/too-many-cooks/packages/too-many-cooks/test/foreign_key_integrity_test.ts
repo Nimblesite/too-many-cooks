@@ -13,6 +13,8 @@ import {
   freshTestDb,
   openTestDb,
   registerAgent,
+  seedAgentWorkspace,
+  sendMessageOk,
 } from "./support/db_fixture.js";
 import { deleteIfExists } from "./support/fs_helpers.js";
 import { execRawSql } from "./support/sqlite_rows.js";
@@ -181,10 +183,7 @@ describe("foreign_key_integrity", () => {
     const { db: fixtureDb, agent: sender } = await fixtureWithAgent("fk-msg-sender");
     const receiver = await registerAgent(fixtureDb, "fk-msg-receiver");
 
-    const sent = await fixtureDb.sendMessage(
-      sender.agentName, sender.agentKey, receiver.agentName, "hi receiver",
-    );
-    assert.strictEqual(sent.ok, true);
+    await sendMessageOk(fixtureDb, sender, receiver.agentName, "hi receiver");
 
     const db = await closeAndDeleteAfterCountCheck(fixtureDb, "from_agent", "fk-msg-sender", 1);
 
@@ -200,14 +199,8 @@ describe("foreign_key_integrity", () => {
     const { db: fixtureDb, agent: sender } = await fixtureWithAgent("fk-survives-sender");
     const recipient = await registerAgent(fixtureDb, "fk-doomed-recipient");
 
-    const sent1 = await fixtureDb.sendMessage(
-      sender.agentName, sender.agentKey, recipient.agentName, "msg 1",
-    );
-    const sent2 = await fixtureDb.sendMessage(
-      sender.agentName, sender.agentKey, recipient.agentName, "msg 2",
-    );
-    assert.strictEqual(sent1.ok, true);
-    assert.strictEqual(sent2.ok, true);
+    await sendMessageOk(fixtureDb, sender, recipient.agentName, "msg 1");
+    await sendMessageOk(fixtureDb, sender, recipient.agentName, "msg 2");
 
     const db = await closeAndDeleteAfterCountCheck(fixtureDb, "to_agent", "fk-doomed-recipient", 2);
 
@@ -290,13 +283,11 @@ describe("foreign_key_integrity", () => {
     const { db: fixtureDb, agent: alice } = await fixtureWithAgent("fk-alice");
     const bob = await registerAgent(fixtureDb, "fk-bob");
 
-    await fixtureDb.acquireLock("/a.ts", alice.agentName, alice.agentKey, "edit", 60000);
-    await fixtureDb.acquireLock("/b.ts", alice.agentName, alice.agentKey, "edit", 60000);
-    await fixtureDb.updatePlan(alice.agentName, alice.agentKey, "Goal", "Task");
-    await fixtureDb.sendMessage(alice.agentName, alice.agentKey, bob.agentName, "out 1");
-    await fixtureDb.sendMessage(alice.agentName, alice.agentKey, bob.agentName, "out 2");
-    await fixtureDb.sendMessage(bob.agentName, bob.agentKey, alice.agentName, "in 1");
-    await fixtureDb.sendMessage(alice.agentName, alice.agentKey, BROADCAST, "shout");
+    await seedAgentWorkspace(fixtureDb, alice, ["/a.ts", "/b.ts"], "edit", "Goal", "Task");
+    await sendMessageOk(fixtureDb, alice, bob.agentName, "out 1");
+    await sendMessageOk(fixtureDb, alice, bob.agentName, "out 2");
+    await sendMessageOk(fixtureDb, bob, alice.agentName, "in 1");
+    await sendMessageOk(fixtureDb, alice, BROADCAST, "shout");
 
     const wipe = await fixtureDb.adminDeleteAgent("fk-alice");
     assert.strictEqual(wipe.ok, true, "adminDeleteAgent must succeed");

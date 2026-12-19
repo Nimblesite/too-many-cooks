@@ -54,14 +54,16 @@ describe("broadcast mark_read bug (issue #7)", () => {
     return result;
   };
 
-  it("mark_read succeeds on a broadcast message", async () => {
-    const broadcastId = await sendBroadcast(
-      senderHandler(),
-      "broadcast announcement",
-    );
-
+  /** Sends a broadcast and asserts it appears in receiver's inbox. */
+  const sendAndAwaitBroadcast = async (content: string): Promise<string> => {
+    const broadcastId = await sendBroadcast(senderHandler(), content);
     const messages = await inboxOf(receiverHandler());
     assert.ok(messages.some((m) => m.id === broadcastId), "broadcast should appear in get");
+    return broadcastId;
+  };
+
+  it("mark_read succeeds on a broadcast message", async () => {
+    const broadcastId = await sendAndAwaitBroadcast("broadcast announcement");
 
     // THIS IS THE BUG: mark_read on a broadcast used to return NOT_FOUND
     const markResult = await markReadVia(receiverHandler(), broadcastId);
@@ -70,10 +72,7 @@ describe("broadcast mark_read bug (issue #7)", () => {
   });
 
   it("broadcast disappears from inbox after mark_read", async () => {
-    const broadcastId = await sendBroadcast(senderHandler(), "ephemeral broadcast");
-
-    const firstInbox = await inboxOf(receiverHandler());
-    assert.ok(firstInbox.some((m) => m.id === broadcastId), "broadcast visible on first get");
+    const broadcastId = await sendAndAwaitBroadcast("ephemeral broadcast");
 
     await markReadVia(receiverHandler(), broadcastId);
 

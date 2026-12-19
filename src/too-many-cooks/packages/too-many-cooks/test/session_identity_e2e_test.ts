@@ -112,51 +112,36 @@ describe("[SESSION-IDENTITY-BIND] [TOOL-WHOAMI] wire E2E (#64, #9, #10)", () => 
     const sessionC = await wire.openSession(AGENT_C);
     const sessionD = await wire.openSession(AGENT_D);
 
+    const expectUnauthorizedForeignKey = async (
+      tool: string,
+      args: Record<string, unknown>,
+      label: string,
+    ): Promise<void> => {
+      const err = await expectToolError(sessionC.client, tool, { ...args, agent_key: sessionD.key }, label);
+      assert.strictEqual(err.code, UNAUTHORIZED_CODE);
+    };
+
     // Session C passes D's key to lock acquire -> UNAUTHORIZED, lock NOT acquired.
-    const lockErr = await expectToolError(
-      sessionC.client,
-      "lock",
-      { action: "acquire", file_path: HIJACK_LOCK_FILE, agent_key: sessionD.key },
-      "lock with foreign key",
-    );
-    assert.strictEqual(lockErr.code, UNAUTHORIZED_CODE);
+    await expectUnauthorizedForeignKey("lock", { action: "acquire", file_path: HIJACK_LOCK_FILE }, "lock with foreign key");
     const queryHijack = parseJsonRecord(
       await sessionC.client.callTool("lock", { action: "query", file_path: HIJACK_LOCK_FILE }),
     );
     assert.strictEqual(queryHijack.locked, false, "rejected foreign-key lock must not be created");
 
     // Session C passes D's key to message send -> UNAUTHORIZED, no message created.
-    const msgErr = await expectToolError(
-      sessionC.client,
-      "message",
-      { action: "send", to_agent: AGENT_C, content: "spoofed", agent_key: sessionD.key },
-      "message with foreign key",
-    );
-    assert.strictEqual(msgErr.code, UNAUTHORIZED_CODE);
+    await expectUnauthorizedForeignKey("message", { action: "send", to_agent: AGENT_C, content: "spoofed" }, "message with foreign key");
     const inboxC = parseJsonRecord(await sessionC.client.callTool("message", { action: "get" }));
     assert.strictEqual(getRecordArrayField(inboxC, "messages").length, 0, "spoofed message must not exist");
 
     // Session C passes D's key to plan update -> UNAUTHORIZED, D has no plan.
-    const planErr = await expectToolError(
-      sessionC.client,
-      "plan",
-      { action: "update", goal: "spoof", current_task: "spoof", agent_key: sessionD.key },
-      "plan with foreign key",
-    );
-    assert.strictEqual(planErr.code, UNAUTHORIZED_CODE);
+    await expectUnauthorizedForeignKey("plan", { action: "update", goal: "spoof", current_task: "spoof" }, "plan with foreign key");
     const planD = parseJsonRecord(
       await sessionD.client.callTool("plan", { action: "get", agent_name: AGENT_D }),
     );
     assert.strictEqual(planD.plan, null, "spoofed plan must not be stored");
 
     // Session C passes D's key to status -> UNAUTHORIZED.
-    const statusErr = await expectToolError(
-      sessionC.client,
-      "status",
-      { agent_key: sessionD.key },
-      "status with foreign key",
-    );
-    assert.strictEqual(statusErr.code, UNAUTHORIZED_CODE);
+    await expectUnauthorizedForeignKey("status", {}, "status with foreign key");
 
     // Passing own key explicitly on Session C succeeds.
     const ownLock = parseJsonRecord(

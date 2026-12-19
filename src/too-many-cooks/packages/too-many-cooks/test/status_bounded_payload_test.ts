@@ -10,7 +10,7 @@ import {
   type TooManyCooksDb,
   createStatusHandler,
 } from "too-many-cooks-core";
-import { bindTestDb, registerAgent } from "./support/db_fixture.js";
+import { bindTestDb, registerAgent, sendMessageOk } from "./support/db_fixture.js";
 import {
   createTestLogger,
   firstTextBlock,
@@ -84,13 +84,10 @@ describe("status tool bounded payload (#41/#42)", () => {
     const carol = await registerAgent(conn, "bounded-carol");
 
     // Alice -> Bob (direct). Carol must never see it.
-    const toBob = await conn.sendMessage(alice.agentName, alice.agentKey, bob.agentName, "for-bob");
-    assert.strictEqual(toBob.ok, true);
+    await sendMessageOk(conn, alice, bob.agentName, "for-bob");
     // Alice -> Carol, then Carol reads it: must drop out of Carol's unread recent.
-    const toCarol = await conn.sendMessage(alice.agentName, alice.agentKey, carol.agentName, "for-carol");
-    assert.strictEqual(toCarol.ok, true);
-    if (!toCarol.ok) { throw new Error("expected msg id"); }
-    const marked = await conn.markRead(toCarol.value, carol.agentName, carol.agentKey);
+    const msgId = await sendMessageOk(conn, alice, carol.agentName, "for-carol");
+    const marked = await conn.markRead(msgId, carol.agentName, carol.agentKey);
     assert.strictEqual(marked.ok, true, "mark read must succeed");
 
     const messages = await statusOverviewFor(conn, carol.agentKey);

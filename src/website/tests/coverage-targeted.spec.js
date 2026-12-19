@@ -25,11 +25,10 @@ import {
 import {
   expectMobileMenuClosed,
   expectMobileMenuToggled,
-  expectSidebarToggled,
+  expectVisibleSidebarToggles,
   hoverNavigation,
   openMobileMenu,
   readOpacity,
-  sidebar,
 } from './support/layout.js';
 import {
   clickLanguageLink,
@@ -41,12 +40,11 @@ import {
   openLanguageDropdown,
 } from './support/language.js';
 import {
-  expectVisible,
   gotoMobileSettled,
   gotoSettled,
   waitForVisible,
 } from './support/page.js';
-import { readTheme, toggleThemeAndRead } from './support/theme.js';
+import { expectThemeToggleSwitches } from './support/theme.js';
 
 const LANGUAGE_PREFERENCE_CASES = [
   {
@@ -71,10 +69,7 @@ test.describe('Event Handler Coverage', () => {
     await page.goto(PATHS.gettingStarted);
     await waitForVisible(page, SELECTORS.themeToggle);
 
-    const initialTheme = await readTheme(page);
-
-    const newTheme = await toggleThemeAndRead(page);
-    expect(newTheme).not.toBe(initialTheme);
+    const { newTheme } = await expectThemeToggleSwitches(page);
     expect(ALLOWED_THEMES).toContain(newTheme);
   });
 
@@ -152,9 +147,7 @@ test.describe('Event Handler Coverage', () => {
     await gotoMobileSettled(page, PATHS.gettingStarted);
     await page.waitForTimeout(WAITS.pageSettled);
 
-    await expectVisible(sidebar(page).toggle);
-
-    await expectSidebarToggled(page);
+    await expectVisibleSidebarToggles(page);
   });
 
   test('anchor link smooth scroll', async ({ page }) => {

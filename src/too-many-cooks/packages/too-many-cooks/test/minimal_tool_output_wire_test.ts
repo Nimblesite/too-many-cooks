@@ -102,10 +102,15 @@ describe("[STATUS-SCOPED] minimal tool output wire E2E (#42)", () => {
     await peerA.client.callTool("lock", { action: "acquire", file_path: "/growth/base.ts" });
     await peerA.client.callTool("plan", { action: "update", goal: "Base peer goal", current_task: "Base peer task" });
     await peerA.client.callTool("message", { action: "send", to_agent: VIEWER_NAME, content: "base msg" });
-    await viewer.client.callTool("message", { action: "get" });
+    const measureStatusAndEmptyGet = async (): Promise<{ readonly statusBytes: number; readonly getBytes: number }> => {
+      await viewer.client.callTool("message", { action: "get" });
+      return {
+        statusBytes: Buffer.byteLength(await viewer.client.callTool("status", {}), "utf8"),
+        getBytes: Buffer.byteLength(await viewer.client.callTool("message", { action: "get" }), "utf8"),
+      };
+    };
 
-    const baselineStatusBytes: number = Buffer.byteLength(await viewer.client.callTool("status", {}), "utf8");
-    const baselineGetBytes: number = Buffer.byteLength(await viewer.client.callTool("message", { action: "get" }), "utf8");
+    const baseline = await measureStatusAndEmptyGet();
 
     // Grow workspace history heavily: 40 more peer locks + 50 private peer messages + 10 read viewer messages.
     for (let i = 0; i < EXTRA_LOCK_COUNT; i += 1) {
@@ -129,17 +134,14 @@ describe("[STATUS-SCOPED] minimal tool output wire E2E (#42)", () => {
         content: `already-read-${String(i)}-${"y".repeat(120)}`,
       });
     }
-    await viewer.client.callTool("message", { action: "get" });
-
-    const afterStatusBytes: number = Buffer.byteLength(await viewer.client.callTool("status", {}), "utf8");
-    const afterGetBytes: number = Buffer.byteLength(await viewer.client.callTool("message", { action: "get" }), "utf8");
+    const after = await measureStatusAndEmptyGet();
 
     assert.ok(
-      Math.abs(afterStatusBytes - baselineStatusBytes) <= STATUS_GROWTH_LIMIT_BYTES,
-      `status size must stay flat as history grows (before=${String(baselineStatusBytes)}, after=${String(afterStatusBytes)})`,
+      Math.abs(after.statusBytes - baseline.statusBytes) <= STATUS_GROWTH_LIMIT_BYTES,
+      `status size must stay flat as history grows (before=${String(baseline.statusBytes)}, after=${String(after.statusBytes)})`,
     );
-    assert.strictEqual(afterGetBytes, baselineGetBytes, "empty unread message get stays constant size");
-    assert.ok(afterGetBytes <= MESSAGE_GET_MAX_BYTES, `empty message get must stay tiny, got ${String(afterGetBytes)}B`);
+    assert.strictEqual(after.getBytes, baseline.getBytes, "empty unread message get stays constant size");
+    assert.ok(after.getBytes <= MESSAGE_GET_MAX_BYTES, `empty message get must stay tiny, got ${String(after.getBytes)}B`);
   });
 
   it("tool responses drop null and empty fields", async () => {

@@ -18,6 +18,7 @@ import {
   expectSidebarOnPage,
   expectSidebarToggleText,
   expectSidebarToggled,
+  expectVisibleSidebarToggles,
   mobileMenu,
   openMobileMenu,
   openSidebar,
@@ -97,10 +98,7 @@ test.describe('Docs Sidebar Mobile', () => {
   test('sidebar toggle button appears on mobile and toggles sidebar', async ({ page }) => {
     await gotoMobile(page, PATHS.gettingStarted);
 
-    await expectVisible(sidebar(page).toggle);
-    await expectSidebarToggleText(page, TEXT.sidebarClosed);
-
-    await expectSidebarToggled(page);
+    await expectVisibleSidebarToggles(page, TEXT.sidebarClosed);
   });
 
   test('sidebar toggle hidden on desktop', async ({ page }) => {

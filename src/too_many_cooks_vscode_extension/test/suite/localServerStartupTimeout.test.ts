@@ -4,10 +4,9 @@
 
 import * as fs from 'fs';
 import * as net from 'net';
-import * as os from 'os';
 import * as path from 'path';
 import { type ConnectionManager, type LocalLaunchSpec, createConnectionManager } from '../../src/services/connectionManager';
-import { assertEqual, assertOk, waitForCondition } from './testHelpers';
+import { assertEqual, assertOk, makeTempWorkspace, waitForCondition } from './testHelpers';
 
 const TEST_TIMEOUT_MS: number = 40000;
 const STARTUP_TIMEOUT_TEXT: string = 'Local server did not start within 15000ms';
@@ -37,8 +36,7 @@ function alive(pid: number): boolean {
 suite('Local server that never starts', () => {
   test('startup times out, then disconnect escalates SIGTERM to SIGKILL', async function stubbornServer(): Promise<void> {
     this.timeout(TEST_TIMEOUT_MS);
-    const ws: string = fs.mkdtempSync(path.join(os.tmpdir(), 'tmc-stubborn-'));
-    const script: string = path.join(ws, 'stubborn-server');
+    const { dir: ws, childPath: script } = makeTempWorkspace('tmc-stubborn-', 'stubborn-server');
     fs.writeFileSync(script, STUBBORN_SERVER, { mode: EXECUTABLE });
     const logs: string[] = [];
     const manager: ConnectionManager = createConnectionManager(ws, (line: string): void => { logs.push(line); }, async (): Promise<LocalLaunchSpec> => {

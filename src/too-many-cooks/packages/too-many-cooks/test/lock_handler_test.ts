@@ -16,6 +16,7 @@ import {
   parseToolJson,
   runToolErr,
   runToolOk,
+  waitPastTimestamp,
 } from "./support/handlers.js";
 import { assertArrayFieldCount } from "./support/assertions.js";
 
@@ -154,10 +155,7 @@ describe("lock handler", () => {
     const acquired = await runAsAgentOk({ action: "acquire", file_path: EXPIRED_FILE });
     const lock = acquired.lock;
     assert.ok(typeof lock === "object" && lock !== null && "expires_at" in lock && typeof lock.expires_at === "number", "acquire returns expires_at");
-    const expiresAt: number = lock.expires_at;
-    while (Date.now() <= expiresAt) {
-      await new Promise<void>((resolve: () => void): void => { setImmediate(resolve); });
-    }
+    await waitPastTimestamp(lock.expires_at);
 
     const released = await runOkAs(getSession2, { action: "force_release", file_path: EXPIRED_FILE });
     assert.deepStrictEqual(released, { released: true });

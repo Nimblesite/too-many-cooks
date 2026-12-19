@@ -7,10 +7,10 @@ import { parseStatusResponse } from '../../src/services/statusParser';
 /** Parse a payload and assert every collection came back empty. */
 function assertEmptyCollections(payload: Record<string, unknown>): void {
   const result = parseStatusResponse(payload);
-  assert.strictEqual(result.agents.length, 0);
-  assert.strictEqual(result.locks.length, 0);
-  assert.strictEqual(result.messages.length, 0);
-  assert.strictEqual(result.plans.length, 0);
+  assert.deepStrictEqual(
+    [result.agents.length, result.locks.length, result.messages.length, result.plans.length],
+    [0, 0, 0, 0],
+  );
 }
 
 describe('parseStatusResponse', () => {

@@ -40,14 +40,17 @@ export const expectToggled = async (page, openStep, closeStep, settleMs) => {
   await closeStep(page, settleMs);
 };
 
-export const openMobileMenu = (page, settleMs = 0) =>
-  toggleStep(page, () => clickMobileMenuToggle(page), () => expectMobileMenuOpen(page), settleMs);
+const createToggleActions = (click, expectOpen, expectClosed) => {
+  const open = (page, settleMs = 0) => toggleStep(page, () => click(page), () => expectOpen(page), settleMs);
+  const close = (page, settleMs = 0) => toggleStep(page, () => click(page), () => expectClosed(page), settleMs);
+  const expectBoth = (page, settleMs = WAITS.short) => expectToggled(page, open, close, settleMs);
+  return { open, close, expectBoth };
+};
 
-export const closeMobileMenu = (page, settleMs = 0) =>
-  toggleStep(page, () => clickMobileMenuToggle(page), () => expectMobileMenuClosed(page), settleMs);
-
-export const expectMobileMenuToggled = (page, settleMs = WAITS.short) =>
-  expectToggled(page, openMobileMenu, closeMobileMenu, settleMs);
+const mobileMenuToggle = createToggleActions(clickMobileMenuToggle, expectMobileMenuOpen, expectMobileMenuClosed);
+export const openMobileMenu = mobileMenuToggle.open;
+export const closeMobileMenu = mobileMenuToggle.close;
+export const expectMobileMenuToggled = mobileMenuToggle.expectBoth;
 
 export const readMobileMenuState = async (page) =>
   page.evaluate(
@@ -81,20 +84,25 @@ export const expectSidebarClosed = async (page) => {
   await expect(parts.toggle).toHaveText(TEXT.sidebarClosed);
 };
 
-export const openSidebar = (page, settleMs = 0) =>
-  toggleStep(page, () => clickSidebarToggle(page), () => expectSidebarOpen(page), settleMs);
-
-export const closeSidebar = (page, settleMs = 0) =>
-  toggleStep(page, () => clickSidebarToggle(page), () => expectSidebarClosed(page), settleMs);
-
-export const expectSidebarToggled = (page, settleMs = WAITS.short) =>
-  expectToggled(page, openSidebar, closeSidebar, settleMs);
+const sidebarToggle = createToggleActions(clickSidebarToggle, expectSidebarOpen, expectSidebarClosed);
+export const openSidebar = sidebarToggle.open;
+export const closeSidebar = sidebarToggle.close;
+export const expectSidebarToggled = sidebarToggle.expectBoth;
 
 // A docs page always ships the mobile sidebar toggle showing its idle label.
 export const expectSidebarOnPage = async (page, path) => {
   await page.goto(path);
   await expectVisible(sidebar(page).toggle);
   await expectSidebarToggleText(page, TEXT.sidebarClosed);
+};
+
+// Verify the sidebar toggle is visible (with optional idle label) and toggles open/closed.
+export const expectVisibleSidebarToggles = async (page, idleText = null) => {
+  await expectVisible(sidebar(page).toggle);
+  if (idleText !== null) {
+    await expectSidebarToggleText(page, idleText);
+  }
+  await expectSidebarToggled(page);
 };
 
 export const expectSidebarToggleText = async (page, text) => {

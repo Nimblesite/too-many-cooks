@@ -199,3 +199,38 @@ export const createSessionCapture = (): SessionCapture => {
     },
   };
 };
+
+/** Yields to the event loop until Date.now() passes `timestamp` ([DEDUP-DESLOP]). */
+export const waitPastTimestamp = async (timestamp: number): Promise<void> => {
+  while (Date.now() <= timestamp) {
+    await new Promise<void>((resolve: () => void): void => {
+      setImmediate(resolve);
+    });
+  }
+};
+
+/** Expected scoped locks/plans summary shape from `status` ([STATUS-SCOPED]). */
+export type ScopedSummaryExpectation = {
+  readonly locksTotal: number;
+  readonly locksMine: number;
+  readonly locksOthers: number;
+  readonly plansTotal: number;
+  readonly hasMyPlan: boolean;
+  readonly plansOthers: number;
+};
+
+/** Asserts scoped `locks` and `plans` fields in a parsed `status` payload ([DEDUP-DESLOP]). */
+export const assertScopedLocksAndPlans = (
+  statusPayload: Record<string, unknown>,
+  expected: ScopedSummaryExpectation,
+): Record<string, unknown> => {
+  const locks = getRecordField(statusPayload, "locks");
+  assert.strictEqual(getNumberField(locks, "total"), expected.locksTotal);
+  assert.strictEqual(getRecordArrayField(locks, "mine").length, expected.locksMine);
+  assert.strictEqual(getNumberField(locks, "others"), expected.locksOthers);
+  const plans = getRecordField(statusPayload, "plans");
+  assert.strictEqual(getNumberField(plans, "total"), expected.plansTotal);
+  assert.strictEqual("mine" in plans, expected.hasMyPlan);
+  assert.strictEqual(getNumberField(plans, "others"), expected.plansOthers);
+  return plans;
+};

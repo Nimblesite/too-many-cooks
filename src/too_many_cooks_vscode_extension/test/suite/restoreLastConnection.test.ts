@@ -6,11 +6,10 @@
 
 import * as fs from 'fs';
 import * as http from 'http';
-import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { SPAWN_TIMEOUT_MS, STATUS_KEYS, serverStatus, until } from './localServer';
-import { assertEqual, assertOk, waitForExtensionActivation } from './testHelpers';
+import { assertEqual, assertOk, makeTempWorkspace, waitForExtensionActivation } from './testHelpers';
 import { getServerEntry, readMcpServers } from './mcpConfigFiles';
 import type { ConnectionPickerDeps } from '../../src/ui/connectionPicker';
 import type { ConnectionTarget, LocalTarget } from '../../src/services/connectionTypes';
@@ -74,8 +73,7 @@ function matching(lines: readonly string[], fragment: string): readonly string[]
 }
 
 suite('Restore last connection on activation', () => {
-  const workspace: string = fs.mkdtempSync(path.join(os.tmpdir(), 'tmc-restore-'));
-  const config: string = path.join(workspace, '.mcp.json');
+  const { dir: workspace, childPath: config } = makeTempWorkspace('tmc-restore-', '.mcp.json');
   let extensionPath: string = '';
   let restored: Harness | null = null;
 

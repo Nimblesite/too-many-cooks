@@ -73,8 +73,10 @@ suite('Sort commands — user-selectable order per view', () => {
     await acquireLock(amy, LOCK_A);
     await expectRows(() => lockRows(api), [LOCK_Z, LOCK_A], 'locks by expiry (default)');
     await sortAndExpect(SORT_LOCKS, 'path', { expected: [LOCK_A, LOCK_Z], label: 'locks by path', rows: () => lockRows(api) });
-    const holderOrder = amy.name.localeCompare(zed.name) < 0 ? [LOCK_A, LOCK_Z] : [LOCK_Z, LOCK_A];
-    await sortAndExpect(SORT_LOCKS, 'holder', { expected: holderOrder, label: 'locks by holder', rows: () => lockRows(api) });
+    function orderByName(forAmy: string, forZed: string): readonly string[] {
+      return amy.name.localeCompare(zed.name) < 0 ? [forAmy, forZed] : [forZed, forAmy];
+    }
+    await sortAndExpect(SORT_LOCKS, 'holder', { expected: orderByName(LOCK_A, LOCK_Z), label: 'locks by holder', rows: () => lockRows(api) });
 
     // Messages: newest first by default, oldest first on request.
     await sendMessage(zed, amy.name, MSG_OLD);
@@ -82,12 +84,10 @@ suite('Sort commands — user-selectable order per view', () => {
     await sendMessage(amy, zed.name, MSG_NEW);
     await expectRows(() => messageRows(api), [MSG_NEW, MSG_OLD], 'messages newest first (default)');
     await sortAndExpect(SORT_MESSAGES, 'oldest', { expected: [MSG_OLD, MSG_NEW], label: 'messages oldest first', rows: () => messageRows(api) });
-    const senderOrder = amy.name.localeCompare(zed.name) < 0 ? [MSG_NEW, MSG_OLD] : [MSG_OLD, MSG_NEW];
-    await sortAndExpect(SORT_MESSAGES, 'sender', { expected: senderOrder, label: 'messages by sender', rows: () => messageRows(api) });
+    await sortAndExpect(SORT_MESSAGES, 'sender', { expected: orderByName(MSG_NEW, MSG_OLD), label: 'messages by sender', rows: () => messageRows(api) });
 
     // Recipient: MSG_OLD went to amy, MSG_NEW to zed.
-    const recipientOrder = amy.name.localeCompare(zed.name) < 0 ? [MSG_OLD, MSG_NEW] : [MSG_NEW, MSG_OLD];
-    await sortAndExpect(SORT_MESSAGES, 'recipient', { expected: recipientOrder, label: 'messages by recipient', rows: () => messageRows(api) });
+    await sortAndExpect(SORT_MESSAGES, 'recipient', { expected: orderByName(MSG_OLD, MSG_NEW), label: 'messages by recipient', rows: () => messageRows(api) });
     // Unread first: both are unread, so the newest-first tie-break decides.
     await sortAndExpect(SORT_MESSAGES, 'unread', { expected: [MSG_NEW, MSG_OLD], label: 'unread first, ties newest first', rows: () => messageRows(api) });
     // Message count: each agent sent one and received one, so the name tie-break decides.

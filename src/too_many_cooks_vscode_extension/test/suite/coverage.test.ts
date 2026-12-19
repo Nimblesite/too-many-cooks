@@ -7,6 +7,7 @@ import {
   acquireLockToolCall,
   assertEqual,
   assertOk,
+  closeEditors,
   ensureServerReady,
   getChildren,
   getDescription,
@@ -14,6 +15,8 @@ import {
   getTestAPI,
   hasChildWithLabel,
   installDialogMocks,
+  openAndCloseDashboard,
+  openDashboard,
   reconnectFresh,
   registerAgent,
   requireMessageItem,
@@ -313,17 +316,14 @@ suite('Error Handling Coverage', () => {
   });
 
   test('Dashboard panel can be created and disposed', async () => {
-    await vscode.commands.executeCommand('tooManyCooks.showDashboard');
-    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-
-    await vscode.commands.executeCommand('tooManyCooks.showDashboard');
-    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    await openAndCloseDashboard();
+    await openAndCloseDashboard();
   });
 
   test('Dashboard panel reveal when already open', async () => {
-    await vscode.commands.executeCommand('tooManyCooks.showDashboard');
-    await vscode.commands.executeCommand('tooManyCooks.showDashboard');
-    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    await openDashboard();
+    await openDashboard();
+    await closeEditors();
   });
 
   test('Configuration change handler is exercised', async () => {

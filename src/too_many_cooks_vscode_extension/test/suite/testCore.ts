@@ -2,6 +2,7 @@
 // Direct MCP calls, server reset, tool calls and assertions.
 
 import * as vscode from 'vscode';
+import * as os from 'os';
 import * as path from 'path';
 import * as fs from 'fs';
 import type { TestAPI } from '../../src/testApi';
@@ -421,4 +422,41 @@ export function assertEqual<T>(actual: T, expected: T, message?: string): void {
 
 export async function delay(ms: number): Promise<void> {
   await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, ms); });
+}
+
+/** Close every open editor tab in the VS Code host ([DEDUP-DESLOP]). */
+export async function closeEditors(): Promise<void> {
+  await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+}
+
+/** Open or reveal the Too Many Cooks dashboard webview ([DEDUP-DESLOP]). */
+export async function openDashboard(): Promise<void> {
+  await vscode.commands.executeCommand('tooManyCooks.showDashboard');
+}
+
+/** Open the dashboard webview and close all editors afterwards ([DEDUP-DESLOP]). */
+export async function openAndCloseDashboard(): Promise<void> {
+  await openDashboard();
+  await closeEditors();
+}
+
+/** Create a unique temp directory plus a named child file path ([DEDUP-DESLOP]). */
+export function makeTempWorkspace(
+  prefix: string,
+  childName: string,
+): { readonly dir: string; readonly childPath: string } {
+  const dir: string = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  return { childPath: path.join(dir, childName), dir };
+}
+
+/** Reconnect the extension API and wait until at least `expectedAgents` are restored ([DEDUP-DESLOP]). */
+export async function reconnectAndExpectAgents(
+  api: TestAPI,
+  expectedAgents: number,
+  label: string,
+): Promise<void> {
+  await api.connect();
+  await waitForConnection();
+  await waitForCondition((): boolean => { return api.getAgents().length >= expectedAgents; }, `${label}: agents restore`);
+  assertEqual(api.getAgents().length, expectedAgents, `${label}: agent count`);
 }

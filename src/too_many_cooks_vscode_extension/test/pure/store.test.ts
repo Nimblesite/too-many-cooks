@@ -68,10 +68,10 @@ describe('Store', () => {
     const state: AppState = store.getState();
     assert.deepStrictEqual(state, initialState);
     assert.strictEqual(state.connectionStatus, 'disconnected');
-    assert.strictEqual(state.agents.length, 0);
-    assert.strictEqual(state.locks.length, 0);
-    assert.strictEqual(state.messages.length, 0);
-    assert.strictEqual(state.plans.length, 0);
+    const collections: readonly StateCollection[] = ['agents', 'locks', 'messages', 'plans'];
+    for (const collection of collections) {
+      assert.strictEqual(countState(state, collection), 0);
+    }
   });
 
   it('notifies listeners on dispatch', () => {

@@ -3,12 +3,14 @@
 
 import * as vscode from 'vscode';
 import {
-  waitForExtensionActivation,
+  assertEqual,
+  assertOk,
+  closeEditors,
   getTestAPI,
   installDialogMocks,
+  openAndCloseDashboard,
   restoreDialogMocks,
-  assertOk,
-  assertEqual,
+  waitForExtensionActivation,
 } from './testHelpers';
 
 suite('Commands', () => {
@@ -54,8 +56,7 @@ suite('Commands', () => {
   });
 
   test('showDashboard command opens a webview panel', async () => {
-    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-    await vscode.commands.executeCommand('tooManyCooks.showDashboard');
-    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    await closeEditors();
+    await openAndCloseDashboard();
   });
 });

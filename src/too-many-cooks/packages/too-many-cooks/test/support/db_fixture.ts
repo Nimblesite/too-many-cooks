@@ -199,3 +199,35 @@ export const requireDb = (db: TooManyCooksDb | undefined): TooManyCooksDb => {
   }
   return db;
 };
+
+const SEED_LOCK_TTL_MS = 60_000;
+
+/** Sends a message and asserts it succeeded, returning the message ID ([DEDUP-DESLOP]). */
+export const sendMessageOk = async (
+  db: TooManyCooksDb,
+  sender: RegisteredAgent,
+  toAgent: string,
+  content: string,
+): Promise<string> => {
+  const sent = await db.sendMessage(sender.agentName, sender.agentKey, toAgent, content);
+  assert.strictEqual(sent.ok, true, `sendMessage to ${toAgent} must succeed`);
+  if (!sent.ok) {
+    throw new Error("expected sendMessage ok");
+  }
+  return sent.value;
+};
+
+/** Acquires locks and sets a plan for an agent in a DB test ([DEDUP-DESLOP]). */
+export const seedAgentWorkspace = async (
+  db: TooManyCooksDb,
+  agent: RegisteredAgent,
+  filePaths: readonly string[],
+  reason: string,
+  goal: string,
+  task: string,
+): Promise<void> => {
+  for (const filePath of filePaths) {
+    await db.acquireLock(filePath, agent.agentName, agent.agentKey, reason, SEED_LOCK_TTL_MS);
+  }
+  await db.updatePlan(agent.agentName, agent.agentKey, goal, task);
+};

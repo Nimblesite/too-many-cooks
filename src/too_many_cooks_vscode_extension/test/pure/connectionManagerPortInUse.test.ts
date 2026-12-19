@@ -55,31 +55,34 @@ async function startOnOccupiedPort(answersAsTmc: boolean): Promise<{ readonly lo
   return { logs, message, mode: cm.getMode() };
 }
 
+/** Assert the common conflict details reported when the port is already occupied. */
+function assertOccupiedPortReport(
+  result: { readonly logs: readonly string[]; readonly message: string; readonly mode: string },
+): void {
+  const { logs, message, mode } = result;
+  assert.ok(message.includes(String(OCCUPIED_PORT)), `names the port: ${message}`);
+  assert.match(message, /already in use/iu, `says the port is taken: ${message}`);
+  assert.ok(message.includes(`PID ${String(process.pid)}`), `names the occupying PID ${String(process.pid)}: ${message}`);
+  assert.match(message, OCCUPANT_NAME, `names the occupying program: ${message}`);
+  assert.ok(!message.includes(GENERIC_TIMEOUT_FRAGMENT), `not masked by the startup timeout: ${message}`);
+  assert.ok(!logs.some((l: string): boolean => { return l.includes(SPAWN_LOG_FRAGMENT); }), 'no doomed server is spawned');
+  assert.strictEqual(mode, 'disconnected', 'stays disconnected');
+}
+
 describe('ConnectionManager start on an occupied port', () => {
   it('reports the port, the occupying process, and that it is a TMC server', async () => {
-    const { logs, message, mode } = await startOnOccupiedPort(true);
-
-    assert.ok(message.includes(String(OCCUPIED_PORT)), `names the port: ${message}`);
-    assert.match(message, /already in use/iu, `says the port is taken: ${message}`);
-    assert.ok(message.includes(`PID ${String(process.pid)}`), `names the occupying PID ${String(process.pid)}: ${message}`);
-    assert.match(message, OCCUPANT_NAME, `names the occupying program: ${message}`);
-    assert.match(message, /Too Many Cooks/u, `says the occupant is a TMC server: ${message}`);
-    assert.ok(!message.includes(GENERIC_TIMEOUT_FRAGMENT), `not masked by the startup timeout: ${message}`);
-    assert.ok(!logs.some((l: string): boolean => l.includes(SPAWN_LOG_FRAGMENT)), 'no doomed server is spawned');
-    assert.ok(logs.some((l: string): boolean => l.includes(String(OCCUPIED_PORT)) && /in use/iu.test(l)), `the conflict is logged: ${logs.join(' | ')}`);
-    assert.strictEqual(mode, 'disconnected', 'does not latch onto the occupant');
+    const result = await startOnOccupiedPort(true);
+    assertOccupiedPortReport(result);
+    assert.match(result.message, /Too Many Cooks/u, `says the occupant is a TMC server: ${result.message}`);
+    assert.ok(
+      result.logs.some((l: string): boolean => { return l.includes(String(OCCUPIED_PORT)) && /in use/iu.test(l); }),
+      `the conflict is logged: ${result.logs.join(' | ')}`,
+    );
   });
 
   it('reports a non-TMC occupant without calling it a TMC server', async () => {
-    const { logs, message, mode } = await startOnOccupiedPort(false);
-
-    assert.ok(message.includes(String(OCCUPIED_PORT)), `names the port: ${message}`);
-    assert.match(message, /already in use/iu, `says the port is taken: ${message}`);
-    assert.ok(message.includes(`PID ${String(process.pid)}`), `names the occupying PID: ${message}`);
-    assert.match(message, OCCUPANT_NAME, `names the occupying program: ${message}`);
-    assert.doesNotMatch(message, /Too Many Cooks/u, `does not claim a TMC server: ${message}`);
-    assert.ok(!message.includes(GENERIC_TIMEOUT_FRAGMENT), `not masked by the startup timeout: ${message}`);
-    assert.ok(!logs.some((l: string): boolean => l.includes(SPAWN_LOG_FRAGMENT)), 'no doomed server is spawned');
-    assert.strictEqual(mode, 'disconnected', 'stays disconnected');
+    const result = await startOnOccupiedPort(false);
+    assertOccupiedPortReport(result);
+    assert.doesNotMatch(result.message, /Too Many Cooks/u, `does not claim a TMC server: ${result.message}`);
   });
 });

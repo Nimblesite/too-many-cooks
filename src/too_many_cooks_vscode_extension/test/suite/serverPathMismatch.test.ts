@@ -4,9 +4,9 @@
 
 import * as assert from 'assert';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { makeTempWorkspace } from './testHelpers';
 import { setGlobalSetting } from './settings';
 import { resolveServerLaunch } from '../../src/services/serverResolver';
 import { shipwrightVscodeApi } from '../../src/services/shipwrightVscodeApi';
@@ -21,8 +21,7 @@ const EXECUTABLE: number = 0o755;
 interface ShownDialog { readonly kind: string; readonly message: string; readonly modal: boolean }
 
 suite('tooManyCooks.serverPath with a mismatched version', () => {
-  const dir: string = fs.mkdtempSync(path.join(os.tmpdir(), 'tmc-mismatch-'));
-  const fake: string = path.join(dir, 'too-many-cooks');
+  const { dir, childPath: fake } = makeTempWorkspace('tmc-mismatch-', 'too-many-cooks');
   const shown: ShownDialog[] = [];
   const realError = vscode.window.showErrorMessage;
   const realWarning = vscode.window.showWarningMessage;

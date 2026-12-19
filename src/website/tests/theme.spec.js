@@ -5,6 +5,7 @@ import {
   emulateColorScheme,
   expectStoredTheme,
   expectTheme,
+  expectThemeToggleSwitches,
   gotoWithClearedStorage,
   gotoWithSystemScheme,
   otherTheme,
@@ -95,15 +96,12 @@ test.describe('Theme Toggle Callback', () => {
     await page.goto(PATHS.gettingStarted);
     await clearStoredTheme(page);
 
-    const currentTheme = await readTheme(page);
-
-    const newTheme = await toggleThemeAndRead(page);
-    expect(newTheme).not.toBe(currentTheme);
+    const { initialTheme, newTheme } = await expectThemeToggleSwitches(page);
     await expectStoredTheme(page, newTheme);
 
     await toggleThemeAndRead(page);
 
-    expect(await readTheme(page)).toBe(currentTheme);
+    expect(await readTheme(page)).toBe(initialTheme);
   });
 });
 

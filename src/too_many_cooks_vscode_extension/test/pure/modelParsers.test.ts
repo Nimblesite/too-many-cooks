@@ -76,25 +76,24 @@ describe('field helpers', () => {
 describeIsRecordSuite();
 
 describe('parseArray', () => {
+  function extractName(raw: Readonly<Record<string, unknown>>): string {
+    return stringField(raw, 'name');
+  }
+
   it('parses array of records', () => {
-    const data: unknown = [{ name: 'a' }, { name: 'b' }];
-    const result: string[] = parseArray(data, (raw: Readonly<Record<string, unknown>>): string => {
-      return stringField(raw, 'name');
-    });
-    assert.deepStrictEqual(result, ['a', 'b']);
+    assert.deepStrictEqual(parseArray([{ name: 'a' }, { name: 'b' }], extractName), ['a', 'b']);
   });
 
   it('returns empty for non-array', () => {
-    assert.deepStrictEqual(parseArray('not-array', (r: Readonly<Record<string, unknown>>): Record<string, unknown> => { return r; }), []);
-    assert.deepStrictEqual(parseArray(null, (r: Readonly<Record<string, unknown>>): Record<string, unknown> => { return r; }), []);
+    function identity(record: Readonly<Record<string, unknown>>): Record<string, unknown> {
+      return record;
+    }
+    assert.deepStrictEqual(parseArray('not-array', identity), []);
+    assert.deepStrictEqual(parseArray(null, identity), []);
   });
 
   it('filters out non-record items', () => {
-    const data: unknown = [{ name: 'a' }, 'not-record', null, { name: 'b' }];
-    const result: string[] = parseArray(data, (raw: Readonly<Record<string, unknown>>): string => {
-      return stringField(raw, 'name');
-    });
-    assert.deepStrictEqual(result, ['a', 'b']);
+    assert.deepStrictEqual(parseArray([{ name: 'a' }, 'not-record', null, { name: 'b' }], extractName), ['a', 'b']);
   });
 });
 

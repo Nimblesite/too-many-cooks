@@ -16,6 +16,7 @@ import {
   getTestAPI,
   callToolString,
   extractKeyFromResult,
+  reconnectAndExpectAgents,
   resetServerState,
   assertOk,
   assertEqual,
@@ -156,11 +157,8 @@ suite('Connection Switcher', () => {
     assertEqual(api.getAgentsTreeSnapshot().length, ZERO, 'agents tree empty');
 
     // ── Reconnect restores server state ──
-    await api.connect();
-    await waitForConnection();
+    await reconnectAndExpectAgents(api, agentCountBefore, 'reconnect');
     assertEqual(api.getConnectionStatus(), 'connected', 'reconnected status');
-    await waitForCondition(() => api.getAgents().length >= agentCountBefore, 'agents restored');
-    assertEqual(api.getAgents().length, agentCountBefore, 'agent count preserved');
     assertOk(api.getAgents().some((a) => a.agentName === a1), 'agent 1 survived reconnect');
     assertOk(api.getAgents().some((a) => a.agentName === a2), 'agent 2 survived reconnect');
     assertOk(api.getPlans().some((p) => p.agentName === a1), 'plan survived reconnect');
@@ -191,18 +189,12 @@ suite('Connection Switcher', () => {
     await safeDisconnect();
     assertEqual(api.getAgents().length, ZERO, 'c1: agents cleared');
     assertEqual(api.getLocks().length, ZERO, 'c1: locks cleared');
-    await api.connect();
-    await waitForConnection();
-    await waitForCondition(() => api.getAgents().length >= agentsBefore, 'c1: agents restore');
-    assertEqual(api.getAgents().length, agentsBefore, 'c1: agent count');
+    await reconnectAndExpectAgents(api, agentsBefore, 'c1');
     assertEqual(api.getLocks().length, locksBefore, 'c1: lock count');
 
     // ── Cycle 2 (idempotency) ──
     await safeDisconnect();
-    await api.connect();
-    await waitForConnection();
-    await waitForCondition(() => api.getAgents().length >= agentsBefore, 'c2: agents restore');
-    assertEqual(api.getAgents().length, agentsBefore, 'c2: agent count');
+    await reconnectAndExpectAgents(api, agentsBefore, 'c2');
     assertOk(api.findLockInTree(lockFile) !== null, 'lock survived 2 cycles');
     assertOk(api.findAgentInTree(agentName) !== null, 'agent survived 2 cycles');
 

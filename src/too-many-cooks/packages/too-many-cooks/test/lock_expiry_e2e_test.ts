@@ -25,7 +25,7 @@ import {
   connectAgentEventsStream,
 } from "./support/streaming.js";
 import { bindAgentDb } from "./support/db_fixture.js";
-import { createTestLogger, parseToolJson } from "./support/handlers.js";
+import { createTestLogger, parseToolJson, waitPastTimestamp } from "./support/handlers.js";
 import {
   assertFieldSetEquals,
   assertNonNullish,
@@ -90,12 +90,6 @@ const createSpyEmitter = (captured: CapturedEvent[]): NotificationEmitter => ({
     captured.push({ event, payload });
   },
 });
-
-const waitPast = async (expiresAt: number): Promise<void> => {
-  while (Date.now() <= expiresAt) {
-    await new Promise<void>((resolve: () => void): void => { setImmediate(resolve); });
-  }
-};
 
 const ageLockInDb = (workspace: string, filePath: string): void => {
   const dbPath: string = path.join(workspace, DB_DIR_NAME, DB_FILE_NAME);
@@ -191,15 +185,19 @@ describe("[LOCK-EXPIRE] lock tool read sweep emits lock_expired (#16)", () => {
 
     const acq = await runCall(shortConfig, captured, { action: "acquire", file_path: HANDLER_EXPIRED_QUERY });
     const lock = getRecordField(acq, "lock");
-    await waitPast(Number(lock.expires_at));
+    await waitPastTimestamp(Number(lock.expires_at));
+
+    const expectSingleExpiredEvent = (expectedPath: string, label: string): void => {
+      const expired = captured.filter((entry) => entry.event === EVENT_LOCK_EXPIRED);
+      assert.strictEqual(expired.length, 1, `${label} must emit lock_expired once`);
+      assert.strictEqual(expired[0]?.payload.file_path, expectedPath);
+      assert.strictEqual(expired[0]?.payload.agent_name, agentDb.agent().agentName);
+    };
 
     captured.length = 0;
     const queryFirst = await runCall(liveConfig, captured, { action: "query", file_path: HANDLER_EXPIRED_QUERY });
     assert.strictEqual(queryFirst.locked, false, "expired lock reported unlocked");
-    const queryExpired = captured.filter((entry) => entry.event === EVENT_LOCK_EXPIRED);
-    assert.strictEqual(queryExpired.length, 1, "query must emit lock_expired once");
-    assert.strictEqual(queryExpired[0]?.payload.file_path, HANDLER_EXPIRED_QUERY);
-    assert.strictEqual(queryExpired[0]?.payload.agent_name, agentDb.agent().agentName);
+    expectSingleExpiredEvent(HANDLER_EXPIRED_QUERY, "query");
 
     captured.length = 0;
     await runCall(liveConfig, captured, { action: "query", file_path: HANDLER_EXPIRED_QUERY });
@@ -207,16 +205,14 @@ describe("[LOCK-EXPIRE] lock tool read sweep emits lock_expired (#16)", () => {
 
     const acqList = await runCall(shortConfig, captured, { action: "acquire", file_path: HANDLER_EXPIRED_LIST });
     await runCall(liveConfig, captured, { action: "acquire", file_path: HANDLER_LIVE_LIST });
-    await waitPast(Number(getRecordField(acqList, "lock").expires_at));
+    await waitPastTimestamp(Number(getRecordField(acqList, "lock").expires_at));
 
     captured.length = 0;
     const listed = await runCall(liveConfig, captured, { action: "list" });
     const locks = getRecordArrayField(listed, "locks");
     assert.strictEqual(locks.length, 1, "list returns only live lock");
     assert.strictEqual(locks[0]?.file_path, HANDLER_LIVE_LIST);
-    const listExpired = captured.filter((entry) => entry.event === EVENT_LOCK_EXPIRED);
-    assert.strictEqual(listExpired.length, 1, "list must emit lock_expired for evicted lock");
-    assert.strictEqual(listExpired[0]?.payload.file_path, HANDLER_EXPIRED_LIST);
+    expectSingleExpiredEvent(HANDLER_EXPIRED_LIST, "list");
   });
 });
 

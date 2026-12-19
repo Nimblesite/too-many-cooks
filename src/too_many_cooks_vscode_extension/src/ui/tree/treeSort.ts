@@ -29,18 +29,27 @@ export const AGENT_SORTS: ReadonlyArray<SortOption<AgentDetails>> = [
   { compare: (left, right): number => { return messageCount(right) - messageCount(left) || byName(left, right); }, key: 'messages', label: 'Message count (most first)' },
 ];
 
+function byField<T>(
+  field: (item: Readonly<T>) => string,
+  tie: (left: Readonly<T>, right: Readonly<T>) => number,
+): (left: Readonly<T>, right: Readonly<T>) => number {
+  return (left: Readonly<T>, right: Readonly<T>): number => {
+    return field(left).localeCompare(field(right)) || tie(left, right);
+  };
+}
+
 export const MESSAGE_SORTS: ReadonlyArray<SortOption<Message>> = [
   { compare: newestFirst, key: 'newest', label: 'Newest first' },
   { compare: (left, right): number => { return -newestFirst(left, right); }, key: 'oldest', label: 'Oldest first' },
   { compare: (left, right): number => { return isUnread(left) - isUnread(right) || newestFirst(left, right); }, key: 'unread', label: 'Unread first' },
-  { compare: (left, right): number => { return left.fromAgent.localeCompare(right.fromAgent) || newestFirst(left, right); }, key: 'sender', label: 'Sender' },
-  { compare: (left, right): number => { return left.toAgent.localeCompare(right.toAgent) || newestFirst(left, right); }, key: 'recipient', label: 'Recipient' },
+  { compare: byField((m) => { return m.fromAgent; }, newestFirst), key: 'sender', label: 'Sender' },
+  { compare: byField((m) => { return m.toAgent; }, newestFirst), key: 'recipient', label: 'Recipient' },
 ];
 
 export const LOCK_SORTS: ReadonlyArray<SortOption<FileLock>> = [
   { compare: (left, right): number => { return left.expiresAt - right.expiresAt || byPath(left, right); }, key: 'expiry', label: 'Expiry (soonest first)' },
   { compare: byPath, key: 'path', label: 'File path' },
-  { compare: (left, right): number => { return left.agentName.localeCompare(right.agentName) || byPath(left, right); }, key: 'holder', label: 'Holder' },
+  { compare: byField((lock) => { return lock.agentName; }, byPath), key: 'holder', label: 'Holder' },
 ];
 
 const STATE_KEY_PREFIX: string = 'tooManyCooks.sort.';

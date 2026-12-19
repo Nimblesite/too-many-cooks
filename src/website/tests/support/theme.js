@@ -66,3 +66,11 @@ export const gotoWithClearedStorage = async (page, path) => {
   await clearStorage(page);
   await page.reload();
 };
+
+// Toggle the theme and assert it switched to a different theme, returning both values.
+export const expectThemeToggleSwitches = async (page) => {
+  const initialTheme = await readTheme(page);
+  const newTheme = await toggleThemeAndRead(page);
+  expect(newTheme).not.toBe(initialTheme);
+  return { initialTheme, newTheme };
+};
