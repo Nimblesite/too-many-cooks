@@ -58,6 +58,7 @@ function waitForTestCompletion(timeout = 300000) {
 }
 
 const { ensureServer } = require('./testServer');
+const { placeTestWindow } = require('./windowPlacement');
 
 // Launched from a VS Code terminal / extension host, the env carries
 // ELECTRON_RUN_AS_NODE=1 and the parent's VSCODE_* IPC vars. Inherited, they
@@ -98,6 +99,8 @@ async function main() {
       path.join(userDataDir, 'User', 'settings.json'),
       JSON.stringify({ 'tooManyCooks.port': Number(process.env.TMC_PORT) }),
     );
+    const placed = placeTestWindow(userDataDir);
+    logToFile('INFO', 'Test window placement:', placed === null ? 'VS Code default' : placed);
 
     const exitCode = await runTests({
       vscodeExecutablePath,

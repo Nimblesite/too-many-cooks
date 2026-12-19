@@ -27,7 +27,7 @@ Follow [deslop for AI](https://deslop.live/docs/for-ai/). MCP: `session {}` → 
 
 ## 🧪 Testing
 - 🖥️ E2E and black-box first (VSIX via `executeCommand`). 🎯 100% coverage; `coverage-thresholds.json` only ratchets up.
-- 🙈 **[VSIX-E2E-CI]** VSIX E2E runs only in CI (headless xvfb). ❌ running it locally (it opens VS Code windows), ❌ containers/colima for it.
+- 🙈 **[VSIX-E2E-CI]** VSIX E2E runs only in CI (headless xvfb). ❌ running it locally (it opens VS Code windows), ❌ containers/colima for it. If ever run locally, `scripts/windowPlacement.js` puts the window on a monitor you are not using.
 - 💪 Long tests: many interactions, specific assertions, input permutations. ❌ `assert.ok(true)`, swallowing try/catch, sleeps. 🎲 A flake is a bug.
 - 🔒 ❌ skipping, deleting or weakening tests. Red is fine; silent is illegal. Logs can't explain a failure → add logging.
 - 🐛 **[BUG-TEST-FIRST]** Write a test that fails *because of* the bug → fix → ❌ editing the test.
