@@ -8,7 +8,8 @@ import express, { type Express, type Request, type Response } from "express";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { TooManyCooksDb } from "./db-interface.js";
-import { EVENT_LOCK_EXPIRED } from "./notifications.js";
+import { EVENT_AGENT_TAGS_CHANGED, EVENT_LOCK_EXPIRED } from "./notifications.js";
+import { agentTagsChangedPayload, applyAgentTags } from "./tags.js";
 import { lockExpiredPayload, sweepExpiredLocks } from "./lock_expiry.js";
 import type { Result } from "./result.js";
 import { isRecord } from "./types.js";
@@ -30,6 +31,11 @@ const ADMIN_LOGGER_NAME: string = "too-many-cooks-admin";
 const PRUNE_PATH: string = "/admin/prune";
 const PRUNE_BEFORE_FIELD: string = "before";
 const PRUNE_EVENT: string = "state_pruned";
+
+/** [AGENT-TAGS] Route and body fields for setting an agent's tags. */
+const SET_TAGS_PATH: string = "/admin/set-tags";
+const AGENT_NAME_FIELD: string = "agentName";
+const TAGS_FIELD: string = "tags";
 
 /** Push events for reset and admin-sent messages. */
 const RESET_EVENT: string = "state_reset";
@@ -277,6 +283,23 @@ const registerPruneRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventHub
   });
 };
 
+/** [AGENT-TAGS] Register POST /admin/set-tags: replace an agent's tags (`[]` clears). */
+const registerSetTagsRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventHub): void => {
+  app.post(SET_TAGS_PATH, async (req: Request, res: Response) => {
+    const body: Record<string, unknown> = extractBody(req);
+    const agentName: string | null = requireStringField(res, body, AGENT_NAME_FIELD);
+    if (agentName === null) { return; }
+    const tags: unknown = body[TAGS_FIELD];
+    const result: Result<readonly string[], DbError> = await applyAgentTags(db, agentName, Array.isArray(tags) ? tags : [tags]);
+    if (!result.ok) {
+      sendDbError(res, HTTP_BAD_REQUEST, result.error);
+      return;
+    }
+    hub.pushEvent(EVENT_AGENT_TAGS_CHANGED, agentTagsChangedPayload(agentName, result.value));
+    res.send(JSON.stringify({ agent_name: agentName, tags: result.value }));
+  });
+};
+
 /** Register all admin routes on an Express app. */
 export const registerAdminRoutes = (
   app: Express,
@@ -297,4 +320,5 @@ export const registerAdminRoutes = (
   registerSendMessageRoute(app, db, hub);
   registerResetRoute(app, db, hub);
   registerPruneRoute(app, db, hub);
+  registerSetTagsRoute(app, db, hub);
 };

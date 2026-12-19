@@ -27,6 +27,8 @@ export const EVENT_LOCK_RENEWED: string = "lock_renewed";
 export const EVENT_LOCK_EXPIRED: string = "lock_expired";
 export const EVENT_MESSAGE_SENT: string = "message_sent";
 export const EVENT_PLAN_UPDATED: string = "plan_updated";
+/// [AGENT-TAGS] An agent's tags were set (register or /admin/set-tags).
+export const EVENT_AGENT_TAGS_CHANGED: string = "agent_tags_changed";
 
 export const AGENT_LOGGER_NAME: string = "too-many-cooks";
 export const BROADCAST_RECIPIENT: string = "*";

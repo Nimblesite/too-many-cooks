@@ -20,6 +20,8 @@ When ANY of the following happen, the server IMMEDIATELY pushes an MCP `notifica
 | `lock_expired` | Server expires a lock whose TTL elapsed (`[LOCK-EXPIRE]`) | Agents and VSIX drop stale locks without polling or `force_release` |
 | `plan_updated` | Any agent updates their plan | Agents must coordinate work |
 
+`agent_tags_changed` (`{agent_name, tags}`) is pushed to the VSIX only, never to agents, when `register` or `/admin/set-tags` sets an agent's tags (`[AGENT-TAGS]`). Agents read tags from `status` when they need them, which saves tokens.
+
 ### How it works (implementation)
 
 The server maintains an **agent event hub** — a registry of all connected agent McpServer instances. When any tool handler modifies state, the notification emitter pushes a logging notification to EVERY registered agent server, fire-and-forget: a failed push is logged and never fails the tool call.

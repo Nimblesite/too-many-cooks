@@ -1,6 +1,7 @@
 /// [AGENT-TAGS] Tag format and limits: the one source shared by the register
 /// tool, the admin route and the DB.
 
+import type { TooManyCooksDb } from "./db-interface.js";
 import { type Result, error, success } from "./result.js";
 import { type DbError, ERR_VALIDATION } from "./types.js";
 
@@ -42,3 +43,20 @@ export const normalizeTags = (raw: unknown): Result<readonly string[], DbError> 
     ? invalid(`at most ${String(MAX_TAGS_PER_AGENT)} tags per agent`)
     : success(tags);
 };
+
+/** Error when the backend cannot store tags (cloud is paused, [CLOUD-PAUSE]). */
+const TAGS_UNSUPPORTED: DbError = { code: ERR_VALIDATION, message: "tags are not supported by this backend" };
+
+/** Set an agent's tags through the backend, or fail when it has no tag support. */
+export const applyAgentTags = async (
+  db: TooManyCooksDb,
+  agentName: string,
+  tags: readonly unknown[],
+): Promise<Result<readonly string[], DbError>> =>
+  db.setAgentTags === undefined ? error(TAGS_UNSUPPORTED) : await db.setAgentTags(agentName, tags);
+
+/** Push payload for `agent_tags_changed`. */
+export const agentTagsChangedPayload = (agentName: string, tags: readonly string[]): Record<string, unknown> => ({
+  agent_name: agentName,
+  tags,
+});

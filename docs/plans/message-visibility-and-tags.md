@@ -25,8 +25,8 @@ Specs: [`[MSG-PRIVACY]`, `[MSG-VISIBILITY]`, `[MSG-TAGS]`](../specs/tools/messag
 ### `[AGENT-TAGS]`
 - [x] Schema: `agent_tags (agent_name FK → identity ON DELETE CASCADE, tag)`, primary key `(agent_name, tag)`
 - [x] Model: `AgentIdentity.tags: List<String>`; regenerate types (`readonly string[]`); VSIX parser reads `tags`
-- [ ] `register` accepts `tags` on the first call and on reconnect: replace, omit = unchanged, `[]` = clear. Validates the format and the limit of 10.
-- [ ] `/admin/set-tags` plus the `agent_tags_changed` event
+- [x] `register` accepts `tags` on the first call and on reconnect: replace, omit = unchanged, `[]` = clear. Validates the format and the limit of 10, before anything is registered.
+- [x] `/admin/set-tags` plus the `agent_tags_changed` event (VSIX only, never pushed to agents). Test: `agent_tags_wire_test.ts`
 - [x] DB `setAgentTags` (validation in core `tags.ts`) + tests: validation permutations, replace/clear, cascade on delete and prune (`agent_tags_test.ts`)
 
 ### `[MSG-TAGS]`

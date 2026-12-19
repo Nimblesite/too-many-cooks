@@ -1,5 +1,5 @@
 /// Register tool - agent registration, reconnection, session binding and whoami.
-/// [TOOL-REGISTER] [SESSION-IDENTITY] [SESSION-IDENTITY-BIND] [TOOL-WHOAMI]
+/// [TOOL-REGISTER] [SESSION-IDENTITY] [SESSION-IDENTITY-BIND] [TOOL-WHOAMI] [AGENT-TAGS]
 
 import { z } from "zod";
 
@@ -8,9 +8,11 @@ import type { NotificationEmitter } from "../notifications.js";
 import {
   EVENT_AGENT_ACTIVATED,
   EVENT_AGENT_REGISTERED,
+  EVENT_AGENT_TAGS_CHANGED,
 } from "../notifications.js";
 import type { TooManyCooksDb } from "../db-interface.js";
-import type { Result } from "../result.js";
+import { type Result, success } from "../result.js";
+import { agentTagsChangedPayload, applyAgentTags, normalizeTags } from "../tags.js";
 import { type AgentRegistration, type DbError, ERR_UNAUTHORIZED, agentRegistrationToJson } from "../types.js";
 import {
   type CallToolResult,
@@ -29,6 +31,7 @@ export const REGISTER_INPUT_SHAPE: z.ZodRawShape = {
   action: z.enum([ACTION_WHOAMI]).optional().describe("whoami"),
   name: z.string().optional().describe("FIRST: name (1-50)"),
   key: z.string().optional().describe("RECONNECT: key"),
+  tags: z.array(z.string()).optional().describe("replace; [] clears"),
 };
 
 /** JSON Schema of the register input (derived from the zod shape). */
@@ -37,7 +40,7 @@ export const REGISTER_INPUT_SCHEMA: Record<string, unknown> = toJsonSchema(REGIS
 /** Tool config for register. */
 export const REGISTER_TOOL_CONFIG = toolConfig(
   "Register Agent",
-  'First: {name} → key (save). RECONNECT: {key}. {action:"whoami"}.',
+  'First: {name} → key (save). RECONNECT: {key}. {action:"whoami"}. tags: yours.',
   REGISTER_INPUT_SCHEMA
 );
 
@@ -180,6 +183,39 @@ const parseRegisterArgs = (args: Record<string, unknown>): RegisterInput => {
 
 const noSession: SessionGetter = (): null => null;
 
+/** [AGENT-TAGS] The tags asked for on this call, validated; null when omitted (tags unchanged). */
+const parseTagsArg = (args: Record<string, unknown>): Result<readonly string[] | null, DbError> =>
+  args.tags === undefined ? success(null) : normalizeTags(args.tags);
+
+/** [AGENT-TAGS] Set the bound agent's tags after a successful register/reconnect, then push the change. */
+const withTagsApplied = async (
+  db: TooManyCooksDb,
+  emitter: NotificationEmitter,
+  agentName: string,
+  tags: readonly string[],
+  result: CallToolResult,
+): Promise<CallToolResult> => {
+  const set: Result<readonly string[], DbError> = await applyAgentTags(db, agentName, tags);
+  if (!set.ok) {
+    return makeErrorResult(set.error);
+  }
+  emitter.emitAdmin(EVENT_AGENT_TAGS_CHANGED, agentTagsChangedPayload(agentName, set.value));
+  return result;
+};
+
+/** Run a register or reconnect, binding the session through `bind`. */
+const bindAgent = async (
+  db: TooManyCooksDb,
+  emitter: NotificationEmitter,
+  logger: Logger,
+  getSession: SessionGetter,
+  bind: SessionSetter,
+  parsed: RegisterInputNew | RegisterInputReconnect,
+): Promise<CallToolResult> =>
+  parsed.mode === "reconnect"
+    ? await handleReconnect(db, emitter, logger.child({ tool: "register", mode: "reconnect" }), getSession, bind, parsed.keyArg)
+    : await handleFirstRegistration(db, emitter, logger.child({ tool: "register", agentName: parsed.nameArg }), getSession, bind, parsed.nameArg);
+
 /** Create register tool handler. */
 export const createRegisterHandler = (
   db: TooManyCooksDb,
@@ -196,11 +232,16 @@ export const createRegisterHandler = (
     if (parsed.mode === "whoami") {
       return handleWhoami(getSession);
     }
-    if (parsed.mode === "reconnect") {
-      const log: Logger = logger.child({ tool: "register", mode: "reconnect" });
-      return await handleReconnect(db, emitter, log, getSession, setSession, parsed.keyArg);
+    const tags: Result<readonly string[] | null, DbError> = parseTagsArg(args);
+    if (!tags.ok) {
+      return makeErrorResult(tags.error);
     }
-    const log: Logger = logger.child({ tool: "register", agentName: parsed.nameArg });
-    return await handleFirstRegistration(db, emitter, log, getSession, setSession, parsed.nameArg);
+    const bound: { name: string | null } = { name: null };
+    const bind: SessionSetter = (name: string, key: string): void => {
+      bound.name = name;
+      setSession(name, key);
+    };
+    const result: CallToolResult = await bindAgent(db, emitter, logger, getSession, bind, parsed);
+    return tags.value === null || bound.name === null ? result : await withTagsApplied(db, emitter, bound.name, tags.value, result);
   };
 };
