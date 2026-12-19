@@ -1,4 +1,4 @@
-/// Configuration for Too Many Cooks data layer.
+/// Configuration for Too Many Cooks data layer ([ARCH-DEFAULTS]: every default lives here).
 ///
 /// SINGLE SOURCE OF TRUTH for database path resolution.
 /// Only the MCP server uses the database. The VSCode extension

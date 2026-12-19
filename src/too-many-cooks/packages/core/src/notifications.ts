@@ -18,6 +18,7 @@ import { type Result, error, success } from "./result.js";
 // Event constants
 // ---------------------------------------------------------------------------
 
+/** [EVENTS-CATALOGUE] Events pushed to agents and the VSIX. */
 export const EVENT_AGENT_REGISTERED: string = "agent_registered";
 export const EVENT_AGENT_ACTIVATED: string = "agent_activated";
 export const EVENT_AGENT_DEACTIVATED: string = "agent_deactivated";
@@ -131,6 +132,7 @@ const createSendFn: (
     }
   }};
 
+/** [EVENTS-HUB] Registry of connected agent sessions; pushes are fire-and-forget. */
 export const createAgentEventHub: () => AgentEventHub = (): AgentEventHub => {
   const servers: Map<string, McpServer> = new Map<string, McpServer>();
   const sessionAgentNames: Map<string, string> = new Map<string, string>();

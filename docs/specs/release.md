@@ -9,7 +9,7 @@ the `shipwright.json` product version) — the same script the tests exercise
 
 `[CI-RELEASE]`: the release workflow stamps the tag's version (with `jq`, never `sed` on structured files) before any build. Every artifact then reports exactly that version. Tests: `release_version_stamp_test.ts`, `release_stamped_version_reported_test.ts`.
 
-## Channels
+## `[RELEASE-CHANNELS]` — Every channel ships from one tag
 
 A single `v*` tag fans out to every channel from one workflow:
 
@@ -18,7 +18,7 @@ A single `v*` tag fans out to every channel from one workflow:
   `--provenance`.
 - **VS Code Marketplace** (`publish-marketplace`) — `vsce publish` for each of
   the four per-platform VSIXs via Microsoft Entra OIDC, no stored PAT. See
-  [Marketplace OIDC setup](#marketplace-oidc-setup-swr-vsix-publish-oidc).
+  [Marketplace OIDC setup](#swr-vsix-publish-oidc--marketplace-oidc-setup).
 - **Open VSX** (`publish-openvsx`) — `ovsx publish` with the `OPEN_VSX_PAT`
   secret (Open VSX has no OIDC trusted publishing). Serves the VS Code forks
   (Cursor, Windsurf, Antigravity).
@@ -28,7 +28,7 @@ A single `v*` tag fans out to every channel from one workflow:
 - **Website** (`deploy-website`) — stable (non-hyphenated) tags deploy the
   Eleventy site to GitHub Pages after the CodeQL gate passes.
 
-## Per-platform VSIX ([SWR-VSIX-PACKAGE], [SWR-VSIX-BUNDLE])
+## `[SWR-VSIX-PACKAGE]` `[SWR-VSIX-BUNDLE]` — Per-platform VSIX
 
 The extension ships the server inside it: one VSIX per target
 (`darwin-arm64`, `darwin-x64`, `linux-x64`, `win32-x64`), each carrying
@@ -45,7 +45,7 @@ packages it with `vsce package --target`, and inspects every package
 (`scripts/verify-vsix.sh`). CI runs it on every PR at `0.0.0-dev`; `release.yml`
 runs the same workflow with the tag's version, then attests provenance + SBOM.
 
-## Gates
+## `[RELEASE-GATES]` — Release gates
 
 - **CodeQL release gate** (`codeql` with `gate: true`) — re-scans the tagged SHA
   and FAILS on any High/Critical finding. `build-mcp`, `build-vsix`, and
@@ -62,7 +62,7 @@ which runs no lifecycle scripts, so the guard never blocks a real release.
 Neither tarball ships a `*.tsbuildinfo` build cache (`files` excludes it).
 Tests: `publish_guard_test.ts`, `published_package_e2e_test.ts`.
 
-## `@types/vscode` must not exceed `engines.vscode`
+## `[RELEASE-TYPES-VSCODE]` — `@types/vscode` must not exceed `engines.vscode`
 
 `vsce package` rejects a `@types/vscode` range greater than `engines.vscode`
 (e.g. `@types/vscode ^1.125.0` with `engines.vscode ^1.85.0`). Keep
@@ -70,7 +70,7 @@ Tests: `publish_guard_test.ts`, `published_package_e2e_test.ts`.
 `vsix-platforms` job runs `vsce package`, so a Dependabot bump that breaks this
 fails the PR instead of the release.
 
-## Marketplace OIDC setup ([SWR-VSIX-PUBLISH-OIDC])
+## `[SWR-VSIX-PUBLISH-OIDC]` — Marketplace OIDC setup
 
 `publish-marketplace` runs in the protected `release` environment with
 `id-token: write`, signs in to the shared **`Nimblesite-VSCode-Marketplace`**
@@ -105,7 +105,7 @@ gh run rerun <release-run-id> --failed
 See the Shipwright deployment standard `[SWR-VSIX-PUBLISH-OIDC]` for the
 canonical contract.
 
-## Release readiness
+## `[RELEASE-READINESS]` — Release readiness
 
 Already in place (verified):
 
@@ -124,7 +124,7 @@ signature arm64 requires (`codesign --sign -`); integrity comes from the
 cosign-signed `SHA256SUMS`, build provenance and the SBOMs. Nothing is
 outstanding for release.
 
-## Dry run before tagging
+## `[RELEASE-DRY-RUN]` — Dry run before tagging
 
 Prove the stamped path locally (no publish, nothing committed):
 

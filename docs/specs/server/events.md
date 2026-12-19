@@ -4,7 +4,7 @@
 
 **EVERY connected agent MUST receive real-time streamed notifications when state changes.** This is the entire point of the server. Agents do NOT poll — the server PUSHES events to them via MCP logging notifications over Streamable HTTP.
 
-### What agents receive in real-time
+### `[EVENTS-CATALOGUE]` — What agents receive in real-time
 
 When ANY of the following happen, the server IMMEDIATELY pushes an MCP `notifications/message` (logging notification) to EVERY connected agent's Streamable HTTP session:
 
@@ -22,7 +22,7 @@ When ANY of the following happen, the server IMMEDIATELY pushes an MCP `notifica
 
 `agent_tags_changed` (`{agent_name, tags}`) is pushed to the VSIX only, never to agents, when `register` or `/admin/set-tags` sets an agent's tags (`[AGENT-TAGS]`). Agents read tags from `status` when they need them, which saves tokens.
 
-### How it works (implementation)
+### `[EVENTS-HUB]` — How it works (implementation)
 
 The server maintains an **agent event hub** — a registry of all connected agent McpServer instances. When any tool handler modifies state, the notification emitter pushes a logging notification to EVERY registered agent server, fire-and-forget: a failed push is logged and never fails the tool call.
 

@@ -35,6 +35,7 @@ jobs:
   # CodeQL release gate ([GITHUB-CODE-SCANNING]). Scans the tagged SHA with the
   # current query set and FAILS on any High/Critical finding, so code CodeQL
   # flagged can never ship. Reuses codeql.yml via workflow_call.
+  # [RELEASE-GATES] CodeQL and the full CI re-run on the tagged SHA; every publish job needs them.
   codeql:
     name: CodeQL release gate
     permissions:
@@ -53,6 +54,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci.yml
 
+  # [RELEASE-CHANNELS] npm, Marketplace, Open VSX, GitHub release and website all ship from this one tag.
   build-mcp:
     name: Build & Publish npm Packages
     runs-on: ubuntu-latest
@@ -308,6 +310,7 @@ jobs:
     # federated credential covers every v* tag — Entra rejects tag wildcards in an
     # explicit federated subject. AZURE_CLIENT_ID / AZURE_TENANT_ID (neither
     # sensitive) live on the `release` environment / org. [SWR-VSIX-PUBLISH-OIDC]
+    # [RELEASE-READINESS] OIDC credentials live in the `release` environment, never in repo secrets.
     environment: release
     permissions:
       contents: read
