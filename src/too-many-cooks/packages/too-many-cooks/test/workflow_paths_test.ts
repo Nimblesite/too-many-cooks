@@ -1,4 +1,4 @@
-/// [CI-RELEASE] Every `working-directory:` and `path:` in the GitHub workflows
+/// [CI-RELEASE] [RELEASE-CHANNELS] Every `working-directory:` and `path:` in the GitHub workflows
 /// must point at the repo as it is laid out now. v0.18.0's npm publish died on
 /// release.yml's SBOM step `path: too-many-cooks`, left behind by the move under
 /// `src/`; PR CI never runs release.yml, so only this test can catch it.

@@ -71,38 +71,16 @@ describe("status handler", () => {
     await seedAgentWorkspace(db, agent1, ["/status/file.ts"], "testing", "Goal 1", "Task 1");
     await sendMessageOk(db, agent1, agent2.agentName, "hello");
 
+    // Both agents see the same totals; only the scoping differs.
+    const shared = { agents: 2, locksTotal: 1, plansTotal: 1, total: 1 };
     // [MSG-PRIVACY] Issue #11 + [STATUS-SCOPED] Issue #42:
     // agent2 sees agent1's lock/plan as counts (`others: 1`) and sees its own unread message header.
-    await assertStatusCounts(
-      { agent_key: agent2.agentKey },
-      {
-        agents: 2,
-        locksTotal: 1,
-        locksMine: 0,
-        locksOthers: 1,
-        plansTotal: 1,
-        hasMyPlan: false,
-        plansOthers: 1,
-        total: 1,
-        unread: 1,
-        recent: 1,
-      },
-    );
+    await assertStatusCounts({ agent_key: agent2.agentKey }, {
+      ...shared, locksMine: 0, locksOthers: 1, hasMyPlan: false, plansOthers: 1, unread: 1, recent: 1,
+    });
     // agent1 sees its own lock & plan in full (`mine`), 0 others.
-    await assertStatusCounts(
-      { agent_key: agent1.agentKey },
-      {
-        agents: 2,
-        locksTotal: 1,
-        locksMine: 1,
-        locksOthers: 0,
-        plansTotal: 1,
-        hasMyPlan: true,
-        plansOthers: 0,
-        total: 1,
-        unread: 0,
-        recent: 0,
-      },
-    );
+    await assertStatusCounts({ agent_key: agent1.agentKey }, {
+      ...shared, locksMine: 1, locksOthers: 0, hasMyPlan: true, plansOthers: 0, unread: 0, recent: 0,
+    });
   });
 });

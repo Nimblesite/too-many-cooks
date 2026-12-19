@@ -44,7 +44,7 @@ Follow [deslop for AI](https://deslop.live/docs/for-ai/). MCP: `session {}` → 
 - 🚦 **[CI-PUSH-LOCK]** Only the `captain:too-many-cooks` holder pushes; others send SHAs. CI phases: build → parallel tests with coverage → gate. ❌ reruns.
 - 🌿 **[BRANCH-AGENT]** One branch. ❌ worktrees, hooks, pushing to `main`, agent co-authors. ✍️ Commit after each step.
 - 🤝 **[AGENT-DELEGATION]** ❌ subagents. Hand legwork to pi (`zai/glm-5.4`, high reasoning); you review every line.
-- 🧰 Skills live in `.agents/skills/` (git symlinked into `.claude/skills/`): `/factory` `/choose-work-item` `/fix-bug` `/submit-pr` `/ci-prep` `/release` `/release-review` `/verify-release` `/update-docs`.
+- 🧰 Skills live in `.agents/skills/` (git symlinked into `.claude/skills/`): `/factory` `/choose-work-item` `/fix-bug` `/submit-pr` `/ci-prep` `/release` `/release-review` `/verify-release` `/update-docs` `/code-dedup` `/spec-check`.
 - 🔎 Check file size, grep before read, smallest diff.
 
 ## ⚙️ Commands

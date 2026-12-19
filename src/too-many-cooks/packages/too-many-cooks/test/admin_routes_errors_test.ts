@@ -79,17 +79,17 @@ describe("[ADMIN-HTTP] admin_routes DB-failure 500 paths and push cleanup", () =
     const failingDb = wrapWithDbFailures(testDb.db());
     const app = await startAdminApp(failingDb);
     try {
-      const resetReply = await postAdmin(app.baseUrl, "/admin/reset", {});
-      assert.strictEqual(resetReply.status, HTTP_SERVER_ERROR, "reset DB error must return 500");
-      const resetJson = parseJsonRecord(resetReply.text);
-      assert.strictEqual(getStringField(resetJson, "code"), ERR_DATABASE);
-      assert.strictEqual(getStringField(resetJson, "message"), SIMULATED_ERROR_MESSAGE);
-
-      const pruneReply = await postAdmin(app.baseUrl, "/admin/prune", { before: Date.now() });
-      assert.strictEqual(pruneReply.status, HTTP_SERVER_ERROR, "prune DB error must return 500");
-      const pruneJson = parseJsonRecord(pruneReply.text);
-      assert.strictEqual(getStringField(pruneJson, "code"), ERR_DATABASE);
-      assert.strictEqual(getStringField(pruneJson, "message"), SIMULATED_ERROR_MESSAGE);
+      const failing: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+        ["/admin/reset", {}],
+        ["/admin/prune", { before: Date.now() }],
+      ];
+      for (const [route, body] of failing) {
+        const reply = await postAdmin(app.baseUrl, route, body);
+        assert.strictEqual(reply.status, HTTP_SERVER_ERROR, `${route} DB error must return 500`);
+        const json = parseJsonRecord(reply.text);
+        assert.strictEqual(getStringField(json, "code"), ERR_DATABASE, route);
+        assert.strictEqual(getStringField(json, "message"), SIMULATED_ERROR_MESSAGE, route);
+      }
 
       const statusResp = await fetch(`${app.baseUrl}/admin/status`);
       assert.strictEqual(statusResp.status, HTTP_OK, "status returns 200 with empty collections on list errors");

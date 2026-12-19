@@ -1,4 +1,4 @@
-// [VSIX-PRUNE] / [ADMIN-PRUNE] E2E: the Prune Inactive command, driven only via
+// [VSIX-PRUNE] / [ADMIN-PRUNE] / [VSIX-VIEWS] E2E: the Prune Inactive command, driven only via
 // vscode.commands.executeCommand, removes idle agents (FK cascade takes their
 // locks, plans and messages) plus every message older than the cutoff, and
 // leaves recent activity untouched. An idle agent that a newer message refers

@@ -8,11 +8,12 @@
 
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert";
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
   acquireServerLock,
+  errorCode,
   releaseServerLock,
   resolveLockPath,
 } from "../bin/server_lock.js";
@@ -23,6 +24,8 @@ const TEST_PORT = 1234;
 const STARTED_AT = 1111;
 const INIT_PID = 1;
 const OWN_PID = process.pid;
+const READ_ONLY_DIR = 0o555;
+const WRITABLE_DIR = 0o755;
 
 const workspaces: string[] = [];
 
@@ -145,9 +148,38 @@ describe("releaseServerLock", () => {
     assert.strictEqual(existsSync(lockPath), true);
   });
 
+  it("never throws when our own lock cannot be removed, and leaves it in place", () => {
+    const lockPath = resolveLockPath(newWorkspace());
+    assert.strictEqual(acquire(lockPath).kind, "acquired");
+    chmodSync(dirname(lockPath), READ_ONLY_DIR);
+    try {
+      assert.doesNotThrow(() => { releaseServerLock(lockPath); }, "shutdown cleanup is best-effort");
+      assert.strictEqual(existsSync(lockPath), true, "a read-only folder keeps the lock file");
+    } finally {
+      chmodSync(dirname(lockPath), WRITABLE_DIR);
+    }
+    releaseServerLock(lockPath);
+    assert.strictEqual(existsSync(lockPath), false, "removed once the folder is writable again");
+  });
+
   it("is a no-op when no lock file exists", () => {
     const lockPath = resolveLockPath(newWorkspace());
     releaseServerLock(lockPath);
     assert.strictEqual(existsSync(lockPath), false);
+  });
+});
+
+describe("errorCode", () => {
+  it("reads only a string `code` off a thrown value", () => {
+    const coded = Object.assign(new Error("in use"), { code: "EADDRINUSE" });
+    assert.strictEqual(errorCode(coded), "EADDRINUSE");
+    assert.strictEqual(errorCode({ code: "EPIPE" }), "EPIPE");
+    const uncoded: ReadonlyArray<readonly [string, unknown]> = [
+      ["plain Error", new Error("plain")], ["numeric code", { code: 5 }], ["null code", { code: null }],
+      ["null", null], ["undefined", undefined], ["bare string", "EPIPE"], ["number", 42],
+    ];
+    for (const [label, value] of uncoded) {
+      assert.strictEqual(errorCode(value), undefined, `no code for ${label}`);
+    }
   });
 });
