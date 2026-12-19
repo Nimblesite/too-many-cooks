@@ -192,6 +192,7 @@ export function makeAgentIdentity(overrides: Partial<AgentIdentity> = {}): Agent
     agentName: 'agent-1',
     registeredAt: 1000,
     lastActive: 2000,
+    tags: [],
     ...overrides,
   };
 }

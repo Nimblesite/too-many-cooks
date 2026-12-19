@@ -23,11 +23,11 @@ Specs: [`[MSG-PRIVACY]`, `[MSG-VISIBILITY]`, `[MSG-TAGS]`](../specs/tools/messag
 - [x] Wire test (MCP): a third agent never sees a private message through MCP `get` or `status` (`message_visibility_wire_test.ts`); notifications: `message_filtering_test.ts`
 
 ### `[AGENT-TAGS]`
-- [ ] Schema: `agent_tags (agent_name FK → identity ON DELETE CASCADE, tag)`, primary key `(agent_name, tag)`
-- [ ] Model: `AgentIdentity.tags: List<String>`; regenerate types
+- [x] Schema: `agent_tags (agent_name FK → identity ON DELETE CASCADE, tag)`, primary key `(agent_name, tag)`
+- [x] Model: `AgentIdentity.tags: List<String>`; regenerate types (`readonly string[]`); VSIX parser reads `tags`
 - [ ] `register` accepts `tags` on the first call and on reconnect: replace, omit = unchanged, `[]` = clear. Validates the format and the limit of 10.
 - [ ] `/admin/set-tags` plus the `agent_tags_changed` event
-- [ ] Tests: validation permutations, replace/clear, cascade on delete and prune
+- [x] DB `setAgentTags` (validation in core `tags.ts`) + tests: validation permutations, replace/clear, cascade on delete and prune (`agent_tags_test.ts`)
 
 ### `[MSG-TAGS]`
 - [ ] Schema: `messages.to_tag` (nullable). Tag messages keep the FK-valid broadcast sentinel in `to_agent`.

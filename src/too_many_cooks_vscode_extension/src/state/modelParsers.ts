@@ -81,11 +81,18 @@ export const nullableStringField: NullableFieldReader<string> = nullableReader(i
 export const nullableNumberField: NullableFieldReader<number> = nullableReader(isNumber);
 export const nullableBoolField: NullableFieldReader<boolean> = nullableReader(isBoolean);
 
+/** [AGENT-TAGS] The string entries of an array field; empty when absent or not an array. */
+export function stringArrayField(record: Readonly<Record<string, unknown>>, key: string): readonly string[] {
+  const value: unknown = record[key];
+  return Array.isArray(value) ? value.filter(isString) : [];
+}
+
 export function parseAgentIdentity(raw: Readonly<Record<string, unknown>>): AgentIdentity {
   return {
     agentName: stringField(raw, 'agent_name'),
     lastActive: numberField(raw, 'last_active'),
     registeredAt: numberField(raw, 'registered_at'),
+    tags: stringArrayField(raw, 'tags'),
   };
 }
 

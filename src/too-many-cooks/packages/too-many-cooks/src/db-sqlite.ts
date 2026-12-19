@@ -28,6 +28,7 @@ import { createAgentOps } from "./sqlite/agents.js";
 import { createLockOps } from "./sqlite/locks.js";
 import { createMessageOps } from "./sqlite/messages.js";
 import { createPlanOps } from "./sqlite/plans.js";
+import { createTagOps } from "./sqlite/tags.js";
 import { isSqliteRetryable, noOpLogger, seedBroadcastSentinel } from "./sqlite/shared.js";
 
 /** Enable foreign-key enforcement on every connection. */
@@ -119,4 +120,5 @@ const createDbOps: (db: Database.Database, config: TooManyCooksDataConfig, log: 
   ...createMessageOps(db, log, config),
   ...createPlanOps(db, log, config),
   ...createAdminOps(db, log, config),
+  ...createTagOps(db, log),
 });

@@ -48,6 +48,9 @@ export type TooManyCooksDb = {
   ) => Promise<Result<AgentIdentity, DbError>>;
   readonly lookupByKey: (agentKey: string) => Promise<Result<string, DbError>>;
   readonly listAgents: () => Promise<Result<readonly AgentIdentity[], DbError>>;
+  /// [AGENT-TAGS] Replace an agent's tags (`[]` clears them) and return the
+  /// stored, canonical set. Absent on backends without tag support.
+  readonly setAgentTags?: (agentName: string, tags: readonly unknown[]) => Promise<Result<readonly string[], DbError>>;
   readonly acquireLock: (
     filePath: string,
     agentName: string,

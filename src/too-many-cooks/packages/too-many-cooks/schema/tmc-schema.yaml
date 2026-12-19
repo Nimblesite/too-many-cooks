@@ -28,6 +28,26 @@ tables:
         columns: [agent_key]
         isUnique: true
 
+  # [AGENT-TAGS] An agent's tags; dropped with the agent.
+  - name: agent_tags
+    columns:
+      - name: agent_name
+        type: Text
+        isNullable: false
+      - name: tag
+        type: Text
+        isNullable: false
+    primaryKey:
+      columns: [agent_name, tag]
+    foreignKeys:
+      - columns: [agent_name]
+        referencedTable: identity
+        referencedColumns: [agent_name]
+        onDelete: Cascade
+    indexes:
+      - name: idx_agent_tags_tag
+        columns: [tag]
+
   - name: locks
     columns:
       - name: file_path

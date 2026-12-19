@@ -44,7 +44,7 @@ describe("db-cloud identity endpoint contract", () => {
       async () => await db.authenticate("beta", "k"),
       "authenticate failed",
     );
-    assert.deepStrictEqual(value, { agentName: "beta", registeredAt: 5, lastActive: 7 });
+    assert.deepStrictEqual(value, { agentName: "beta", registeredAt: 5, lastActive: 7, tags: [] });
     assertTransport("authenticate", { agentKey: "k", agentName: "beta" });
   });
 
@@ -83,8 +83,8 @@ describe("db-cloud identity endpoint contract", () => {
       "listAgents failed",
     );
     assert.deepStrictEqual(value, [
-      { agentName: "a", registeredAt: 1, lastActive: 2 },
-      { agentName: "b", registeredAt: 3, lastActive: 4 },
+      { agentName: "a", registeredAt: 1, lastActive: 2, tags: [] },
+      { agentName: "b", registeredAt: 3, lastActive: 4, tags: [] },
     ]);
     assertTransport("listAgents", {});
 

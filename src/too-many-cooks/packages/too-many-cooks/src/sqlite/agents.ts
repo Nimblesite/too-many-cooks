@@ -34,6 +34,7 @@ import {
   toRow,
   withStringColumn,
 } from "./shared.js";
+import { withAgentTags, withTags } from "./tags.js";
 
 /** Fetch an agent's public identity columns. */
 const SQL_GET_AGENT: string = "SELECT agent_name, registered_at, last_active FROM identity WHERE agent_name = ?";
@@ -106,7 +107,7 @@ const getAgent = (db: Database.Database, name: string): Result<AgentIdentity, Db
     const row: Record<string, unknown> | undefined = toRow(db.prepare(SQL_GET_AGENT).get(name));
     return row === undefined
       ? error({ code: ERR_NOT_FOUND, message: "Agent not found" })
-      : success(agentIdentityFromJson(row));
+      : success(withAgentTags(db, agentIdentityFromJson(row)));
   });
 };
 
@@ -141,7 +142,8 @@ const lookupByKey = (db: Database.Database, log: Logger, key: string): Result<st
 /** List all active agents. */
 const listAgents = (db: Database.Database, log: Logger): Result<readonly AgentIdentity[], DbError> => {
   log.debug("Listing all agents");
-  return selectMappedRows(db, SQL_LIST_AGENTS, agentIdentityFromJson);
+  const agents: Result<readonly AgentIdentity[], DbError> = selectMappedRows(db, SQL_LIST_AGENTS, agentIdentityFromJson);
+  return agents.ok ? success(withTags(db, agents.value)) : agents;
 };
 
 /** Set agent active/inactive. */

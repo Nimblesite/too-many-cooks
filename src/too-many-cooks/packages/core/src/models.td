@@ -4,6 +4,7 @@ type AgentIdentity {
   agentName:    String
   registeredAt: Int
   lastActive:   Int
+  tags:         List<String>
 }
 
 type AgentRegistration {

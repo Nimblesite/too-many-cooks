@@ -10,6 +10,10 @@ const SQLITE_TRUE: number = 1;
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** [AGENT-TAGS] The string entries of a JSON array; anything else is empty. */
+const stringArray = (value: unknown): readonly string[] =>
+  Array.isArray(value) ? value.filter((entry: unknown): entry is string => typeof entry === "string") : [];
+
 /** Serialize AgentIdentity to a JSON-compatible map. */
 export const agentIdentityToJson: (
   agentIdentity: AgentIdentity,
@@ -19,6 +23,7 @@ export const agentIdentityToJson: (
   agent_name: agentIdentity.agentName,
   registered_at: agentIdentity.registeredAt,
   last_active: agentIdentity.lastActive,
+  tags: agentIdentity.tags,
 }};
 
 /** Deserialize AgentIdentity from a JSON map. */
@@ -32,6 +37,7 @@ export const agentIdentityFromJson: (
     typeof json.registered_at === "number" ? json.registered_at : 0,
   lastActive:
     typeof json.last_active === "number" ? json.last_active : 0,
+  tags: stringArray(json.tags),
 }};
 
 /** Serialize AgentRegistration to a JSON-compatible map. */

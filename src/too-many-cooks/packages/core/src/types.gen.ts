@@ -4,6 +4,7 @@ export interface AgentIdentity {
   readonly agentName: string;
   readonly registeredAt: number;
   readonly lastActive: number;
+  readonly tags: readonly string[];
 }
 
 export interface AgentRegistration {
