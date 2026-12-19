@@ -7,6 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { setGlobalSetting } from './settings';
 import type { LocalLaunchSpec } from '../../src/services/connectionManager';
 import { isRecord } from '../../src/services/httpClient';
 import { resolveServerLaunch } from '../../src/services/serverResolver';
@@ -30,11 +31,11 @@ suite('tooManyCooks.serverPath overrides the bundled server', () => {
 
   suiteSetup(async () => {
     fs.symlinkSync(BUNDLED_SERVER, override);
-    await vscode.workspace.getConfiguration(SECTION).update(SETTING, override, vscode.ConfigurationTarget.Global);
+    await setGlobalSetting(SETTING, override);
   });
 
   suiteTeardown(async () => {
-    await vscode.workspace.getConfiguration(SECTION).update(SETTING, undefined, vscode.ConfigurationTarget.Global);
+    await setGlobalSetting(SETTING, undefined);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 

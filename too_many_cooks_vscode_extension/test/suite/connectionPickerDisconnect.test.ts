@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { freshPair, useLiveServerSuite } from './agentScenario';
+import { getServerEntry, readMcpServers } from './mcpConfigFiles';
 import {
   assertEqual,
   assertOk,
@@ -15,7 +16,6 @@ import {
   waitForAgentInTree,
   waitForCondition,
 } from './testHelpers';
-import { isRecord } from '../../src/services/httpClient';
 
 const CHOOSE_CONNECTION = 'tooManyCooks.chooseConnection';
 const DISCONNECT = 'Disconnect';
@@ -23,14 +23,6 @@ const TMC_SERVER = 'too-many-cooks';
 const OTHER_SERVER = 'other-mcp';
 const OTHER_URL = 'http://other:9999';
 const DISCONNECTED_LOG = '[ConnectionPicker] Disconnected and agent configs removed';
-
-/** The mcpServers record of a config file. */
-function mcpServers(file: string): Record<string, unknown> {
-  const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf-8'));
-  const servers: unknown = isRecord(parsed) ? parsed['mcpServers'] : undefined;
-  if (!isRecord(servers)) { throw new Error(`no mcpServers in ${file}`); }
-  return servers;
-}
 
 suite('Connection picker — Disconnect', () => {
   useLiveServerSuite();
@@ -57,10 +49,9 @@ suite('Connection picker — Disconnect', () => {
       assertEqual(api.getAgentCount(), 0, 'store emptied');
       assertEqual(api.findAgentInTree(first.name), null, 'tree emptied');
       assertOk(api.getLogMessages().some((line: string) => line.includes(DISCONNECTED_LOG)), 'disconnect logged');
-      const servers = mcpServers(mcpConfig);
+      const servers = readMcpServers(mcpConfig);
       assertEqual(servers[TMC_SERVER], undefined, 'our MCP entry removed');
-      const other: unknown = servers[OTHER_SERVER];
-      assertEqual(isRecord(other) ? other['url'] : null, OTHER_URL, 'other MCP server kept');
+      assertEqual(getServerEntry(servers, OTHER_SERVER)['url'], OTHER_URL, 'other MCP server kept');
 
       await api.connect();
       await waitForAgentInTree(api, first.name);

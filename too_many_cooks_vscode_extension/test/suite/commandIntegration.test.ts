@@ -12,10 +12,8 @@ import {
   assertMessagesInTree,
   assertOk,
   assertShownErrorMessage,
-  callToolString,
   clearShownDialogMessages,
   ensureServerReady,
-  extractKeyFromResult,
   getTestAPI,
   installDialogMocks,
   mockInputBox,
@@ -275,8 +273,7 @@ suite('Command Integration - Dialog Mocking', () => {
     const api = getTestAPI();
 
     const targetName = `delete-target-${testId}`;
-    const result = await callToolString(api, 'register', { name: targetName });
-    const targetKey = extractKeyFromResult(result);
+    const targetKey = await registerAgent(api, targetName);
 
     await api.callTool('lock', {
       action: 'acquire',

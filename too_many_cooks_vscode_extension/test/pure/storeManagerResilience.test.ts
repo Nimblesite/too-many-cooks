@@ -8,15 +8,9 @@ import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert';
 import type http from 'node:http';
 import { StoreManager } from '../../src/services/storeManager';
-import { makeLocalTarget, requireRecord, useHttpTestServer } from './testSupport';
+import { CONTENT_TYPE_JSON, CONTENT_TYPE_SSE, HTTP_OK, HTTP_SERVER_ERROR, HTTP_UNAVAILABLE, MCP_SESSION_HEADER, makeLocalTarget, requireRecord, useHttpTestServer } from './testSupport';
 
 const TEST_PORT: number = 19884;
-const HTTP_OK: number = 200;
-const HTTP_SERVER_ERROR: number = 500;
-const HTTP_UNAVAILABLE: number = 503;
-const CONTENT_TYPE_JSON: string = 'application/json';
-const CONTENT_TYPE_SSE: string = 'text/event-stream';
-const SESSION_HEADER: string = 'mcp-session-id';
 const SESSION_ID: string = 'resilience-session';
 const STATUS_PATH: string = '/admin/status';
 const EVENTS_PATH: string = '/admin/events';
@@ -69,7 +63,7 @@ function handleStatus(res: http.ServerResponse): void {
 function handleEvents(req: http.IncomingMessage, body: string, res: http.ServerResponse): void {
   if (req.method !== 'GET') {
     const rpc: Record<string, unknown> = requireRecord(JSON.parse(body), 'jsonrpc');
-    sendJson(res, HTTP_OK, { id: rpc.id, jsonrpc: '2.0', result: { capabilities: {} } }, { [SESSION_HEADER]: SESSION_ID });
+    sendJson(res, HTTP_OK, { id: rpc.id, jsonrpc: '2.0', result: { capabilities: {} } }, { [MCP_SESSION_HEADER]: SESSION_ID });
     return;
   }
   script.streamGets += 1;
@@ -89,6 +83,11 @@ function handleRequest(req: http.IncomingMessage, body: string, res: http.Server
 }
 
 const logs: string[] = [];
+
+/** Agent names the store holds, in order. */
+function agentNames(sm: StoreManager): readonly string[] {
+  return sm.state.agents.map((a: { readonly agentName: string }): string => a.agentName);
+}
 
 /** Resolve once `predicate` holds; fail with the log tail if it never does. */
 async function waitFor(label: string, predicate: () => boolean): Promise<void> {
@@ -130,7 +129,7 @@ describe('StoreManager resilience against a scripted local server', () => {
     assert.strictEqual(sm.isConnected, true);
     assert.strictEqual(sm.isConnecting, false);
     assert.strictEqual(countLogged(LOG_CONNECT_CALLED), 2, 'both callers entered connect');
-    assert.deepStrictEqual(sm.state.agents.map((a: { readonly agentName: string }): string => a.agentName), [AGENT]);
+    assert.deepStrictEqual(agentNames(sm), [AGENT]);
     assert.strictEqual(sm.state.connectionStatus, 'connected');
   });
 
@@ -146,7 +145,7 @@ describe('StoreManager resilience against a scripted local server', () => {
     stream.end(EVENT_LINE);
     await waitFor('stream done', (): boolean => logged(LOG_STREAM_DONE));
     await waitFor('refresh failure', (): boolean => logged(LOG_REFRESH_FAILED));
-    assert.deepStrictEqual(sm.state.agents.map((a: { readonly agentName: string }): string => a.agentName), [AGENT], 'store keeps the last good rows');
+    assert.deepStrictEqual(agentNames(sm), [AGENT], 'store keeps the last good rows');
     assert.strictEqual(sm.isConnected, true);
   });
 
@@ -163,7 +162,7 @@ describe('StoreManager resilience against a scripted local server', () => {
     script.statusMode = 'array';
     await sm.refreshStatus();
     assert.strictEqual(logged(LOG_NOT_RECORD), true);
-    assert.deepStrictEqual(sm.state.agents.map((a: { readonly agentName: string }): string => a.agentName), [AGENT]);
+    assert.deepStrictEqual(agentNames(sm), [AGENT]);
     script.statusMode = 'ok';
   });
 

@@ -6,18 +6,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { assertEqual } from './testHelpers';
+import { readMcpServers } from './mcpConfigFiles';
 import { createMcpConfigManager } from '../../src/services/mcpConfigManager';
-import { isRecord } from '../../src/services/httpClient';
 
 const PORT = 4747;
 const MALFORMED = '{ "mcpServers": { not json';
-
-function readServers(file: string): Record<string, unknown> {
-  const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf-8'));
-  const servers: unknown = isRecord(parsed) ? parsed['mcpServers'] : undefined;
-  if (!isRecord(servers)) { throw new Error(`no mcpServers in ${file}`); }
-  return servers;
-}
 
 suite('MCP config — malformed file', () => {
   test('a malformed config is replaced on write and stays valid on remove', () => {
@@ -33,13 +26,13 @@ suite('MCP config — malformed file', () => {
 
       mgr.writeHttpStreamableConfig(agents, PORT);
       for (const agent of agents) {
-        const servers = readServers(mgr.getConfigPath(agent));
+        const servers = readMcpServers(mgr.getConfigPath(agent));
         assertEqual(JSON.stringify(servers), JSON.stringify({ 'too-many-cooks': { url: `http://localhost:${String(PORT)}/mcp` } }), `${agent}: only our server`);
       }
 
       fs.writeFileSync(mgr.getConfigPath('cursor'), MALFORMED);
       mgr.removeConfig(agents);
-      assertEqual(JSON.stringify(readServers(mgr.getConfigPath('claude-code'))), '{}', 'valid config: our entry removed, record kept');
+      assertEqual(JSON.stringify(readMcpServers(mgr.getConfigPath('claude-code'))), '{}', 'valid config: our entry removed, record kept');
       const cursorAfter: unknown = JSON.parse(fs.readFileSync(mgr.getConfigPath('cursor'), 'utf-8'));
       assertEqual(JSON.stringify(cursorAfter), '{}', 'malformed config: rewritten as valid empty JSON');
       assertEqual(logs.filter((line: string) => line.includes('Removed config for')).length, 2, 'both removals logged');

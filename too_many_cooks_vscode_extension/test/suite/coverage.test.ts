@@ -7,9 +7,7 @@ import {
   acquireLockToolCall,
   assertEqual,
   assertOk,
-  callToolString,
   ensureServerReady,
-  extractKeyFromResult,
   getChildren,
   getDescription,
   getLabel,
@@ -17,6 +15,7 @@ import {
   hasChildWithLabel,
   installDialogMocks,
   reconnectFresh,
+  registerAgent,
   requireMessageItem,
   requireTreeItem,
   restoreDialogMocks,
@@ -89,8 +88,7 @@ suite('Store Error Handling Coverage', () => {
     const api = getTestAPI();
 
     const deleteAgentName = `to-delete-${testId}`;
-    const regResult = await callToolString(api, 'register', { name: deleteAgentName });
-    const deleteAgentKey = extractKeyFromResult(regResult);
+    const deleteAgentKey = await registerAgent(api, deleteAgentName);
 
     await acquireLockToolCall(api, '/test/delete/agent.ts', deleteAgentName, deleteAgentKey, 'Will be deleted with agent');
 
@@ -186,8 +184,7 @@ suite('Tree Provider Edge Cases', () => {
     const agentKey = requireKey();
 
     const receiverName = `edge-receiver-${testId}`;
-    const regResult = await callToolString(api, 'register', { name: receiverName });
-    const receiverKey = extractKeyFromResult(regResult);
+    const receiverKey = await registerAgent(api, receiverName);
 
     await sendMessageToolCall(api, agentName, agentKey, receiverName, 'Edge case message');
 

@@ -7,11 +7,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { setGlobalSetting } from './settings';
 import { resolveServerLaunch } from '../../src/services/serverResolver';
 import { shipwrightVscodeApi } from '../../src/services/shipwrightVscodeApi';
 
 const EXTENSION_ROOT: string = path.resolve(__dirname, '..', '..', '..');
-const SECTION: string = 'tooManyCooks';
 const SETTING: string = 'serverPath';
 const WRONG_VERSION: string = '9.9.9';
 const FAKE_SERVER: string = `#!/bin/sh\necho "too-many-cooks ${WRONG_VERSION}"\n`;
@@ -39,13 +39,13 @@ suite('tooManyCooks.serverPath with a mismatched version', () => {
 
   suiteSetup(async () => {
     fs.writeFileSync(fake, FAKE_SERVER, { mode: EXECUTABLE });
-    await vscode.workspace.getConfiguration(SECTION).update(SETTING, fake, vscode.ConfigurationTarget.Global);
+    await setGlobalSetting(SETTING, fake);
     Object.assign(vscode.window, { showErrorMessage: recorder('error'), showWarningMessage: recorder('warning') });
   });
 
   suiteTeardown(async () => {
     Object.assign(vscode.window, { showErrorMessage: realError, showWarningMessage: realWarning });
-    await vscode.workspace.getConfiguration(SECTION).update(SETTING, undefined, vscode.ConfigurationTarget.Global);
+    await setGlobalSetting(SETTING, undefined);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
