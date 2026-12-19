@@ -290,7 +290,7 @@ export class StoreManager {
     });
     const text: string = extractToolResultText(result);
     // [ADMIN-PRUNE-CONNECTED] A one-shot register session would stay open and keep the agent "connected".
-    if (name === 'register') { await closeMcpSession(this.baseUrl, '/mcp', sessionId); }
+    if (name === 'register' && !(await closeMcpSession(this.baseUrl, '/mcp', sessionId))) { this.log('[StoreManager] register session close failed (server keeps it until restart)'); }
     await this.refreshStatus();
     return text;
   }

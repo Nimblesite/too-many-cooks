@@ -86,9 +86,15 @@ async function mcpJsonRpcRequest(config: Readonly<McpRequestConfig>): Promise<Re
   return {};
 }
 
-/** End a session (DELETE), so the server stops counting its agent as connected ([ADMIN-PRUNE-CONNECTED]). */
-async function closeMcpSession(baseUrl: string, endpoint: string, sessionId: string): Promise<void> {
-  await fetch(`${baseUrl}${endpoint}`, { headers: { [SESSION_ID_HEADER]: sessionId }, method: DELETE_METHOD });
+/** End a session (DELETE), so the server stops counting its agent as connected ([ADMIN-PRUNE-CONNECTED]).
+ *  Best-effort cleanup: never throws, so a failed close can't make a caller retry the work it closes after. */
+async function closeMcpSession(baseUrl: string, endpoint: string, sessionId: string): Promise<boolean> {
+  try {
+    const response: Response = await fetch(`${baseUrl}${endpoint}`, { headers: { [SESSION_ID_HEADER]: sessionId }, method: DELETE_METHOD });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 export { closeMcpSession, extractToolResultText, initMcpSession, mcpJsonRpcRequest };
