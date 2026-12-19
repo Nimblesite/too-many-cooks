@@ -5,23 +5,20 @@
 
 import { after, describe, it } from "node:test";
 import assert from "node:assert";
-import { join } from "node:path";
 
 import {
   adminStatusCode,
-  buildBaseUrl,
   readServerLogs,
   type SpawnedServer,
   sleep,
   sigtermExitCode,
-  spawnServer,
+  startTracked,
   stopAndRemoveAll,
-  waitForServer,
 } from "./support/server_process.js";
+import { faultInjectorEnv } from "./fixtures/fault_names.js";
 
 const PORT = 4099;
 const TMP_PREFIX = "/tmp/tmc-crash-";
-const INJECTOR = join(import.meta.dirname, "fixtures", "fault_injector.ts");
 const INJECT_SIGNAL = "SIGUSR2";
 const STATUS_OK = 200;
 const EXIT_OK = 0;
@@ -54,10 +51,7 @@ describe("server logs stray throws and rejections, and keeps serving", () => {
   });
 
   it("logs each fault fatal with its cause, swallows EPIPE, serves on, exits 0", async () => {
-    const env = { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import tsx --import ${INJECTOR}` };
-    const server = spawnServer({ port: PORT, tmpPrefix: TMP_PREFIX, captureStderr: true, env });
-    spawned.push(server);
-    await waitForServer(buildBaseUrl(PORT), WAIT_ATTEMPTS, WAIT_INTERVAL_MS);
+    const server = await startTracked(spawned, { port: PORT, tmpPrefix: TMP_PREFIX, env: faultInjectorEnv() });
     assert.strictEqual(count(readServerLogs(server.workspace), UNCAUGHT.label), 0, "no fatal before any fault");
 
     for (let round = 1; round <= ROUNDS; round++) {

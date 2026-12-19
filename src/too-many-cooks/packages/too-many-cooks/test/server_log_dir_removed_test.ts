@@ -14,10 +14,8 @@ import {
   SERVER_LOGS_REL,
   STILL_RUNNING,
   adminStatusCode,
-  buildBaseUrl,
   sigtermExitCode,
-  spawnServer,
-  waitForServer,
+  startTracked,
   type SpawnedServer,
   stopAndRemoveAll,
 } from "./support/server_process.js";
@@ -25,8 +23,6 @@ import {
 const PORT = 4093;
 const TMP_PREFIX = "/tmp/tmc-logdir-gone-";
 const EXIT_OK = 0;
-const WAIT_ATTEMPTS = 100;
-const WAIT_INTERVAL_MS = 100;
 const SHUTDOWN_MARKER = "Server shutting down";
 const CRASH_MARKER = "Uncaught exception";
 const PORT_BLOCKED = 4096;
@@ -43,9 +39,7 @@ describe("server survives its log directory being removed", () => {
 
   /** Start a server on `port`, removing its logs/ directory once it is up. */
   const startThenRemoveLogs = async (port: number): Promise<{ readonly server: SpawnedServer; readonly logsPath: string }> => {
-    const server = spawnServer({ port, tmpPrefix: TMP_PREFIX, captureStderr: true });
-    spawned.push(server);
-    await waitForServer(buildBaseUrl(port), WAIT_ATTEMPTS, WAIT_INTERVAL_MS);
+    const server = await startTracked(spawned, { port, tmpPrefix: TMP_PREFIX });
     const logsPath: string = join(server.workspace, SERVER_LOGS_REL);
     rmSync(logsPath, { recursive: true, force: true });
     return { server, logsPath };

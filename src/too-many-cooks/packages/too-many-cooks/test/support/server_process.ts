@@ -132,6 +132,27 @@ export const waitForExit = async (
     });
   });
 
+/** Readiness polling for tracked servers: up to 10 s. */
+const TRACKED_READY_ATTEMPTS = 100;
+const TRACKED_READY_INTERVAL_MS = 100;
+
+/** Spawn a server with stderr captured and add it to `spawned` for teardown. */
+export const spawnTracked = (spawned: SpawnedServer[], opts: SpawnServerOptions): SpawnedServer => {
+  const server: SpawnedServer = spawnServer({ ...opts, captureStderr: true });
+  spawned.push(server);
+  return server;
+};
+
+/** spawnTracked, then wait until it serves /admin/status on its (numeric) port. */
+export const startTracked = async (
+  spawned: SpawnedServer[],
+  opts: SpawnServerOptions & { readonly port: number },
+): Promise<SpawnedServer> => {
+  const server: SpawnedServer = spawnTracked(spawned, opts);
+  await waitForServer(buildBaseUrl(opts.port), TRACKED_READY_ATTEMPTS, TRACKED_READY_INTERVAL_MS);
+  return server;
+};
+
 /** How long a SIGTERMed server may take to shut down gracefully. */
 const SIGTERM_EXIT_TIMEOUT_MS = 20000;
 

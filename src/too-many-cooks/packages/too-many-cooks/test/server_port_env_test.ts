@@ -13,7 +13,7 @@ import { join } from "node:path";
 import {
   STILL_RUNNING,
   type SpawnedServer,
-  spawnServer,
+  spawnTracked,
   stopAndRemoveAll,
   waitForExit,
 } from "./support/server_process.js";
@@ -37,8 +37,7 @@ describe("TMC_PORT is validated before the server starts", () => {
 
   /** Start with TMC_PORT=`raw` and assert a clean refusal that names it. */
   const expectRefused = async (raw: string): Promise<void> => {
-    const server = spawnServer({ port: raw, tmpPrefix: TMP_PREFIX, captureStderr: true });
-    spawned.push(server);
+    const server = spawnTracked(spawned, { port: raw, tmpPrefix: TMP_PREFIX });
     const code = await waitForExit(server.proc, EXIT_TIMEOUT_MS);
     const stderr: string = server.stderr.join("");
     assert.notStrictEqual(code, STILL_RUNNING, `TMC_PORT=${JSON.stringify(raw)} must not keep running`);

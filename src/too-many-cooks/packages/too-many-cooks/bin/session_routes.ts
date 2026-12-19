@@ -17,6 +17,13 @@ const BAD_REQUEST_JSON: string =
 const SESSION_NOT_FOUND_JSON: string =
   '{"jsonrpc":"2.0","error":{"code":-32001,"message":"Session not found"},"id":null}';
 
+/** JSON-RPC internal error response (500): the cause is in the log, never echoed. */
+const INTERNAL_ERROR_JSON: string =
+  '{"jsonrpc":"2.0","error":{"code":-32603,"message":"Internal error"},"id":null}';
+
+/** HTTP 500 — the handler failed before answering. */
+const STATUS_INTERNAL_ERROR: number = 500;
+
 /** HTTP 400 — malformed or session-less request. */
 const STATUS_BAD_REQUEST: number = 400;
 
@@ -145,7 +152,7 @@ const getDeleteSessionHandler: (
     await transport.handleRequest(req, res);
   };
 
-/** Wrap an async handler for Express. */
+/** Wrap an async handler for Express: a failure is logged and answered with a 500. */
 const asyncHandler: (
   fn: (req: Request, res: Response) => Promise<void>,
   log: Logger,
@@ -156,6 +163,8 @@ const asyncHandler: (
   (req: Request, res: Response): void => {
     fn(req, res).catch((e: unknown): void => {
       log.error("Request error", { error: String(e) });
+      // [SERVER-REQUEST-FAULT] Never leave the client hanging on a failed handler.
+      if (!res.headersSent) { res.status(STATUS_INTERNAL_ERROR).send(INTERNAL_ERROR_JSON); }
     });
   };
 

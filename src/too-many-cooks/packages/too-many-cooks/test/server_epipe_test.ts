@@ -14,13 +14,11 @@ import assert from "node:assert";
 
 import {
   adminStatusCode,
-  buildBaseUrl,
   readServerLogs,
   type SpawnedServer,
   sigtermExitCode,
-  spawnServer,
+  startTracked,
   stopAndRemoveAll,
-  waitForServer,
 } from "./support/server_process.js";
 
 const PORT = 4097;
@@ -28,8 +26,6 @@ const TMP_PREFIX = "/tmp/tmc-epipe-";
 const STATUS_OK = 200;
 const EXIT_OK = 0;
 const REQUESTS_AFTER_PIPE_DEATH = 25;
-const WAIT_ATTEMPTS = 100;
-const WAIT_INTERVAL_MS = 100;
 /** Far above what 25 requests log, far below a runaway EPIPE loop. */
 const MAX_LOG_BYTES = 1_000_000;
 const FATAL_MARKERS: readonly string[] = ["Uncaught exception", "Unhandled rejection"];
@@ -43,9 +39,7 @@ describe("server survives its stdout/stderr pipes dying", () => {
   });
 
   it("keeps serving, never logs a fatal EPIPE loop, and exits 0 on SIGTERM", async () => {
-    const server = spawnServer({ port: PORT, tmpPrefix: TMP_PREFIX, captureStderr: true });
-    spawned.push(server);
-    await waitForServer(buildBaseUrl(PORT), WAIT_ATTEMPTS, WAIT_INTERVAL_MS);
+    const server = await startTracked(spawned, { port: PORT, tmpPrefix: TMP_PREFIX });
 
     // The parent goes away: both read ends close, so every console write now hits EPIPE.
     server.proc.stdout?.destroy();
