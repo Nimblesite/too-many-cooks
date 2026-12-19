@@ -1,47 +1,47 @@
 <!-- agent-pmo:0b21609 -->
-# Too Many Cooks — Agent Instructions
+# 🧑‍🍳 Too Many Cooks — Agent Instructions
 
-An MCP server that keeps AI agents editing one codebase out of each other's way, using file locks, plans, messages and tags. The VS Code extension (VSIX) shows agent activity and runs admin tasks. It must start a server from a clean machine without failing on DB creation.
+An MCP server that keeps AI agents editing one codebase out of each other's way, using locks, plans, messages and tags. The VSIX shows agent activity and runs admin tasks, and it must start a server on a clean machine.
 
-⛔ **CLOUD INTEGRATION IS ON PAUSE ([CLOUD-PAUSE]).** No work on cloud mode, encryption, the cloud DB client, cloud config or the VSIX cloud connection: no code, tests, specs, refactors, dedup or "fixes", even when an audit, coverage gap or hook points at it.
-⛔ **NEVER kill (`pkill`) the VS Code process.**
+⛔ **[CLOUD-PAUSE]** No work of any kind on cloud mode, encryption, the cloud DB client, cloud config or the VSIX cloud connection, even when an audit or hook points there.
+⛔ ❌ `pkill` VS Code. Ever.
+🪙 **Tokens are money.** Agents see only messages meant for them; messages are terse (shorthand, clear emojis, a file path for detail); tool descriptions stay within the `[MCP-TOOL-CONCISE]` budget.
 
-## 🏗️ Layout ([REPO-ROOT-LAYOUT])
-- `src/too-many-cooks/`: the MCP server (npm workspaces). `packages/core` holds types, tools and the server; `packages/too-many-cooks` is the entrypoint and SQLite backend, with `schema/` as the DB source of truth.
-- `src/too_many_cooks_vscode_extension/`: the VSIX. `src/website/`: the Eleventy docs site.
-- `scripts/`: build, release and codegen. `docs/specs/`: specs, one file per area, indexed in `README.md`. `docs/plans/`: checklists, indexed in `README.md` (**pick work here**).
-- The root holds only standard files (README, LICENSE, Makefile, AGENTS.md, tool configs). ❌ new root files.
+## 🏗️ Layout [REPO-ROOT-LAYOUT]
+- 📦 `src/too-many-cooks/`: the MCP server. `packages/core` is types, tools and server; `packages/too-many-cooks` is the entrypoint and SQLite, with `schema/` as the DB source of truth.
+- 🧩 `src/too_many_cooks_vscode_extension/`: the VSIX. 🌐 `src/website/`: the docs site. 🛠️ `scripts/`: build, release and codegen.
+- 📐 `docs/specs/` (index: `README.md`) · 📋 `docs/plans/` (ranked backlog: **pick work here**).
+- 🚫 New root files.
 
 ## 🛑 Hard rules
-- ♻️ **Duplication = bug ([DEDUP-DESLOP]).** Run deslop MCP `find-similar` before writing and `duplicates` after. Move code, never copy it. No MCP? Run `deslop . --notext --nohtml --no-color` and read `.deslop/deslop-report.json`. The threshold only ratchets down.
-- 🧬 **Models come from typeDiagram ([MODEL-TYPEDIAGRAM]).** `src/too-many-cooks/packages/core/src/models.td` → `scripts/generate-models.sh` → the core and VSIX `types.gen.ts` (❌ edit). JSON mappers live in `types-json.ts`. ❌ manual JSON (de)serialization.
-- 🗄️ **The schema is DataProvider YAML only ([DB-MIGRATE]),** applied by the pinned `DataProviderMigrate` binary (`scripts/dataprovider-version`). ❌ Prisma, raw DDL, .NET, `npx` at runtime. FKs are enforced, and cascades are fine. ❌ legacy DB support: delete and recreate.
-- 🔷 **TypeScript 7+, one version, strict.** Lint with `oxlint --type-aware` (root `.oxlintrc.json`). ❌ `any`, `!`, `as`, `.then()`, `@ts-ignore`, lint suppressions. Annotate every parameter and return type.
-- ✅ Return `Result<T, E>` (`neverthrow`); ❌ throwing; ❌ placeholders (throw if incomplete). Use named constants (❌ literals), ternaries/switch over if/else, and ❌ global state.
-- 📏 Functions < 20 lines, files < 500 LOC. Delete dead code and legacy paths now; ❌ back-compat.
-- 📦 Minimize deps; fix vulnerabilities on sight.
-- 🪵 Log with `pino` only (❌ `console.log`), using structured fields. The VSIX logs to `.too_many_cooks/` plus the Output Channel. ❌ secrets or PII: log `"key: present"`.
+- ♻️ **Duplication = bug [DEDUP-DESLOP].** Run deslop `find-similar` before writing and `duplicates` after. Move code, never copy. The budget only ratchets down.
+- 🧬 **Models come from typeDiagram [MODEL-TYPEDIAGRAM]:** `core/src/models.td` → `scripts/generate-models.sh` → `*.gen.ts` (❌ edit). Mappers live in `types-json.ts`. ❌ hand-written JSON.
+- 🗄️ **Schema = DataProvider YAML [DB-MIGRATE]** via the pinned binary. ❌ Prisma, DDL, .NET, runtime `npx`. FKs and cascades on. ❌ legacy DBs: delete and recreate.
+- 🔷 **TypeScript 7+, strict,** linted with `oxlint --type-aware`. ❌ `any`, `!`, `as`, `.then()`, `@ts-ignore`, suppressions. Type every parameter and return.
+- ✅ Return `Result<T, E>`. ❌ throwing, placeholders, literals (name them), global state. Prefer ternaries and switch.
+- 📏 Functions < 20 lines, files < 500 LOC. 🗑️ Delete dead code and legacy now; ❌ back-compat.
+- 📦 Minimal deps; fix vulnerabilities on sight. 🪵 `pino` only, structured. ❌ secrets in logs (`"key: present"`).
 
 ## 🧪 Testing
-- E2E and black-box first: VSIX tests drive `vscode.commands.executeCommand`. Aim for 100% coverage. `coverage-thresholds.json` only ratchets up.
-- Write long tests: many interactions, many specific assertions, many input permutations. ❌ `assert.ok(true)`; ❌ try/catch that swallows. Tests must be deterministic: ❌ sleeps or timing races. A flake is a bug.
-- ❌ skipping, deleting or weakening tests or assertions. Failing tests are OK; silent failures are illegal. If the logs can't diagnose a failure, add logging.
-- 🐛 **Bug → failing test first ([BUG-TEST-FIRST]).** Confirm it fails *because of* the bug, fix it, and never edit the test to pass.
+- 🖥️ E2E and black-box first (VSIX via `executeCommand`). 🎯 100% coverage; `coverage-thresholds.json` only ratchets up.
+- 💪 Long tests: many interactions, specific assertions, input permutations. ❌ `assert.ok(true)`, swallowing try/catch, sleeps. 🎲 A flake is a bug.
+- 🔒 ❌ skipping, deleting or weakening tests. Red is fine; silent is illegal. Logs can't explain a failure → add logging.
+- 🐛 **[BUG-TEST-FIRST]** Write a test that fails *because of* the bug → fix → ❌ editing the test.
 
-## 📐 Specs, plans, docs
-- Spec IDs are hierarchical and non-numeric (`[MSG-PRIVACY]`, never `[SPEC-001]`). Code and tests cite them so `grep "\[MSG-"` finds spec → code → tests.
-- [docs/plans/README.md](docs/plans/README.md) is the ranked backlog. Tick items as they land; new issues get a plan item.
-- Website: `/update-docs`. Read [Succeeding in AI Search](https://developers.google.com/search/blog/2025/05/succeeding-in-ai-search), the [SEO Starter Guide](https://developers.google.com/search/docs/fundamentals/seo-starter-guide) and [Using Gen AI Content](https://developers.google.com/search/docs/fundamentals/using-gen-ai-content) first.
+## 📐 Specs · plans · docs
+- 🏷️ Spec IDs are hierarchical and non-numeric (`[MSG-PRIVACY]`). Code and tests cite them so grep finds spec → code → tests.
+- 📋 Tick plan items as they land. A new issue gets a plan item.
+- 🌐 Website changes go through `/update-docs` (Google AI-search and SEO guidance).
 
 ## 🤖 Workflow
-- 🚀 **Act autonomously ([AGENT-AUTONOMY]).** ❌ questions or confirmation prompts: pick the reasonable default, record it, finish. Auto-memory is off; persistent rules come through a PR to this file.
-- 👩‍🍳 **Too Many Cooks:** register on arrival as repo + harness + number (`TmcClaude1`) and keep your key. Lock files before editing and respect other agents' locks; post your plan.
-- 🔄 **[TMC-SYNC]:** read TMC every turn and every 5 minutes. Your `plan` = `<skill> <step>: <what> @ <SHA>`. Report each step to the captain (`STEP … PASS|FAIL|DONE @ <SHA>`) and move only on its `GO`. Joining mid-way: claim an `open:` job.
-- 🚦 **[CI-PUSH-LOCK]:** only the holder of `captain:too-many-cooks` pushes. Everyone else commits locally and sends the SHA. CI runs in phases: build/analyze → parallel tests with coverage → coverage gate. A broken phase is fixed first; ❌ reruns.
-- 🌿 **Git ([BRANCH-AGENT]):** one feature branch, ❌ worktrees, ❌ git hooks, ❌ pushing to `main` (PR → green → merge). Commit after each step. ❌ agent co-author trailers.
-- 🤖 **[AGENT-DELEGATION]:** ❌ subagents. Hand legwork to pi agents (`zai/glm-5.4`, high reasoning); you own and review every line they write.
-- 🧩 Skills live in `.agents/skills/`, and `.claude/skills/` holds git symlinks to them: `/factory`, `/choose-work-item`, `/fix-bug`, `/submit-pr`, `/ci-prep`, `/release`, `/release-review`, `/verify-release`, `/update-docs`.
-- 🔎 Token discipline: check file size first, grep before read, smallest diff.
+- 🚀 **[AGENT-AUTONOMY]** ❌ questions: decide, record the assumption, finish. Auto-memory is off; rules change by PR to this file.
+- 👩‍🍳 **TMC:** register as repo + harness + number (`TmcClaude1`) and keep your key. 🔐 Lock before editing; respect others' locks.
+- 🔄 **[TMC-SYNC]** Read TMC every turn and every 5 min. Plan = `<skill> <step>: <what> @ <SHA>`. Report `STEP … PASS|FAIL|DONE @ <SHA>` and move on `GO`.
+- 🚦 **[CI-PUSH-LOCK]** Only the `captain:too-many-cooks` holder pushes; others send SHAs. CI phases: build → parallel tests with coverage → gate. ❌ reruns.
+- 🌿 **[BRANCH-AGENT]** One branch. ❌ worktrees, hooks, pushing to `main`, agent co-authors. ✍️ Commit after each step.
+- 🤝 **[AGENT-DELEGATION]** ❌ subagents. Hand legwork to pi (`zai/glm-5.4`, high reasoning); you review every line.
+- 🧰 Skills live in `.agents/skills/` (git symlinked into `.claude/skills/`): `/factory` `/choose-work-item` `/fix-bug` `/submit-pr` `/ci-prep` `/release` `/release-review` `/verify-release` `/update-docs`.
+- 🔎 Check file size, grep before read, smallest diff.
 
 ## ⚙️ Commands
-`make build | test | lint | fmt | clean | ci | setup` are the 7 standard targets (plus `help`, `vsix`, `rebuild-install-vsix`, `website-dev`); ❌ new targets. `make test` is fail-fast and gates coverage from `coverage-thresholds.json`. To debug one test, run its runner directly.
+`make build | test | lint | fmt | clean | ci | setup` (+ `help`, `vsix`, `rebuild-install-vsix`, `website-dev`). ❌ new targets. `make test` is fail-fast and gates coverage. To debug one test, run its runner directly.
