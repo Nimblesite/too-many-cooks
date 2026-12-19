@@ -3,12 +3,13 @@
 // Spec: docs/specs/vsix/connection.md [VSIX-CONNECTION-SWITCHER]
 
 import * as vscode from 'vscode';
-import type { AgentType, CloudTarget, ConnectionTarget } from '../services/connectionTypes';
-import { type DialogInputOptions, getDialogService } from '../services/dialogService';
+import type { AgentType, ConnectionTarget } from '../services/connectionTypes';
 import type { ConnectionManager } from '../services/connectionManager';
 import type { LogFn } from '../services/logging';
 import type { McpConfigManager } from '../services/mcpConfigManager';
 import type { StoreManager } from '../services/storeManager';
+import { getDialogService } from '../services/dialogService';
+import { handleCloudConnection } from './cloudConnectionPicker';
 
 /** Quick Pick option labels. */
 const LABEL_CLOUD: string = 'Connect to TMC Cloud';
@@ -25,16 +26,6 @@ const PICK_CANCELLED: string = '(cancelled)';
 
 /** Quick Pick placeholder. */
 const PICKER_PLACEHOLDER: string = 'Choose connection mode...';
-
-/** Input box prompts. */
-const PROMPT_API_KEY: string = 'API Key (stored in OS keychain)';
-const PROMPT_API_URL: string = 'TMC Cloud API URL';
-const PROMPT_PASSPHRASE: string = 'Workspace passphrase (stored in OS keychain)';
-const PROMPT_TENANT_ID: string = 'Tenant ID';
-const PROMPT_WORKSPACE_ID: string = 'Workspace ID';
-
-/** Input box placeholder. */
-const PLACEHOLDER_API_URL: string = 'https://your-project.supabase.co/functions/v1/tmc-api';
 
 /** GlobalState keys for persisting last connection. */
 const STATE_KEY_TARGET: string = 'tmc.lastConnectionTarget';
@@ -66,46 +57,6 @@ export interface ConnectionPickerDeps {
   readonly storeManager: StoreManager;
 }
 
-/** Read one input box value, returning null when cancelled or empty. */
-async function readInput(options: Readonly<DialogInputOptions>): Promise<string | null> {
-  const value: string | typeof CLEARED = await getDialogService().showInputBox(options) ?? CLEARED;
-  if (value === CLEARED || value.length === 0) { return null; }
-  return value;
-}
-
-/** Prompt for a single input box value. Returns null if cancelled or empty. */
-async function promptInput(
-  prompt: string,
-  password: boolean,
-): Promise<string | null> {
-  return await readInput({ password, prompt });
-}
-
-/** Prompt for API URL with a placeholder. Returns null if cancelled or empty. */
-async function promptApiUrl(): Promise<string | null> {
-  return await readInput({ placeHolder: PLACEHOLDER_API_URL, prompt: PROMPT_API_URL });
-}
-
-/** Prompt the user for cloud credentials. Returns null if cancelled. */
-async function promptCloudCredentials(): Promise<CloudTarget | null> {
-  const apiUrl: string | null = await promptApiUrl();
-  if (apiUrl === null) { return null; }
-
-  const apiKey: string | null = await promptInput(PROMPT_API_KEY, true);
-  if (apiKey === null) { return null; }
-
-  const tenantId: string | null = await promptInput(PROMPT_TENANT_ID, false);
-  if (tenantId === null) { return null; }
-
-  const workspaceId: string | null = await promptInput(PROMPT_WORKSPACE_ID, false);
-  if (workspaceId === null) { return null; }
-
-  const passphrase: string | null = await promptInput(PROMPT_PASSPHRASE, true);
-  if (passphrase === null) { return null; }
-
-  return { apiKey, apiUrl, mode: 'cloud', passphrase, tenantId, transport: 'stdio', workspaceId };
-}
-
 /** Handle "Start Local Server" selection. */
 async function handleLocalServer(deps: ConnectionPickerDeps): Promise<void> {
   const port: number = resolveConfiguredPort();
@@ -117,33 +68,27 @@ async function handleLocalServer(deps: ConnectionPickerDeps): Promise<void> {
   deps.mcpConfigManager.writeHttpStreamableConfig(agents, port);
 
   const target: ConnectionTarget = { mode: 'local', port, transport: 'http-streamable' };
-  deps.storeManager.setTarget(target);
-  await deps.storeManager.connect();
-
-  await deps.globalState.update(STATE_KEY_TARGET, target);
+  await connectStore(deps, target);
   deps.log('[ConnectionPicker] Local server started and connected');
 }
 
-/** Handle cloud connection: each agent spawns its own stdio process with cloud env vars. */
-async function handleCloudConnection(deps: ConnectionPickerDeps): Promise<void> {
-  const cloudTarget: CloudTarget | null = await promptCloudCredentials();
-  if (cloudTarget === null) { return; }
-
-  deps.log('[ConnectionPicker] Connecting to cloud (stdio)...');
-  await deps.connectionManager.connectCloud(cloudTarget);
-
-  deps.mcpConfigManager.writeStdioConfig(deps.mcpConfigManager.detectAgents(), {
-    apiKey: cloudTarget.apiKey,
-    passphrase: cloudTarget.passphrase,
-    workspaceId: cloudTarget.workspaceId,
-  });
-
-  deps.storeManager.setTarget(cloudTarget);
+/** Point the store at the target, connect, and remember it for the next activation. */
+async function connectStore(deps: ConnectionPickerDeps, target: ConnectionTarget): Promise<void> {
+  deps.storeManager.setTarget(target);
   await deps.storeManager.connect();
-
-  await deps.globalState.update(STATE_KEY_TARGET, cloudTarget);
-  deps.log('[ConnectionPicker] Cloud connected (stdio)');
+  await deps.globalState.update(STATE_KEY_TARGET, target);
 }
+
+/** Handle "Connect to TMC Cloud": the cloud flow lives in cloudConnectionPicker.ts. */
+async function handleCloud(deps: ConnectionPickerDeps): Promise<void> {
+  await handleCloudConnection(deps, async (target: ConnectionTarget): Promise<void> => { await connectStore(deps, target); });
+}
+
+/** Connect handler for each saved connection mode. */
+const RESTORE_HANDLERS: Readonly<Record<ConnectionTarget['mode'], (deps: ConnectionPickerDeps) => Promise<void>>> = {
+  cloud: handleCloud,
+  local: handleLocalServer,
+};
 
 /** Handle disconnect. */
 async function handleDisconnect(deps: ConnectionPickerDeps): Promise<void> {
@@ -179,7 +124,7 @@ export async function showConnectionPicker(deps: ConnectionPickerDeps): Promise<
         await handleLocalServer(deps);
         break;
       case LABEL_CLOUD:
-        await handleCloudConnection(deps);
+        await handleCloud(deps);
         break;
       default:
         // The picker offers exactly three items; the third is Disconnect.
@@ -199,11 +144,7 @@ export async function restoreLastConnection(deps: ConnectionPickerDeps): Promise
 
   deps.log(`[ConnectionPicker] Restoring last connection: ${saved.mode}/${saved.transport}`);
   try {
-    if (saved.mode === 'local') {
-      await handleLocalServer(deps);
-    } else {
-      await handleCloudConnection(deps);
-    }
+    await RESTORE_HANDLERS[saved.mode](deps);
   } catch (err: unknown) {
     deps.log(`[ConnectionPicker] Restore failed: ${String(err)}`);
   }

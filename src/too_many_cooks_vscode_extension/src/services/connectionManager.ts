@@ -3,11 +3,12 @@
 // Spec: docs/specs/vsix/connection.md [VSIX-CONNECTION-SWITCHER]
 
 import type { CloudTarget, ConnectionMode, ConnectionTarget, LocalTarget } from './connectionTypes';
-import { LOCAL_BASE_URL_PREFIX, buildAuthHeaders } from './storeManagerHelpers';
 import { describeOccupant, isPortFree } from './portOccupant';
 import type { ChildProcess } from 'node:child_process';
+import { LOCAL_BASE_URL_PREFIX } from './storeManagerHelpers';
 import type { LogFn } from './logging';
 import { checkServerAvailable } from './httpClient';
+import { connectToCloud } from './cloudConnection';
 import { spawn } from 'node:child_process';
 
 /** Default local server port. */
@@ -27,15 +28,6 @@ const TMC_PORT_ENV: string = 'TMC_PORT';
 
 /** TMC_WORKSPACE environment variable name. */
 const TMC_WORKSPACE_ENV: string = 'TMC_WORKSPACE';
-
-/** Cloud validation endpoint (matches cloud-connection.ts pattern). */
-const CLOUD_VALIDATE_ENDPOINT: string = 'listAgents';
-
-/** HTTP POST method. */
-const HTTP_POST: string = 'POST';
-
-/** Empty JSON body. */
-const EMPTY_JSON_BODY: string = '{}';
 
 /** Appended when the port's occupant answers /admin/status. */
 const TMC_OCCUPANT_NOTE: string = ' It answers as a Too Many Cooks server — stop it or pick another port (tooManyCooks.port).';
@@ -190,20 +182,6 @@ function killProcess(child: ChildProcess, log: LogFn): void {
   child.once('exit', (): void => { clearTimeout(timer); });
 }
 
-/** Validate cloud credentials by calling the listAgents endpoint. */
-async function validateCloudCredentials(target: CloudTarget, log: LogFn): Promise<void> {
-  log(`[ConnectionManager] Validating cloud credentials at ${target.apiUrl}`);
-  const response: Response = await fetch(`${target.apiUrl}/${CLOUD_VALIDATE_ENDPOINT}`, {
-    body: EMPTY_JSON_BODY,
-    headers: buildAuthHeaders(target),
-    method: HTTP_POST,
-  });
-  if (!response.ok) {
-    throw new Error(`Cloud validation failed: HTTP ${String(response.status)}`);
-  }
-  log('[ConnectionManager] Cloud credentials validated');
-}
-
 /** Create a connection manager instance. */
 export function createConnectionManager(
   workspaceFolder: string,
@@ -227,25 +205,27 @@ export function createConnectionManager(
     log('[ConnectionManager] Disconnected');
   }
 
-  async function startLocal(port: number = DEFAULT_LOCAL_PORT): Promise<void> {
+  function reset(): void {
     if (state.mode !== 'disconnected') { disconnect(); }
+  }
+
+  function setTarget(target: ConnectionTarget): void {
+    Object.assign(state, { mode: target.mode, target });
+  }
+
+  async function startLocal(port: number = DEFAULT_LOCAL_PORT): Promise<void> {
+    reset();
     await assertPortFree(port, log);
     const { args, command }: LocalLaunchSpec = await resolveLaunch();
     const spec: LocalServerSpec = { args, command, port, workspaceFolder };
     const child: ChildProcess = spawnLocalServer(spec, log);
     state.localProcess = child;
     await awaitServerReady(child, spec, log);
-    Object.assign(state, { mode: 'local' satisfies ConnectionMode, target: { mode: 'local', port, transport: LOCAL_TRANSPORT } satisfies LocalTarget });
-  }
-
-  async function connectCloud(cloudTarget: CloudTarget): Promise<void> {
-    if (state.mode !== 'disconnected') { disconnect(); }
-    await validateCloudCredentials(cloudTarget, log);
-    Object.assign(state, { mode: 'cloud' satisfies ConnectionMode, target: cloudTarget });
+    setTarget({ mode: 'local', port, transport: LOCAL_TRANSPORT } satisfies LocalTarget);
   }
 
   return {
-    connectCloud,
+    connectCloud: async (target: CloudTarget): Promise<void> => { await connectToCloud(target, { log, reset, setTarget }); },
     disconnect,
     getMode: (): ConnectionMode => { return state.mode; },
     getTarget: (): ConnectionTarget | null => { return state.target; },
