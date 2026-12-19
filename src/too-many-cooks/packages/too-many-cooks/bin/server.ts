@@ -107,7 +107,7 @@ const main: () => Promise<void> = async (): Promise<void> => {
   installProcessHandlers(log);
   log.info("Server starting...");
   const workspace: string = getWorkspaceFolder();
-  const port: number = getServerPort();
+  const port: number = validPortOrExit(log);
   const lockPath: string = resolveLockPath(workspace);
   guardSingleInstance(lockPath, workspace, port, log);
   process.on("exit", (): void => { releaseServerLock(lockPath); });
@@ -118,6 +118,14 @@ const main: () => Promise<void> = async (): Promise<void> => {
     // The cause is in the log; never echo it, it can carry the cloud API key.
     throw new Error(FATAL_SEE_LOG);
   }
+};
+
+/// [SERVER-PORT-VALID] Refuse a bad TMC_PORT before taking the folder lock.
+const validPortOrExit: (log: Logger) => number = (log: Logger): number => {
+  const port: Result<number, string> = getServerPort();
+  if (port.ok) {return port.value;}
+  log.fatal(port.error);
+  return process.exit(1);
 };
 
 /// [SERVER-SINGLE-INSTANCE] Claim this workspace folder, or exit cleanly if another

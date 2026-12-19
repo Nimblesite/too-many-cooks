@@ -35,7 +35,8 @@ export type SpawnedServer = {
 };
 
 export type SpawnServerOptions = {
-  readonly port: number;
+  /** TMC_PORT as given: a string lets tests pass malformed values ([SERVER-PORT-VALID]). */
+  readonly port: number | string;
   /** Temp-dir prefix; omit when passing an explicit workspace. */
   readonly tmpPrefix?: string;
   /** Explicit workspace dir (overrides tmpPrefix). */

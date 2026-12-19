@@ -72,7 +72,7 @@ Each links to its section: `[TOOL-REGISTER]`, `[TOOL-LOCK]`, `[TOOL-MESSAGE]`, `
 
 | Setting | Value |
 |---------|-------|
-| Server port (`TMC_PORT`) | 4040 (one port per folder; never taken by force — see `[SERVER-PORT-CONFLICT]`) |
+| Server port (`TMC_PORT`) | 4040 (whole number 1-65535, else refuse — `[SERVER-PORT-VALID]`; never taken by force — `[SERVER-PORT-CONFLICT]`) |
 | Workspace folder (`TMC_WORKSPACE`) | `process.cwd()` |
 | State directory | `${workspaceFolder}/.too_many_cooks/` (db, logs, lock — see `[SERVER-STATE-ISOLATION]`) |
 | Lock timeout | 600000ms (10 min) |

@@ -6,6 +6,7 @@
 /// The database is ALWAYS at `${workspaceFolder}/.too_many_cooks/data.db`.
 
 import path from "node:path";
+import { type Result, error, success } from "./result.js";
 
 /** Data layer configuration. */
 export type TooManyCooksDataConfig = {
@@ -64,12 +65,19 @@ export const getWorkspaceFolder: () => string = (): string =>
 /** Default server port. */
 export const DEFAULT_PORT: number = 4040;
 
-/** Get server port from TMC_PORT env var or default (4040). */
-export const getServerPort: () => number = (): number => {
+/** Highest TCP port number. */
+const MAX_PORT: number = 65535;
+/** A port is digits only: no sign, decimals, exponents or trailing junk. */
+const PORT_PATTERN: RegExp = /^\d+$/u;
+
+/** [SERVER-PORT-VALID] TMC_PORT, or 4040 when unset. Anything but a whole number 1-65535 is an error, never a silent fallback. */
+export const getServerPort: () => Result<number, string> = (): Result<number, string> => {
   const raw: string | undefined = process.env.TMC_PORT;
-  if (raw === undefined) {return DEFAULT_PORT;}
-  const parsed: number = parseInt(raw, 10);
-  return isNaN(parsed) ? DEFAULT_PORT : parsed;
+  if (raw === undefined) {return success(DEFAULT_PORT);}
+  const port: number = PORT_PATTERN.test(raw) ? Number(raw) : 0;
+  return port >= 1 && port <= MAX_PORT
+    ? success(port)
+    : error(`TMC_PORT must be a whole number from 1 to ${String(MAX_PORT)} (got ${JSON.stringify(raw)})`);
 };
 
 /** Default configuration using the resolved workspace folder. */
