@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/// Entry point for Too Many Cooks MCP server.
+/// Entry point for Too Many Cooks MCP server ([SERVER-LIFECYCLE]).
 ///
 /// Starts ONE Express HTTP server per workspace folder (default port 4040) with:
 /// - `/mcp` — MCP Streamable HTTP for agent connections
@@ -24,6 +24,7 @@ import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
   type AdminEventHub,
   type AgentEventHub,
+  EVENT_AGENT_DEACTIVATED,
   EVENT_LOCK_EXPIRED,
   type FileLock,
   LOCK_EXPIRY_SWEEP_MS,
@@ -303,6 +304,15 @@ const createSessionTransport: (onOpen: (sessionId: string) => void) => Streamabl
   });
 
 /** Wire up transport close handler for agent sessions. */
+/// [CONN-LIFECYCLE] [CONN-ACTIVE] When an agent's last bound session closes, tell the VSIX and the
+/// agents it went offline, once ([ADMIN-PRUNE-CONNECTED]: it is now prunable).
+const announceIfLastSession = (ctx: McpSessionContext, agentName: string | undefined): void => {
+  if (agentName === undefined || [...ctx.agentHub.sessionAgentNames.values()].includes(agentName)) { return; }
+  const payload: Record<string, unknown> = { agent_name: agentName };
+  ctx.adminHub.pushEvent(EVENT_AGENT_DEACTIVATED, payload);
+  ctx.agentHub.pushEvent(EVENT_AGENT_DEACTIVATED, payload);
+};
+
 const wireAgentTransportClose: (
   transport: StreamableHTTPServerTransport,
   ctx: McpSessionContext,
@@ -314,10 +324,12 @@ const wireAgentTransportClose: (
     const sid: string | undefined = transport.sessionId;
     if (sid !== undefined) {
       ctx.log.info("Session closed", { sessionId: sid });
+      const agentName: string | undefined = ctx.agentHub.sessionAgentNames.get(sid);
       ctx.transports.delete(sid);
       ctx.agentHub.servers.delete(sid);
       ctx.agentHub.sessionAgentNames.delete(sid);
       ctx.agentHub.activeStreamSessions.delete(sid);
+      announceIfLastSession(ctx, agentName);
     }
   };
 };

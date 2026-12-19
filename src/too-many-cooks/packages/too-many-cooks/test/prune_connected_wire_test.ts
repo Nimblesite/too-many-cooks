@@ -2,7 +2,9 @@
 /// session, however quiet it has been. `/admin/status` lists those agents in
 /// `connected` (sorted) so the VSIX counts what prune will really remove. An agent
 /// leaves `connected` when its last bound session closes, and the next prune can
-/// remove it.
+/// remove it. [CONN-LIFECYCLE] That moment (its last session closing) pushes
+/// `agent_deactivated` to the VSIX and to agents, once per agent, so the VSIX's
+/// connected icon updates without polling.
 
 import { describe, it } from "node:test";
 import assert from "node:assert";
@@ -10,7 +12,7 @@ import assert from "node:assert";
 import { buildBaseUrl, fetchAdminStatus, postAdmin } from "./support/server_process.js";
 import { type McpHttpClient, clientFactory } from "./support/mcp_http.js";
 import { getRecordArrayField, getStringField, parseJsonRecord } from "./support/json.js";
-import { bindWireSuite } from "./support/streaming.js";
+import { bindWireSuite, collectEvents, connectAdminEventsStream, connectAgentEventsStream } from "./support/streaming.js";
 
 const TEST_PORT = 4065;
 const BASE_URL = buildBaseUrl(TEST_PORT);
@@ -22,6 +24,19 @@ const LIVE = "pc-live";
 const GONE = "pc-gone";
 const SECOND = "pc-second";
 const UNAUTHORIZED = "UNAUTHORIZED";
+const EVENT_DEACTIVATED = "agent_deactivated";
+const EVENT_TIMEOUT_MS = 3000;
+const WATCHER = "pc-watcher";
+const DROPPER = "pc-dropper";
+const OTHER = "pc-other";
+const MINE: readonly string[] = [DROPPER, OTHER, WATCHER];
+
+/** This test's agents that `/admin/status` lists as connected. */
+const connectedMine = async (): Promise<readonly string[]> => {
+  const { connected } = await adminView();
+  const names: readonly unknown[] = Array.isArray(connected) ? connected : [];
+  return names.filter((name): name is string => typeof name === "string" && MINE.includes(name));
+};
 
 const newClient = clientFactory(BASE_URL, CLIENT_INFO);
 
@@ -86,5 +101,32 @@ describe("prune keeps connected agents", () => {
     const { body } = await fetchAdminStatus(TEST_PORT);
     assert.deepStrictEqual(getRecordArrayField(body, "locks"), [], "the pruned agent's lock went with it (FK cascade)");
     assert.match(await lock(reconnect, "/src/second.ts"), /"acquired":true/u, "the reconnected agent still works");
+  });
+
+  it("an agent's last session closing pushes agent_deactivated to the VSIX and agents, once", async () => {
+    const adminStream = await connectAdminEventsStream(BASE_URL, CLIENT_INFO);
+    const watcher = await register({ name: WATCHER });
+    const agentStream = await connectAgentEventsStream(BASE_URL, watcher.client.getSessionId());
+    const dropper = await register({ name: DROPPER });
+    const second = newClient();
+    await second.initSession();
+    assert.match(await second.callTool("register", { key: dropper.key }), new RegExp(DROPPER, "u"), "reconnect on a 2nd session");
+    const other = await register({ name: OTHER });
+
+    // Closing one of two sessions keeps the agent connected: no event yet.
+    assert.strictEqual(await dropper.client.closeSession(), HTTP_OK);
+    assert.deepStrictEqual(await connectedMine(), [DROPPER, OTHER, WATCHER], "still bound on its 2nd session");
+    // Its last session, then another agent's only session.
+    assert.strictEqual(await second.closeSession(), HTTP_OK);
+    assert.strictEqual(await other.client.closeSession(), HTTP_OK);
+    assert.deepStrictEqual(await connectedMine(), [WATCHER]);
+
+    const streams = [{ label: "VSIX", stream: adminStream }, { label: "agent", stream: agentStream }];
+    for (const { label, stream } of streams) {
+      const pushed = await collectEvents(stream, EVENT_DEACTIVATED, MINE.length - 1, EVENT_TIMEOUT_MS);
+      const names = pushed.map((raw) => /"agent_name":"(?<name>[^"]+)"/u.exec(raw)?.groups?.name ?? "");
+      assert.deepStrictEqual(names, [DROPPER, OTHER], `${label} gets one agent_deactivated per agent whose last session closed: ${pushed.join(" | ")}`);
+    }
+    assert.deepStrictEqual((await adminView()).agents.filter((name) => MINE.includes(name)), [...MINE], "disconnecting deletes nobody");
   });
 });
