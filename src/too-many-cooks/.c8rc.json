@@ -8,7 +8,11 @@
   "exclude": [
     "**/*.test.*",
     "packages/core/*/db-contract/**",
-    "packages/core/*/db-contract-tests.*"
+    "packages/core/*/db-contract-tests.*",
+    "packages/too-many-cooks/src/cloud-config.*",
+    "packages/too-many-cooks/src/crypto.*",
+    "packages/too-many-cooks/src/db-cloud.*",
+    "packages/too-many-cooks/src/encryption-middleware.*"
   ],
   "reporter": ["text", "html", "lcov", "json-summary"],
   "reports-dir": "packages/too-many-cooks/coverage",

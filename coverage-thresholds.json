@@ -4,10 +4,10 @@
   "default_threshold": 90,
   "projects": {
     "too-many-cooks": {
-      "threshold": 99.9
+      "threshold": 100
     },
     "too_many_cooks_vscode_extension": {
-      "threshold": 99.5
+      "threshold": 100
     },
     "website": {
       "threshold": 100

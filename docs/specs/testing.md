@@ -16,9 +16,11 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 - `[MODEL-PARSE-RECORD]`: the parser-module record contract.
 - `[TEST-SUPPORT]`: website test support.
 
+**Coverage scope `[COVERAGE-CLOUD-EXCLUDED]`.** The gate measures local mode only: every file is 100% covered. Cloud code is paused (`[CLOUD-PAUSE]`) and kept in its own files, excluded from the calculation. On the server that is `cloud-config`, `crypto`, `db-cloud` and `encryption-middleware` (`src/too-many-cooks/.c8rc.json`); in the VSIX it is `src/**/cloud*` (`test:coverage*` scripts in its `package.json`). Cloud code never goes in a local-mode file. When the pause lifts, remove the exclusions.
+
 **External IDs.** `[SWR-*]` IDs are defined by the [Shipwright](https://github.com/Nimblesite/Shipwright) deployment contract. `[MAKE-*]`, `[GITHUB-*]`, `[GITIGNORE-RULES]`, `[TEST-RULES]` and `[COVERAGE-THRESHOLDS-JSON]` are defined by the AgentPMO repo standards. Bracketed log prefixes such as `[TEST-SUITE]`, `[UNIT-*]` and `[AGENT-PUSH]` are log tags, not spec IDs.
 
-**Process and overview IDs.** `[RELEASE-GATES]`, `[RELEASE-READINESS]`, `[RELEASE-DRY-RUN]` and `[RELEASE-TYPES-VSCODE]` are enforced by the workflows that cite them (`release.yml`, `vsix-platforms.yml`), not by a test file. `[ARCH-OVERVIEW]` is descriptive. Every other spec ID is cited by at least one test (`/spec-check`).
+**Process and overview IDs.** `[RELEASE-GATES]`, `[RELEASE-READINESS]`, `[RELEASE-DRY-RUN]` and `[RELEASE-TYPES-VSCODE]` are enforced by the workflows that cite them (`release.yml`, `vsix-platforms.yml`), not by a test file. `[ARCH-OVERVIEW]` is descriptive, and `[COVERAGE-CLOUD-EXCLUDED]` is enforced by the coverage config. Every other spec ID is cited by at least one test (`/spec-check`).
 
 | Test suite | Location |
 |------------|----------|
