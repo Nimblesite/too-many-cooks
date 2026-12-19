@@ -83,3 +83,7 @@ A dead `stdout`/`stderr` pipe (e.g. the parent editor went away) is **unrecovera
 - in the `uncaughtException`/`unhandledRejection` handlers, **not** re-enter the logger for an `EPIPE` error (writing the "fatal" line to the same broken stream is what produced the multi-gigabyte log in issue #33).
 
 Defense in depth: even one un-guarded write to a dead pipe must not be able to start an unbounded `EPIPE → log.fatal → EPIPE` loop.
+
+### `[SERVER-CRASH-LOG]` — A stray throw or rejection is logged, not fatal to the server
+
+An `uncaughtException` or `unhandledRejection` that is not `EPIPE` is logged at `fatal` with its cause (`"error":"Error: …"`, plus the stack for exceptions) to the log file and stderr. The server keeps serving and still exits 0 on `SIGTERM`. Each fault is logged once.

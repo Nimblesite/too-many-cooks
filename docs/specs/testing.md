@@ -34,6 +34,7 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 | Process isolation `[SERVER-NO-KILL]` / `[SERVER-PORT-CONFLICT]` | `src/too-many-cooks/packages/too-many-cooks/test/server_no_cross_kill_test.ts` |
 | Bad TMC_PORT refused `[SERVER-PORT-VALID]` | `src/too-many-cooks/packages/too-many-cooks/test/server_port_env_test.ts` |
 | Single instance per folder `[SERVER-SINGLE-INSTANCE]` | `src/too-many-cooks/packages/too-many-cooks/test/server_single_instance_test.ts` |
+| Stray throws and rejections, EPIPE faults `[SERVER-CRASH-LOG]` `[SERVER-EPIPE]` | `src/too-many-cooks/packages/too-many-cooks/test/server_crash_handlers_test.ts` |
 | Dead stdio pipes `[SERVER-EPIPE]` | `src/too-many-cooks/packages/too-many-cooks/test/server_epipe_test.ts` |
 | Tree-view sort order `[VSIX-SORT]` | `src/too_many_cooks_vscode_extension/test/suite/agentsTreeSort.test.ts` |
 | Connection picker cloud prompts `[VSIX-CONNECTION-SWITCHER]` | `src/too_many_cooks_vscode_extension/test/suite/connectionPickerCloud.test.ts` |
