@@ -40,6 +40,7 @@ import { registerSendMessageCommand } from './ui/sendMessageCommand';
 import { registerSortCommands } from './ui/sortCommands';
 import { reportFailure } from './ui/commandFailure';
 import { resolveServerLaunch } from './services/serverResolver';
+import { runDetached } from './services/logging';
 import { shipwrightVscodeApi } from './services/shipwrightVscodeApi';
 
  
@@ -170,9 +171,7 @@ function createProviders(storeManager: StoreManager, sorts: TreeSorts): Provider
 }
 
 function startAutoConnect(pickerDeps: ConnectionPickerDeps, storeManager: StoreManager): void {
-  autoConnectOnActivation(pickerDeps, storeManager).catch((err: unknown): void => {
-    log(`Auto-connect failed: ${String(err)}`);
-  });
+  runDetached(autoConnectOnActivation(pickerDeps, storeManager), log, 'Auto-connect failed');
 }
 
 async function autoConnectOnActivation(
@@ -262,7 +261,7 @@ function registerRefreshCommand(storeManager: Readonly<StoreManager>): vscode.Di
 
 function registerDashboardCommand(storeManager: Readonly<StoreManager>): vscode.Disposable {
   return vscode.commands.registerCommand('tooManyCooks.showDashboard', (): void => {
-    DashboardPanel.createOrShow(storeManager);
+    DashboardPanel.createOrShow(storeManager, log);
   });
 }
 

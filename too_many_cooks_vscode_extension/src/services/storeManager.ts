@@ -8,10 +8,10 @@
 import type { AgentIdentity, AgentPlan, AppState, FileLock, Message } from '../state/types';
 import type { ConnectionMode, ConnectionTarget } from './connectionTypes';
 import { LOCAL_BASE_URL_PREFIX, buildAuthHeaders, buildBaseUrl, ensureStatusOk, fetchWithAuth, postJsonWithAuth } from './storeManagerHelpers';
+import { type LogFn, runDetached } from './logging';
 import { checkServerAvailable, isRecord, parseStreamableHttpResponse } from './httpClient';
 import { extractToolResultText, initMcpSession, mcpJsonRpcRequest } from './mcpProtocol';
 import type { AgentRegistration } from '../state/types.gen';
-import type { LogFn } from './logging';
 import type { StatusData } from './statusParser';
 import { Store } from '../state/store';
 import { parseAgentRegistration } from '../state/modelParsers';
@@ -145,9 +145,7 @@ export class StoreManager {
   private handleAdminEvent(): void {
     if (this.eventAbortController === null) { return; }
     this.log('[StoreManager] Admin event received → refreshing');
-    this.refreshStatus().catch((err: unknown): void => {
-      this.log(`[StoreManager] Refresh failed: ${String(err)}`);
-    });
+    runDetached(this.refreshStatus(), this.log, '[StoreManager] Refresh failed');
   }
 
   /** Decrypt status data if a decryptor is set (cloud mode). */

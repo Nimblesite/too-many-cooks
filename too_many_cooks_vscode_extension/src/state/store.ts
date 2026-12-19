@@ -4,6 +4,11 @@ import type { AppAction, AppState, FileLock, Message } from './types';
 import { initialState } from './types';
 
 /** Key extractors shared by the immutable list helpers below. */
+/** Actions the lock and data reducers receive. */
+type LockOrDataAction = Exclude<AppAction, { readonly type: 'AddAgent' | 'RemoveAgent' | 'ResetState' | 'SetAgents' | 'SetConnectionStatus' }>;
+/** Actions the message and plan reducer receives. */
+type DataAction = Exclude<LockOrDataAction, { readonly type: 'RemoveLock' | 'RenewLock' | 'SetLocks' | 'UpsertLock' }>;
+
 function agentNameKey(item: Readonly<{ agentName: string }>): string {
   return item.agentName;
 }
@@ -22,95 +27,58 @@ function upsertByKey<T>(items: readonly T[], keyOf: (item: Readonly<T>) => strin
   return [...withoutKey(items, keyOf, keyOf(value)), value];
 }
 
-// Reduce agent-related actions.
-function reduceAgentAction(state: Readonly<AppState>, action: Readonly<AppAction>): AppState {
+/** [VSIX-REMOVE-AGENT] Issue #43: mirror the DB cascade — drop the agent and
+ *  every lock, plan, AND message (sent OR received) that references it, so the
+ *  UI never shows rows orphaned against a deleted agent. */
+function removeAgent(state: Readonly<AppState>, agentName: string): AppState {
+  return {
+    ...state,
+    agents: withoutKey(state.agents, agentNameKey, agentName),
+    locks: withoutKey(state.locks, agentNameKey, agentName),
+    messages: state.messages.filter((message: Readonly<Message>): boolean => {
+      return message.fromAgent !== agentName && message.toAgent !== agentName;
+    }),
+    plans: withoutKey(state.plans, agentNameKey, agentName),
+  };
+}
+
+/** Move one lock's expiry. */
+function renewLock(locks: readonly FileLock[], filePath: string, expiresAt: number): FileLock[] {
+  return locks.map((lock: Readonly<FileLock>): FileLock => {
+    return lock.filePath === filePath ? { ...lock, expiresAt } : lock;
+  });
+}
+
+// Reducers: each `default` is the last action left after narrowing, so every
+// Every case is reachable and the action union stays exhaustive.
+function reduceData(state: Readonly<AppState>, action: Readonly<DataAction>): AppState {
   switch (action.type) {
-    case 'SetAgents':
-      return { ...state, agents: action.agents };
-    case 'AddAgent':
-      return { ...state, agents: [...state.agents, action.agent] };
-    case 'RemoveAgent':
-      // [VSIX-REMOVE-AGENT] Issue #43: mirror the DB cascade — drop the agent and
-      // Every lock, plan, AND message (sent OR received) that references it, so the
-      // UI never shows rows orphaned against a deleted agent.
-      return {
-        ...state,
-        agents: withoutKey(state.agents, agentNameKey, action.agentName),
-        locks: withoutKey(state.locks, agentNameKey, action.agentName),
-        messages: state.messages.filter((message: Readonly<Message>): boolean => {
-          return message.fromAgent !== action.agentName && message.toAgent !== action.agentName;
-        }),
-        plans: withoutKey(state.plans, agentNameKey, action.agentName),
-      };
-    default:
-      return state;
+    case 'SetMessages': return { ...state, messages: action.messages };
+    case 'AddMessage': return { ...state, messages: [...state.messages, action.message] };
+    case 'SetPlans': return { ...state, plans: action.plans };
+    default: return { ...state, plans: upsertByKey(state.plans, agentNameKey, action.plan) };
   }
 }
 
-// Reduce lock-related actions.
-function reduceLockAction(state: Readonly<AppState>, action: Readonly<AppAction>): AppState {
+function reduceLocksAndData(state: Readonly<AppState>, action: Readonly<LockOrDataAction>): AppState {
   switch (action.type) {
-    case 'SetLocks':
-      return { ...state, locks: action.locks };
-    case 'UpsertLock':
-      return { ...state, locks: upsertByKey(state.locks, filePathKey, action.lock) };
-    case 'RemoveLock':
-      return { ...state, locks: withoutKey(state.locks, filePathKey, action.filePath) };
-    case 'RenewLock':
-      return {
-        ...state,
-        locks: state.locks.map(
-          (lock: Readonly<FileLock>): FileLock => {
-            if (lock.filePath === action.filePath) {
-              return { ...lock, expiresAt: action.expiresAt };
-            }
-            return lock;
-          },
-        ),
-      };
-    default:
-      return state;
+    case 'SetLocks': return { ...state, locks: action.locks };
+    case 'UpsertLock': return { ...state, locks: upsertByKey(state.locks, filePathKey, action.lock) };
+    case 'RemoveLock': return { ...state, locks: withoutKey(state.locks, filePathKey, action.filePath) };
+    case 'RenewLock': return { ...state, locks: renewLock(state.locks, action.filePath, action.expiresAt) };
+    default: return reduceData(state, action);
   }
 }
 
-// Reduce message and plan actions.
-function reduceDataAction(state: Readonly<AppState>, action: Readonly<AppAction>): AppState {
-  switch (action.type) {
-    case 'SetMessages':
-      return { ...state, messages: action.messages };
-    case 'AddMessage':
-      return { ...state, messages: [...state.messages, action.message] };
-    case 'SetPlans':
-      return { ...state, plans: action.plans };
-    case 'UpsertPlan':
-      return { ...state, plans: upsertByKey(state.plans, agentNameKey, action.plan) };
-    default:
-      return state;
-  }
-}
-
-const AGENT_ACTIONS: ReadonlySet<string> = new Set(['AddAgent', 'RemoveAgent', 'SetAgents']);
-const LOCK_ACTIONS: ReadonlySet<string> = new Set(['RemoveLock', 'RenewLock', 'SetLocks', 'UpsertLock']);
-const DATA_ACTIONS: ReadonlySet<string> = new Set(['AddMessage', 'SetMessages', 'SetPlans', 'UpsertPlan']);
-
-// Main reducer for the application state.
 function appReducer(state: Readonly<AppState>, action: Readonly<AppAction>): AppState {
-  if (action.type === 'SetConnectionStatus') {
-    return { ...state, connectionStatus: action.status };
+  switch (action.type) {
+    case 'SetConnectionStatus': return { ...state, connectionStatus: action.status };
+    case 'ResetState': return initialState;
+    case 'SetAgents': return { ...state, agents: action.agents };
+    case 'AddAgent': return { ...state, agents: [...state.agents, action.agent] };
+    case 'RemoveAgent': return removeAgent(state, action.agentName);
+    default: return reduceLocksAndData(state, action);
   }
-  if (action.type === 'ResetState') {
-    return initialState;
-  }
-  if (AGENT_ACTIONS.has(action.type)) {
-    return reduceAgentAction(state, action);
-  }
-  if (LOCK_ACTIONS.has(action.type)) {
-    return reduceLockAction(state, action);
-  }
-  if (DATA_ACTIONS.has(action.type)) {
-    return reduceDataAction(state, action);
-  }
-  return state;
 }
 
 export class Store {

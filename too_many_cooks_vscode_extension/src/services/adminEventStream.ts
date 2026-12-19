@@ -1,8 +1,8 @@
 // Admin event stream client for real-time server-pushed notifications.
 // Automatically reconnects when the SSE connection drops.
 
+import { type LogFn, runDetached } from './logging';
 import { DATA_PREFIX } from './httpClient';
-import type { LogFn } from './logging';
 import { initMcpSession } from './mcpProtocol';
 
 const ADMIN_EVENTS_PATH: string = '/admin/events';
@@ -137,7 +137,5 @@ export async function startAdminEventStream(
   const { signal }: { readonly signal: AbortSignal } = abortController;
   const sessionId: string = await initMcpSession(config.baseUrl, ADMIN_EVENTS_PATH, CLIENT_NAME);
   config.log(`[AdminEventStream] Session started: ${sessionId}`);
-  reconnectLoop(sessionId, signal, config).catch((err: unknown): void => {
-    config.log(`[AdminEventStream] Reconnect loop crashed: ${String(err)}`);
-  });
+  runDetached(reconnectLoop(sessionId, signal, config), config.log, '[AdminEventStream] Reconnect loop crashed');
 }

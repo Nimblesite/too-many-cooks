@@ -29,18 +29,9 @@ export interface DialogService {
   ) => Thenable<string | undefined>;
 }
 
+/** DialogInputOptions is a readonly subset of InputBoxOptions: copy it as-is. */
 function toInputBoxOptions(options: Readonly<DialogInputOptions>): vscode.InputBoxOptions {
-  const inputOptions: vscode.InputBoxOptions = {};
-  if (typeof options.placeHolder !== 'undefined') {
-    inputOptions.placeHolder = options.placeHolder;
-  }
-  if (typeof options.prompt !== 'undefined') {
-    inputOptions.prompt = options.prompt;
-  }
-  if (typeof options.password !== 'undefined') {
-    inputOptions.password = options.password;
-  }
-  return inputOptions;
+  return { ...options };
 }
 
 function createDefaultDialogService(): DialogService {

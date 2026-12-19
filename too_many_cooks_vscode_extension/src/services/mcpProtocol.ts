@@ -67,9 +67,6 @@ async function mcpJsonRpcRequest(config: Readonly<McpRequestConfig>): Promise<Re
     config.sessionId,
   );
   const text: string = await response.text();
-  if (text.length === 0) {
-    throw new Error('Empty response');
-  }
   const json: Record<string, unknown> = parseStreamableHttpResponse(text);
   const jsonError: unknown = json.error;
   if (isRecord(jsonError)) {

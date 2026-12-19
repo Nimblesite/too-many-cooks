@@ -157,14 +157,6 @@ function countUnread(storeManager: Readonly<StoreManager>): number {
   ).length;
 }
 
-async function safeRefresh(storeManager: Readonly<StoreManager>): Promise<void> {
-  try {
-    await storeManager.refreshStatus();
-  } catch {
-    // Swallow refresh errors in test API
-  }
-}
-
 function createAsyncMethods(
   sm: Readonly<StoreManager>,
 ): Pick<TestAPI, 'callTool' | 'connect' | 'deleteAgent' | 'deleteAllAgents' | 'disconnect' | 'forceReleaseLock' | 'invalidateEventStream' | 'invalidateMcpSession' | 'refreshStatus' | 'sendMessage'> {
@@ -180,7 +172,7 @@ function createAsyncMethods(
     forceReleaseLock: async (fp: string): Promise<void> => { await sm.forceReleaseLock(fp); },
     invalidateEventStream: (): void => { sm.invalidateEventStream(); },
     invalidateMcpSession: (): void => { sm.invalidateMcpSession(); },
-    refreshStatus: async (): Promise<void> => { await safeRefresh(sm); },
+    refreshStatus: async (): Promise<void> => { await sm.refreshStatus(); },
     sendMessage: async (fromAgent: string, toAgent: string, content: string): Promise<void> => {
       await sm.sendMessage(fromAgent, toAgent, content);
     },
