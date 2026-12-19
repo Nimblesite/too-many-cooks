@@ -14,6 +14,8 @@ import { HTTP_NOT_FOUND, HTTP_OK, createLogCollector } from './testSupport';
 
 const OCCUPIED_PORT: number = 4097;
 const STATUS_PATH: string = '/admin/status';
+/** What a real TMC server answers on /admin/status. */
+const TMC_STATUS_BODY: string = '{"agents":[],"locks":[],"messages":[],"plans":[]}';
 const NEVER_SPAWNED: LocalLaunchSpec = { args: [], command: '/nonexistent/tmc-must-not-be-spawned' };
 const GENERIC_TIMEOUT_FRAGMENT: string = 'did not start within';
 const SPAWN_LOG_FRAGMENT: string = 'Spawning local server';
@@ -22,8 +24,9 @@ const OCCUPANT_NAME: RegExp = /node/iu;
 /** Occupy the port with a server that answers /admin/status like TMC (or not). */
 async function occupy(answersAsTmc: boolean): Promise<Server> {
   const server: Server = createServer((req: IncomingMessage, res: ServerResponse): void => {
-    res.statusCode = answersAsTmc && req.url === STATUS_PATH ? HTTP_OK : HTTP_NOT_FOUND;
-    res.end();
+    const isStatus: boolean = answersAsTmc && req.url === STATUS_PATH;
+    res.statusCode = isStatus ? HTTP_OK : HTTP_NOT_FOUND;
+    res.end(isStatus ? TMC_STATUS_BODY : '');
   });
   await new Promise<void>((resolve: () => void): void => { server.listen(OCCUPIED_PORT, resolve); });
   return server;
