@@ -3,8 +3,9 @@
 /// kill, wait for exit, and clean up the temp workspace.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import type { Server } from "node:http";
+import { join } from "node:path";
 
 import { SERVER_BINARY, SERVER_NODE_ARGS } from "../../src/config.js";
 import { parseJsonRecord } from "./json.js";
@@ -21,6 +22,15 @@ export const STILL_RUNNING = "still-running";
 
 /** How long a stopped server may take to exit before it is SIGKILLed. */
 const STOP_GRACE_MS = 5000;
+
+/** Where a server writes its log files, relative to its workspace. */
+export const SERVER_LOGS_REL = join(".too_many_cooks", "logs");
+
+/** Every log file the server in `workspace` wrote, concatenated. */
+export const readServerLogs = (workspace: string): string => {
+  const dir: string = join(workspace, SERVER_LOGS_REL);
+  return readdirSync(dir).map((name: string): string => readFileSync(join(dir, name), "utf-8")).join("");
+};
 
 export const sleep = async (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -121,6 +131,15 @@ export const waitForExit = async (
       resolve(code);
     });
   });
+
+/** How long a SIGTERMed server may take to shut down gracefully. */
+const SIGTERM_EXIT_TIMEOUT_MS = 20000;
+
+/** SIGTERM a server and resolve its exit code (STILL_RUNNING if it hangs). */
+export const sigtermExitCode = async (proc: ChildProcess): Promise<number | null | typeof STILL_RUNNING> => {
+  proc.kill("SIGTERM");
+  return waitForExit(proc, SIGTERM_EXIT_TIMEOUT_MS);
+};
 
 /** A spawned server (or just a process / just a workspace) to tear down. */
 export type Teardown = {

@@ -5,29 +5,26 @@
 
 import { after, describe, it } from "node:test";
 import assert from "node:assert";
-import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  type STILL_RUNNING,
   adminStatusCode,
   buildBaseUrl,
+  readServerLogs,
   type SpawnedServer,
   sleep,
+  sigtermExitCode,
   spawnServer,
   stopAndRemoveAll,
-  waitForExit,
   waitForServer,
 } from "./support/server_process.js";
 
 const PORT = 4099;
 const TMP_PREFIX = "/tmp/tmc-crash-";
-const LOGS_REL = join(".too_many_cooks", "logs");
 const INJECTOR = join(import.meta.dirname, "fixtures", "fault_injector.ts");
 const INJECT_SIGNAL = "SIGUSR2";
 const STATUS_OK = 200;
 const EXIT_OK = 0;
-const EXIT_TIMEOUT_MS = 20000;
 const WAIT_ATTEMPTS = 100;
 const WAIT_INTERVAL_MS = 100;
 const ROUNDS = 3;
@@ -36,23 +33,17 @@ const UNCAUGHT = { label: "Uncaught exception", cause: "injected-uncaught" };
 const REJECTION = { label: "Unhandled rejection", cause: "injected-rejection" };
 const EPIPE_CAUSE = "injected-epipe";
 
-/** Every log file the server wrote, concatenated. */
-const readLogs = (workspace: string): string => {
-  const dir: string = join(workspace, LOGS_REL);
-  return readdirSync(dir).map((name: string): string => readFileSync(join(dir, name), "utf-8")).join("");
-};
-
 /** Occurrences of `needle` in `text`. */
 const count = (text: string, needle: string): number => text.split(needle).length - 1;
 
 /** Poll the log until `needle` appears `times` times; returns the log. */
 const waitForLog = async (workspace: string, needle: string, times: number): Promise<string> => {
   for (let i = 0; i < WAIT_ATTEMPTS; i++) {
-    const logs: string = readLogs(workspace);
+    const logs: string = readServerLogs(workspace);
     if (count(logs, needle) >= times) { return logs; }
     await sleep(WAIT_INTERVAL_MS);
   }
-  return readLogs(workspace);
+  return readServerLogs(workspace);
 };
 
 describe("server logs stray throws and rejections, and keeps serving", () => {
@@ -67,7 +58,7 @@ describe("server logs stray throws and rejections, and keeps serving", () => {
     const server = spawnServer({ port: PORT, tmpPrefix: TMP_PREFIX, captureStderr: true, env });
     spawned.push(server);
     await waitForServer(buildBaseUrl(PORT), WAIT_ATTEMPTS, WAIT_INTERVAL_MS);
-    assert.strictEqual(count(readLogs(server.workspace), UNCAUGHT.label), 0, "no fatal before any fault");
+    assert.strictEqual(count(readServerLogs(server.workspace), UNCAUGHT.label), 0, "no fatal before any fault");
 
     for (let round = 1; round <= ROUNDS; round++) {
       server.proc.kill(INJECT_SIGNAL);
@@ -85,8 +76,6 @@ describe("server logs stray throws and rejections, and keeps serving", () => {
     assert.ok(stderr.includes(UNCAUGHT.cause) && stderr.includes(REJECTION.cause), "fatal lines reach stderr too");
     assert.ok(!stderr.includes(EPIPE_CAUSE), "EPIPE is not echoed to stderr");
 
-    server.proc.kill("SIGTERM");
-    const code: number | null | typeof STILL_RUNNING = await waitForExit(server.proc, EXIT_TIMEOUT_MS);
-    assert.strictEqual(code, EXIT_OK, "the faults do not stop a clean shutdown");
+    assert.strictEqual(await sigtermExitCode(server.proc), EXIT_OK, "the faults do not stop a clean shutdown");
   });
 });

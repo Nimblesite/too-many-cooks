@@ -11,11 +11,12 @@ import { rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  SERVER_LOGS_REL,
   STILL_RUNNING,
   adminStatusCode,
   buildBaseUrl,
+  sigtermExitCode,
   spawnServer,
-  waitForExit,
   waitForServer,
   type SpawnedServer,
   stopAndRemoveAll,
@@ -23,9 +24,7 @@ import {
 
 const PORT = 4093;
 const TMP_PREFIX = "/tmp/tmc-logdir-gone-";
-const LOGS_REL = join(".too_many_cooks", "logs");
 const EXIT_OK = 0;
-const EXIT_TIMEOUT_MS = 20000;
 const WAIT_ATTEMPTS = 100;
 const WAIT_INTERVAL_MS = 100;
 const SHUTDOWN_MARKER = "Server shutting down";
@@ -47,15 +46,14 @@ describe("server survives its log directory being removed", () => {
     const server = spawnServer({ port, tmpPrefix: TMP_PREFIX, captureStderr: true });
     spawned.push(server);
     await waitForServer(buildBaseUrl(port), WAIT_ATTEMPTS, WAIT_INTERVAL_MS);
-    const logsPath: string = join(server.workspace, LOGS_REL);
+    const logsPath: string = join(server.workspace, SERVER_LOGS_REL);
     rmSync(logsPath, { recursive: true, force: true });
     return { server, logsPath };
   };
 
   /** SIGTERM, then assert a clean exit 0 that still logged its shutdown and never crashed; returns stderr. */
   const expectCleanShutdown = async (server: SpawnedServer): Promise<string> => {
-    server.proc.kill("SIGTERM");
-    const code: number | null | typeof STILL_RUNNING = await waitForExit(server.proc, EXIT_TIMEOUT_MS);
+    const code: number | null | typeof STILL_RUNNING = await sigtermExitCode(server.proc);
     const stderr: string = server.stderr.join("");
     assert.notStrictEqual(code, STILL_RUNNING, "server must exit after SIGTERM");
     assert.ok(!stderr.includes(CRASH_MARKER), `log write must not crash the server; stderr:\n${stderr}`);
