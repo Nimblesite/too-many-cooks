@@ -20,7 +20,7 @@ Specs: [`[MSG-PRIVACY]`, `[MSG-VISIBILITY]`, `[MSG-TAGS]`](../specs/tools/messag
 - [x] DB: `sendMessage(..., { isPublic })`; broadcasts are forced public; `get unread_only:false` and the `status` total include public messages; unread stays recipient-only
 - [x] Tool: optional `public` flag on `message send`, described in the tool description
 - [x] Test: `message_visibility_test.ts`
-- [ ] Wire test (MCP): a third agent never sees a private message through MCP `get`, `status` or a notification
+- [x] Wire test (MCP): a third agent never sees a private message through MCP `get` or `status` (`message_visibility_wire_test.ts`); notifications: `message_filtering_test.ts`
 
 ### `[AGENT-TAGS]`
 - [ ] Schema: `agent_tags (agent_name FK → identity ON DELETE CASCADE, tag)`, primary key `(agent_name, tag)`
