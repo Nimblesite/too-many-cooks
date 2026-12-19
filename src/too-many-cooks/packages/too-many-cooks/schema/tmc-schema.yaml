@@ -101,6 +101,10 @@ tables:
         type: Boolean
         isNullable: false
         defaultValue: "false"
+      # [MSG-TAGS] Set on a tag message; to_agent then holds the broadcast sentinel.
+      - name: to_tag
+        type: Text
+        isNullable: true
     primaryKey:
       columns: [id]
     foreignKeys:

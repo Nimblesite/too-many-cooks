@@ -129,6 +129,7 @@ export const messageToJson: (message: Message) => Record<string, unknown> = (mes
   created_at: message.createdAt,
   ...(message.readAt === null ? {} : { read_at: message.readAt }),
   is_public: message.isPublic,
+  ...(message.toTag === null ? {} : { to_tag: message.toTag }),
 }};
 
 /** Deserialize Message from a JSON map. */
@@ -146,6 +147,7 @@ export const messageFromJson: (
   readAt: typeof json.read_at === "number" ? json.read_at : null,
   // SQLite rows carry 0/1; JSON carries a boolean.
   isPublic: json.is_public === true || json.is_public === SQLITE_TRUE,
+  toTag: typeof json.to_tag === "string" ? json.to_tag : null,
 }};
 
 /** Serialize AgentPlan to a JSON-compatible map. */

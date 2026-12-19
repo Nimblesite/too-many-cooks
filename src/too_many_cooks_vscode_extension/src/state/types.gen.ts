@@ -35,6 +35,7 @@ export interface Message {
   readonly createdAt: number;
   readonly readAt: number | null;
   readonly isPublic: boolean;
+  readonly toTag: string | null;
 }
 
 export interface AgentPlan {

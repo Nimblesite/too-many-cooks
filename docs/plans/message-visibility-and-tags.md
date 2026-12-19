@@ -30,11 +30,12 @@ Specs: [`[MSG-PRIVACY]`, `[MSG-VISIBILITY]`, `[MSG-TAGS]`](../specs/tools/messag
 - [x] DB `setAgentTags` (validation in core `tags.ts`) + tests: validation permutations, replace/clear, cascade on delete and prune (`agent_tags_test.ts`)
 
 ### `[MSG-TAGS]`
-- [ ] Schema: `messages.to_tag` (nullable). Tag messages keep the FK-valid broadcast sentinel in `to_agent`.
-- [ ] `send` with `to_agent: "#tag"`: `NOT_FOUND` when no agent holds the tag
-- [ ] Visibility and unread checks are membership-based at read time; read receipts go to `message_reads`
-- [ ] Notifications go to tag members only
-- [ ] Tests: a member and a non-member each read (unread and all); a late joiner sees earlier messages; the sender is excluded; public tag messages
+- [x] Schema: `messages.to_tag` (nullable). Tag messages keep the FK-valid broadcast sentinel in `to_agent`; `Message.toTag` in the model
+- [x] `send` (and `/admin/send-message`) with `to_agent: "#tag"`: `NOT_FOUND` when no agent holds the tag; `#` names reserved at register
+- [x] Visibility and unread checks are membership-based at read time; read receipts go to `message_reads`
+- [x] Notifications go to tag members only (`emitToAgents`), never the sender
+- [x] Tests: a member and a non-member each read (unread and all); a late joiner sees earlier messages; the sender is excluded; public tag messages (`message_tags_test.ts`, `message_tags_wire_test.ts`)
+- [ ] `status` recent headers carry `to_tag`
 
 ### `[VSIX-TAG-CHIPS]`
 - [ ] Parse `tags`, `is_public` and `to_tag`

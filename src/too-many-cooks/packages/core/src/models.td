@@ -35,6 +35,7 @@ type Message {
   createdAt: Int
   readAt:    Option<Int>
   isPublic:  Bool
+  toTag:     Option<String>
 }
 
 type AgentPlan {

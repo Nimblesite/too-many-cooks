@@ -1,4 +1,4 @@
-/// Message tool - inter-agent messaging. [TOOL-MESSAGE]
+/// Message tool - inter-agent messaging. [TOOL-MESSAGE] [MSG-TAGS]
 
 import { z } from "zod";
 
@@ -7,7 +7,8 @@ import type { NotificationEmitter } from "../notifications.js";
 import { EVENT_MESSAGE_SENT } from "../notifications.js";
 import type { TooManyCooksDb } from "../db-interface.js";
 import type { Result } from "../result.js";
-import type { DbError, Message } from "../types.js";
+import type { AgentIdentity, DbError, Message } from "../types.js";
+import { TAG_ADDRESS_PREFIX } from "../tags.js";
 import { messageToJson } from "../types.js";
 import type { CallToolResult, SessionGetter, ToolCallback } from "../mcp-types.js";
 import { DEFAULT_MAX_MESSAGE_LENGTH } from "../config.js";
@@ -30,7 +31,7 @@ import type { ActionContext } from "./tool_utils.js";
 /** Message tool input — the ONE source of the wire schema. [MCP-TOOL-LIMITS] */
 export const messageInputShape = (maxContentLength: number): z.ZodRawShape => ({
   action: z.enum(["send", "get", "mark_read"]).describe("get: your unread only"),
-  to_agent: z.string().optional().describe("send: agent name, or * for all"),
+  to_agent: z.string().optional().describe("send: agent, * all, #tag"),
   public: z
     .boolean()
     .optional()
@@ -129,18 +130,28 @@ const handleSend = async (
   const isPublic: boolean = args.public === true;
   const result: Result<string, DbError> = await db.sendMessage(agentName, agentKey, toAgent, content, { isPublic });
   if (!result.ok) {return makeErrorResult(result.error);}
-  emitter.emitToAgent(
+  emitter.emitToAgents(
     EVENT_MESSAGE_SENT,
-    {
-      message_id: result.value,
-      from_agent: agentName,
-      to_agent: toAgent,
-      content,
-    },
-    toAgent
+    { message_id: result.value, from_agent: agentName, to_agent: toAgent, content },
+    await recipientsOf(db, agentName, toAgent)
   );
   log.info(`Message sent from ${agentName} to ${toAgent}`);
   return jsonResult({ sent: true, message_id: result.value });
+};
+
+/// [MSG-TAGS] Who is notified: a tag message reaches the tag's members except
+/// the sender; anything else goes to its addressee (or '*').
+const recipientsOf = async (db: TooManyCooksDb, sender: string, toAgent: string): Promise<readonly string[]> => {
+  if (!toAgent.startsWith(TAG_ADDRESS_PREFIX)) {
+    return [toAgent];
+  }
+  const tag: string = toAgent.slice(TAG_ADDRESS_PREFIX.length).toLowerCase();
+  const agents: Result<readonly AgentIdentity[], DbError> = await db.listAgents();
+  return agents.ok
+    ? agents.value
+      .filter((agent: AgentIdentity): boolean => agent.agentName !== sender && agent.tags.includes(tag))
+      .map((agent: AgentIdentity): string => agent.agentName)
+    : [];
 };
 
 // ---------------------------------------------------------------------------

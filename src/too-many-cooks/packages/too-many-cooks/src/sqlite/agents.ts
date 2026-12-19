@@ -12,6 +12,7 @@ import {
   ERR_VALIDATION,
   type Logger,
   type Result,
+  TAG_ADDRESS_PREFIX,
   agentIdentityFromJson,
   error,
   success,
@@ -79,6 +80,10 @@ const register = (db: Database.Database, log: Logger, name: string): Result<Agen
   if (name === BROADCAST_RECIPIENT) {
     log.warn("Registration failed: reserved broadcast name");
     return error({ code: ERR_VALIDATION, message: "Name '*' is reserved for broadcasts" });
+  }
+  if (name.startsWith(TAG_ADDRESS_PREFIX)) {
+    log.warn("Registration failed: reserved tag prefix");
+    return error({ code: ERR_VALIDATION, message: `Names starting with '${TAG_ADDRESS_PREFIX}' are reserved for tags` });
   }
   return insertRegistration(db, log, name);
 };

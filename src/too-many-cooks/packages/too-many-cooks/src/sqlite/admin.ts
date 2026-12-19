@@ -17,7 +17,7 @@ import {
 
 import type { AdminMethodGroup, CloseMethodGroup } from "../db-method-groups.js";
 import { SQL_DEACTIVATE_ALL } from "./agents.js";
-import { insertMessage } from "./messages.js";
+import { type Address, insertMessage, resolveAddress } from "./messages.js";
 import {
   BROADCAST_RECIPIENT,
   asyncDbOp,
@@ -173,12 +173,15 @@ const adminSendMessage = (
   if (!valid.ok) {
     return valid;
   }
-  const timestamp: number = now();
-  const ensured: Result<void, DbError> = ensureParticipants(db, fromAgent, toAgent, timestamp);
-  if (!ensured.ok) {
-    return ensured;
+  const address: Result<Address, DbError> = resolveAddress(db, toAgent);
+  if (!address.ok) {
+    return address;
   }
-  return insertMessage(db, newMessageId(), fromAgent, toAgent, content, timestamp, false);
+  const timestamp: number = now();
+  const ensured: Result<void, DbError> = ensureParticipants(db, fromAgent, address.value.toAgent, timestamp);
+  return ensured.ok
+    ? insertMessage(db, { ...address.value, id: newMessageId(), fromAgent, content, createdAt: timestamp, isPublic: false })
+    : ensured;
 };
 
 /** Build admin operations and close. */

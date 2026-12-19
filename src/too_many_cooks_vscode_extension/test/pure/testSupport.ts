@@ -218,6 +218,7 @@ export function makeMessage(overrides: Partial<Message> = {}): Message {
     createdAt: 1000,
     readAt: null,
     isPublic: false,
+    toTag: null,
     ...overrides,
   };
 }

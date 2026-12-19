@@ -132,6 +132,7 @@ export function parseMessage(raw: Readonly<Record<string, unknown>>): Message {
     isPublic: boolField(raw, 'is_public'),
     readAt: nullableNumberField(raw, 'read_at'),
     toAgent: stringField(raw, 'to_agent'),
+    toTag: nullableStringField(raw, 'to_tag'),
   };
 }
 

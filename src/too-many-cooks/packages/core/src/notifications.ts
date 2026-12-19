@@ -191,6 +191,12 @@ export type NotificationEmitter = {
     payload: Record<string, unknown>,
     toAgent: string,
   ) => void;
+  /** [MSG-TAGS] Push to admin once and to each named agent (a tag's members). */
+  readonly emitToAgents: (
+    event: string,
+    payload: Record<string, unknown>,
+    toAgents: readonly string[],
+  ) => void;
 };
 
 export const createNotificationEmitter: (
@@ -213,14 +219,24 @@ export const createNotificationEmitter: (
     adminPush?.(event, payload);
   };
 
+  const emitToAgents: NotificationEmitter["emitToAgents"] = (
+    event: string,
+    payload: Record<string, unknown>,
+    toAgents: readonly string[],
+  ): void => {
+    adminPush?.(event, payload);
+    for (const toAgent of toAgents) {
+      agentPushToAgent?.(event, payload, toAgent);
+    }
+  };
+
   const emitToAgent: NotificationEmitter["emitToAgent"] = (
     event: string,
     payload: Record<string, unknown>,
     toAgent: string,
   ): void => {
-    adminPush?.(event, payload);
-    agentPushToAgent?.(event, payload, toAgent);
+    emitToAgents(event, payload, [toAgent]);
   };
 
-  return { emit, emitAdmin, emitToAgent };
+  return { emit, emitAdmin, emitToAgent, emitToAgents };
 };

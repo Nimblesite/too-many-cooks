@@ -11,8 +11,10 @@ import {
   type Result,
   type SendMessageOptions,
   type TooManyCooksDataConfig,
+  TAG_ADDRESS_PREFIX,
   error,
   messageFromJson,
+  normalizeTags,
   success,
 } from "too-many-cooks-core";
 
@@ -41,7 +43,13 @@ const INVALID_TO_AGENT: string = "Invalid to_agent in message";
 
 /** Insert a message row. */
 const SQL_INSERT_MESSAGE: string =
-  "INSERT INTO messages (id, from_agent, to_agent, content, created_at, is_public) VALUES (?, ?, ?, ?, ?, ?)";
+  "INSERT INTO messages (id, from_agent, to_agent, content, created_at, is_public, to_tag) VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+/** [MSG-TAGS] Does any agent hold the tag? */
+const SQL_TAG_HELD: string = "SELECT 1 AS held FROM agent_tags WHERE tag = ? LIMIT 1";
+
+/// [MSG-TAGS] The tags an agent holds, as a subquery. One param: agentName.
+const CALLER_TAGS: string = "(SELECT tag FROM agent_tags WHERE agent_name = ?)";
 
 /** Record a broadcast read receipt. */
 const SQL_INSERT_BROADCAST_READ: string =
@@ -53,18 +61,24 @@ const SQL_MARK_DIRECT_READ: string = "UPDATE messages SET read_at = ? WHERE id =
 /** Read a message's recipient. */
 const SQL_GET_RECIPIENT: string = "SELECT to_agent FROM messages WHERE id = ?";
 
-/// [MSG-AUTO-READ] A caller's unread inbox, direct + broadcast. A sender's own
-/// broadcast is never unread for it (#133). Params: [agentName, agentName, agentName].
-const SQL_UNREAD_FOR_AGENT: string = `SELECT m.* FROM messages m
-       WHERE (m.to_agent = ? AND m.read_at IS NULL)
-          OR (m.to_agent = '*' AND m.from_agent <> ?
-              AND NOT EXISTS (SELECT 1 FROM message_reads mr WHERE mr.message_id = m.id AND mr.agent_name = ?))
-       ORDER BY m.created_at DESC`;
+/// [MSG-AUTO-READ] [MSG-TAGS] A caller's UNREAD inbox: unread direct messages,
+/// plus broadcasts and tag messages for its tags that it has no receipt for. A
+/// sender's own broadcast or tag message is never unread for it (#133).
+/// Params: [agentName × 4].
+const UNREAD_FOR_AGENT_WHERE: string =
+  "(m.to_agent = ? AND m.read_at IS NULL) OR (m.to_agent = '*' AND m.from_agent <> ? " +
+  `AND (m.to_tag IS NULL OR m.to_tag IN ${CALLER_TAGS}) ` +
+  "AND NOT EXISTS (SELECT 1 FROM message_reads mr WHERE mr.message_id = m.id AND mr.agent_name = ?))";
 
-/// [MSG-AUTO-READ] [MSG-VISIBILITY] Every message a caller may read: its own
-/// inbox plus every public message (broadcasts are public).
+/** [MSG-AUTO-READ] The unread inbox, newest first. Params: [agentName × 4]. */
+const SQL_UNREAD_FOR_AGENT: string = `SELECT m.* FROM messages m WHERE ${UNREAD_FOR_AGENT_WHERE} ORDER BY m.created_at DESC`;
+
+/// [MSG-AUTO-READ] [MSG-VISIBILITY] [MSG-TAGS] Every message a caller may read:
+/// its own inbox, every public message (broadcasts are public) and tag
+/// messages for its tags. Params: [agentName × 2].
 const SQL_VISIBLE_FOR_AGENT: string =
-  "SELECT * FROM messages WHERE (to_agent = ? OR is_public = 1) ORDER BY created_at DESC";
+  `SELECT m.* FROM messages m WHERE (m.to_agent = ? OR m.is_public = 1 OR m.to_tag IN ${CALLER_TAGS}) ` +
+  "ORDER BY m.created_at DESC";
 
 /// [STATUS-BOUNDED] List every message, newest first.
 const SQL_LIST_ALL_MESSAGES: string = "SELECT * FROM messages ORDER BY created_at DESC";
@@ -72,31 +86,48 @@ const SQL_LIST_ALL_MESSAGES: string = "SELECT * FROM messages ORDER BY created_a
 /// [STATUS-BOUNDED] Issues #41/#42: columns for a message header — never `content`.
 const MESSAGE_HEADER_COLUMNS: string = "id, from_agent, to_agent, created_at, read_at";
 
-/// [STATUS-BOUNDED] [MSG-VISIBILITY] Predicate: every message visible to a named
-/// caller (own inbox, own sent, and public messages). Params: [agentName, agentName].
-const VISIBLE_TO_AGENT_WHERE: string = "to_agent = ? OR from_agent = ? OR is_public = 1";
+/// [STATUS-BOUNDED] [MSG-VISIBILITY] [MSG-TAGS] Predicate: every message visible
+/// to a named caller (own inbox, own sent, public, and tag messages for its
+/// tags). Params: [agentName × 3].
+const VISIBLE_TO_AGENT_WHERE: string = `m.to_agent = ? OR m.from_agent = ? OR m.is_public = 1 OR m.to_tag IN ${CALLER_TAGS}`;
 
-/// [STATUS-BOUNDED] Predicate: a named caller's UNREAD inbox — mirrors the
-/// getMessages unreadOnly query. Params: [agentName, '*', agentName, agentName].
-const UNREAD_FOR_AGENT_WHERE: string =
-  "(to_agent = ? AND read_at IS NULL) OR (to_agent = ? AND from_agent <> ? AND NOT EXISTS " +
-  "(SELECT 1 FROM message_reads mr WHERE mr.message_id = messages.id AND mr.agent_name = ?))";
+/** Number of agentName params each predicate takes. */
+const UNREAD_PARAM_COUNT: number = 4;
+const VISIBLE_PARAM_COUNT: number = 3;
+const VISIBLE_GET_PARAM_COUNT: number = 2;
+
+/** `count` copies of the caller's name, for the predicates above. */
+const nameParams = (agentName: string, count: number): string[] => Array.from({ length: count }, (): string => agentName);
+
+/** [MSG-TAGS] Where a message goes: an agent, or the broadcast row tagged `toTag`. */
+export type Address = { readonly toAgent: string; readonly toTag: string | null };
+
+/** [MSG-TAGS] Resolve `#tag` to its tag (NOT_FOUND when nobody holds it); anything else addresses that agent. */
+export const resolveAddress = (db: Database.Database, toAgent: string): Result<Address, DbError> => {
+  if (!toAgent.startsWith(TAG_ADDRESS_PREFIX)) {
+    return success({ toAgent, toTag: null });
+  }
+  const tags: Result<readonly string[], DbError> = normalizeTags([toAgent.slice(TAG_ADDRESS_PREFIX.length)]);
+  if (!tags.ok) {
+    return tags;
+  }
+  const tag: string = tags.value[0] ?? "";
+  return toRow(db.prepare(SQL_TAG_HELD).get(tag)) === undefined
+    ? error({ code: ERR_NOT_FOUND, message: `No agent holds tag ${TAG_ADDRESS_PREFIX}${tag}` })
+    : success({ toAgent: BROADCAST_RECIPIENT, toTag: tag });
+};
+
+/** A message row to insert. */
+export type NewMessage = Omit<Message, "readAt">;
 
 /** Insert a message row and return its id. Shared by sendMessage/adminSendMessage. */
-export const insertMessage = (
-  db: Database.Database,
-  msgId: string,
-  fromAgent: string,
-  toAgent: string,
-  content: string,
-  timestamp: number,
-  isPublic: boolean
-): Result<string, DbError> => {
-  // [MSG-VISIBILITY] A broadcast is public whatever the caller asked.
-  const visible: number = isPublic || toAgent === BROADCAST_RECIPIENT ? 1 : 0;
+export const insertMessage = (db: Database.Database, row: NewMessage): Result<string, DbError> => {
+  // [MSG-VISIBILITY] A broadcast is public whatever the caller asked; a tag message is not a broadcast.
+  const isBroadcast: boolean = row.toAgent === BROADCAST_RECIPIENT && row.toTag === null;
+  const visible: number = row.isPublic || isBroadcast ? 1 : 0;
   return attempt((): Result<string, DbError> => {
-    db.prepare(SQL_INSERT_MESSAGE).run(msgId, fromAgent, toAgent, content, timestamp, visible);
-    return success(msgId);
+    db.prepare(SQL_INSERT_MESSAGE).run(row.id, row.fromAgent, row.toAgent, row.content, row.createdAt, visible, row.toTag);
+    return success(row.id);
   });
 };
 
@@ -131,7 +162,10 @@ const composeMessage = (
   if (!valid.ok) {
     return valid;
   }
-  return insertMessage(db, newMessageId(), fromAgent, draft.toAgent, draft.content, now(), draft.isPublic);
+  const address: Result<Address, DbError> = resolveAddress(db, draft.toAgent);
+  return address.ok
+    ? insertMessage(db, { ...address.value, id: newMessageId(), fromAgent, content: draft.content, createdAt: now(), isPublic: draft.isPublic })
+    : address;
 };
 
 /** [MSG-AUTO-READ] Run one read-marking statement for a message. */
@@ -200,7 +234,7 @@ const fetchMessages = (
   unreadOnly: boolean
 ): Result<readonly Message[], DbError> => {
   const sql: string = unreadOnly ? SQL_UNREAD_FOR_AGENT : SQL_VISIBLE_FOR_AGENT;
-  const params: string[] = unreadOnly ? [agentName, agentName, agentName] : [agentName];
+  const params: string[] = nameParams(agentName, unreadOnly ? UNREAD_PARAM_COUNT : VISIBLE_GET_PARAM_COUNT);
   const messageList: Message[] = toRows(db.prepare(sql).all(...params)).map(messageFromJson);
   autoMarkRead(db, log, agentName, messageList);
   return success(messageList);
@@ -269,30 +303,27 @@ const countRows = (db: Database.Database, sql: string, params: ReadonlyArray<num
 /// [STATUS-BOUNDED] Overview for a named caller: total visible, unread inbox
 /// count, and a bounded slice of recent unread inbox headers.
 const agentMessageOverview = (db: Database.Database, agentName: string, limit: number): MessageOverview => {
-  const total: number = countRows(db, `SELECT COUNT(*) AS c FROM messages WHERE ${VISIBLE_TO_AGENT_WHERE}`, [
-    agentName,
-    agentName,
-  ]);
-  const unread: number = countRows(db, `SELECT COUNT(*) AS c FROM messages WHERE ${UNREAD_FOR_AGENT_WHERE}`, [
-    agentName,
-    BROADCAST_RECIPIENT,
-    agentName,
-    agentName,
-  ]);
-  const sql: string =
-    `SELECT ${MESSAGE_HEADER_COLUMNS} FROM messages WHERE ${UNREAD_FOR_AGENT_WHERE}` +
-    " ORDER BY created_at DESC LIMIT ?";
-  const rows: ReadonlyArray<Record<string, unknown>> = toRows(
-    db.prepare(sql).all(agentName, BROADCAST_RECIPIENT, agentName, agentName, limit)
+  const total: number = countRows(
+    db,
+    `SELECT COUNT(*) AS c FROM messages m WHERE ${VISIBLE_TO_AGENT_WHERE}`,
+    nameParams(agentName, VISIBLE_PARAM_COUNT)
   );
+  const unreadParams: string[] = nameParams(agentName, UNREAD_PARAM_COUNT);
+  const unread: number = countRows(db, `SELECT COUNT(*) AS c FROM messages m WHERE ${UNREAD_FOR_AGENT_WHERE}`, unreadParams);
+  const sql: string =
+    `SELECT ${MESSAGE_HEADER_COLUMNS} FROM messages m WHERE ${UNREAD_FOR_AGENT_WHERE}` +
+    " ORDER BY m.created_at DESC LIMIT ?";
+  const rows: ReadonlyArray<Record<string, unknown>> = toRows(db.prepare(sql).all(...unreadParams, limit));
   return { total, unread, recent: rows.map(messageHeaderFromJson) };
 };
 
-/// [STATUS-BOUNDED] Overview for an unresolved caller: broadcasts only. Reads
-/// cannot be tracked without an identity, so every broadcast counts as unread.
+/// [STATUS-BOUNDED] [MSG-TAGS] Overview for an unresolved caller: true
+/// broadcasts only (never tag messages). Reads cannot be tracked without an
+/// identity, so every broadcast counts as unread.
+const BROADCASTS_WHERE: string = "to_agent = ? AND to_tag IS NULL";
 const broadcastMessageOverview = (db: Database.Database, limit: number): MessageOverview => {
-  const total: number = countRows(db, "SELECT COUNT(*) AS c FROM messages WHERE to_agent = ?", [BROADCAST_RECIPIENT]);
-  const sql: string = `SELECT ${MESSAGE_HEADER_COLUMNS} FROM messages WHERE to_agent = ? ORDER BY created_at DESC LIMIT ?`;
+  const total: number = countRows(db, `SELECT COUNT(*) AS c FROM messages WHERE ${BROADCASTS_WHERE}`, [BROADCAST_RECIPIENT]);
+  const sql: string = `SELECT ${MESSAGE_HEADER_COLUMNS} FROM messages WHERE ${BROADCASTS_WHERE} ORDER BY created_at DESC LIMIT ?`;
   const rows: ReadonlyArray<Record<string, unknown>> = toRows(db.prepare(sql).all(BROADCAST_RECIPIENT, limit));
   return { total, unread: total, recent: rows.map(messageHeaderFromJson) };
 };
