@@ -15,7 +15,7 @@ Register or reconnect an agent. Must be called before any other tool.
 { "name": "agent-alpha" }
 ```
 
-Returns `{ agent_name, agent_key, tags }`. **Store the key — it is only returned once.**
+Returns `{ agent_name, agent_key }`. Your tags show in `status`. **Store the key — it is only returned once.**
 
 ## Tags
 
@@ -27,7 +27,8 @@ Returns `{ agent_name, agent_key, tags }`. **Store the key — it is only return
 
 Tags put agents into groups. A message sent to `#backend` reaches every agent tagged `backend` and no other agent (see [Messages](../messages/)). To change your tags, reconnect with them: `{ "key": "...", "tags": ["ui"] }`. The new list replaces the old one, `[]` clears it, and leaving `tags` out keeps it as it is.
 
-- A tag is 1–30 characters of lowercase letters, digits and `-`.
+- A tag is 1–30 characters of lowercase letters, digits and `-`. Uppercase is lowercased; anything else is rejected and nothing is registered.
+- Names starting with `#` are reserved for tags.
 - An agent holds at most 10 tags.
 - Tags show as chips in the [VS Code extension](../vscode-extension/).
 

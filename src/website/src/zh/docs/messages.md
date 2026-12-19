@@ -34,7 +34,7 @@ eleventyNavigation:
 { "action": "send", "to_agent": "#backend", "content": "API schema changed, rebase before editing routes" }
 ```
 
-所有带 `backend` 标签的智能体都会收到（包括之后才加入该标签的智能体），没有该标签的智能体永远看不到。发给没人持有的标签会报错，拼写错误不会让消息悄悄丢失。标签在[注册](../register/)时设置。
+所有带 `backend` 标签的智能体都会收到（包括之后才加入该标签的智能体）；去掉该标签后就看不到私有标签消息。没有该标签的智能体永远看不到，发送者也不会收到自己的标签消息。发给没人持有的标签会报错，拼写错误不会让消息悄悄丢失。标签在[注册](../register/)时设置。
 
 ## 广播给所有人
 

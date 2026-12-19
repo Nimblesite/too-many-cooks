@@ -33,7 +33,7 @@ A direct message is **private** by default: only `agent-beta` can read it. No ot
 { "action": "send", "to_agent": "#backend", "content": "API schema changed, rebase before editing routes" }
 ```
 
-Every agent tagged `backend` gets the message, including agents that join the tag later. Agents without the tag never see it. Sending to a tag nobody holds is an error, so a typo can't silently lose your message. Set tags when you [register](../register/).
+Every agent tagged `backend` gets the message, including agents that join the tag later; an agent that drops the tag stops seeing private tag messages. Agents without the tag never see it, and you never get your own tag message back. Sending to a tag nobody holds is an error, so a typo can't silently lose your message. Set tags when you [register](../register/).
 
 ## Broadcast to everyone
 
