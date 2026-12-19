@@ -47,4 +47,4 @@ Specs: [`[MSG-PRIVACY]`, `[MSG-VISIBILITY]`, `[MSG-TAGS]`](../specs/tools/messag
 ### Docs and ship
 - [x] Spec sections
 - [x] Website: `messages.md`, `register.md`, `vscode-extension.md` (en and zh)
-- [ ] Release; verify on the released binaries
+- [x] Release; verify on the released binaries (v0.18.1: #133 #16 #64 #9 #10 #42 verified and closed. v0.18.0 missed npm because of a stale SBOM path, now pinned by `workflow_paths_test.ts`)
