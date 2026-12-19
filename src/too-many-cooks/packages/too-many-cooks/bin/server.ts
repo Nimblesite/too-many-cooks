@@ -303,7 +303,6 @@ const createSessionTransport: (onOpen: (sessionId: string) => void) => Streamabl
     onsessioninitialized: onOpen,
   });
 
-/** Wire up transport close handler for agent sessions. */
 /// [CONN-LIFECYCLE] [CONN-ACTIVE] When an agent's last bound session closes, tell the VSIX and the
 /// agents it went offline, once ([ADMIN-PRUNE-CONNECTED]: it is now prunable).
 const announceIfLastSession = (ctx: McpSessionContext, agentName: string | undefined): void => {
@@ -313,6 +312,7 @@ const announceIfLastSession = (ctx: McpSessionContext, agentName: string | undef
   ctx.agentHub.pushEvent(EVENT_AGENT_DEACTIVATED, payload);
 };
 
+/** Wire up transport close handler for agent sessions. */
 const wireAgentTransportClose: (
   transport: StreamableHTTPServerTransport,
   ctx: McpSessionContext,
