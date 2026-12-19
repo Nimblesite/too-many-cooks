@@ -59,7 +59,8 @@ function tagChip(tag: string): Record<string, unknown> {
   return { hue: tagHue(tag), name: tag };
 }
 
-function buildWebviewData(state: Readonly<AppState>): Record<string, unknown> {
+/** The data the dashboard webview renders (exported so E2E can assert exactly what it gets). */
+export function buildWebviewData(state: Readonly<AppState>): Record<string, unknown> {
   return {
     agents: selectAgents(state).map(
       (agent: Readonly<AgentIdentity>): Record<string, unknown> => {

@@ -7,11 +7,16 @@
 
 import * as vscode from 'vscode';
 
+import { buildWebviewData } from '../../src/ui/webview/dashboardPanel';
+import { isRecord } from '../../src/state/models-json.gen';
+import { tagHue } from '../../src/ui/tags';
 import {
   acquireLockAndWait,
   assertEqual,
   assertOk,
+  callToolString,
   ensureServerReady,
+  extractKeyFromResult,
   getTestAPI,
   registerAgent,
   safeDisconnect,
@@ -25,6 +30,21 @@ const CMD_SHOW_DASHBOARD = 'tooManyCooks.showDashboard';
 const CMD_CLOSE_ALL = 'workbench.action.closeAllEditors';
 const ONE = 1;
 const TWO = 2;
+const HUE_RANGE = 360;
+const TAG_UI = 'ui';
+const TAG_DB = 'db';
+const TAGGED_CONTENT = 'dashboard tag message';
+
+/** The records under `key` in the dashboard's webview data. */
+function records(data: Readonly<Record<string, unknown>>, key: string): Record<string, unknown>[] {
+  const value: unknown = data[key];
+  return Array.isArray(value) ? value.filter((entry: unknown): entry is Record<string, unknown> => { return isRecord(entry); }) : [];
+}
+
+/** A chip as `name:hue`, so a whole chip list compares as one string. */
+function chipText(chip: unknown): string {
+  return isRecord(chip) ? `${String(chip.name)}:${String(chip.hue)}` : 'not-a-chip';
+}
 
 suite('Dashboard Panel', () => {
   suiteSetup(async () => {
@@ -70,5 +90,38 @@ suite('Dashboard Panel', () => {
 
     assertOk(api.getAgentCount() >= TWO, 'agents survive panel recreate');
     assertOk(api.getLockCount() >= TWO, 'locks survive panel recreate');
+  });
+
+  test('[VSIX-TAG-CHIPS] the dashboard gets tag chips with one stable hue per tag', async () => {
+    const api = getTestAPI();
+    const name: string = uniqueName('dash-tags');
+    const key: string = extractKeyFromResult(await callToolString(api, 'register', { name, tags: [TAG_UI, TAG_DB] }));
+    await sendMessageToolCall(api, name, key, `#${TAG_UI}`, TAGGED_CONTENT);
+    await waitForCondition(
+      () => api.getAgents().some((agent) => agent.agentName === name && agent.tags.length === TWO),
+      'tagged agent in the store',
+    );
+    await waitForCondition(() => api.getMessages().some((msg) => msg.content === TAGGED_CONTENT), 'tag message in the store');
+    await vscode.commands.executeCommand(CMD_SHOW_DASHBOARD);
+
+    const data: Record<string, unknown> = buildWebviewData(api.getStoreManager().state);
+    const agent = records(data, 'agents').find((entry) => entry.agentName === name);
+    const agentTags: unknown = agent?.tags;
+    const chips: string[] = Array.isArray(agentTags) ? agentTags.map(chipText) : [];
+    // Tags are stored sorted, so db leads.
+    assertEqual(chips.join(' '), `${TAG_DB}:${String(tagHue(TAG_DB))} ${TAG_UI}:${String(tagHue(TAG_UI))}`, 'agent chips');
+    for (const tag of [TAG_DB, TAG_UI, 'a-much-longer-tag-name']) {
+      const hue: number = tagHue(tag);
+      assertOk(Number.isInteger(hue) && hue >= 0 && hue < HUE_RANGE, `${tag} hue ${String(hue)} in [0, 360)`);
+      assertEqual(tagHue(tag), hue, `${tag} hue is stable`);
+    }
+    assertOk(tagHue(TAG_DB) !== tagHue(TAG_UI), 'different tags get different hues');
+
+    const message = records(data, 'messages').find((entry) => entry.content === TAGGED_CONTENT);
+    assertEqual(chipText(message?.toTag), `${TAG_UI}:${String(tagHue(TAG_UI))}`, 'message chip matches the agent chip');
+    assertEqual(message?.target, `#${TAG_UI}`, 'message target is the tag');
+    const untagged = records(data, 'messages').find((entry) => entry.toTag === null);
+    assertOk(untagged === undefined || untagged.target !== `#${TAG_UI}`, 'an untagged message has no tag target');
+    await vscode.commands.executeCommand(CMD_CLOSE_ALL);
   });
 });
