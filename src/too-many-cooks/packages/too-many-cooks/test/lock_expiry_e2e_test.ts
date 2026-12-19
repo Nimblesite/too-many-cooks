@@ -3,7 +3,7 @@
 /// real spawned-server timer expiry pushing lock_expired to both the
 /// admin stream and connected agents with ZERO client action.
 
-import { after, before, beforeEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert";
 import path from "node:path";
 import Database from "better-sqlite3";
@@ -16,18 +16,14 @@ import {
   createDataConfig,
   createLockHandler,
 } from "too-many-cooks-core";
-import {
-  type SpawnedServer,
-  ADMIN_STATUS_PATH,
-  buildBaseUrl,
-  resetServerViaAdmin,
-  spawnServer,
-  stopAndRemove,
-  waitForServer,
-} from "./support/server_process.js";
-import { type ClientInfo, type McpHttpClient, clientFactory } from "./support/mcp_http.js";
+import { ADMIN_STATUS_PATH } from "./support/server_process.js";
+import type { ClientInfo, McpHttpClient } from "./support/mcp_http.js";
 import { type SseEventCollector, extractEventType } from "./support/sse.js";
-import { connectAdminEventsStream, connectAgentEventsStream } from "./support/streaming.js";
+import {
+  bindWireSuite,
+  connectAdminEventsStream,
+  connectAgentEventsStream,
+} from "./support/streaming.js";
 import { bindAgentDb } from "./support/db_fixture.js";
 import { createTestLogger, parseToolJson } from "./support/handlers.js";
 import {
@@ -39,14 +35,12 @@ import {
 import {
   getRecordArrayField,
   getRecordField,
-  getStringField,
   parseJsonRecord,
 } from "./support/json.js";
 
 const TEST_DB_PATH: string = ".test_lock_expiry.db";
 const HANDLER_DB_PATH: string = ".test_lock_expiry_handler.db";
 const TEST_PORT: number = 4068;
-const BASE_URL: string = buildBaseUrl(TEST_PORT);
 const TMP_PREFIX: string = "/tmp/tmc-lock-expiry-e2e-";
 const CLIENT_INFO: ClientInfo = { name: "lock-expiry-e2e", version: "1.0.0" };
 const ADMIN_INFO: ClientInfo = { name: "lock-expiry-admin", version: "1.0.0" };
@@ -90,6 +84,9 @@ const createSpyEmitter = (captured: CapturedEvent[]): NotificationEmitter => ({
     captured.push({ event, payload });
   },
   emitToAgent: (event: string, payload: Record<string, unknown>): void => {
+    captured.push({ event, payload });
+  },
+  emitToAgents: (event: string, payload: Record<string, unknown>): void => {
     captured.push({ event, payload });
   },
 });
@@ -224,40 +221,20 @@ describe("[LOCK-EXPIRE] lock tool read sweep emits lock_expired (#16)", () => {
 });
 
 describe("[LOCK-EXPIRE] E2E automatic server expiry and push (#16)", () => {
-  let spawned: SpawnedServer | undefined;
-  const newClient = clientFactory(BASE_URL, CLIENT_INFO);
-
-  before(async () => {
-    spawned = spawnServer({ port: TEST_PORT, tmpPrefix: TMP_PREFIX });
-    await waitForServer(BASE_URL);
-  });
-
-  after(async () => {
-    if (spawned !== undefined) {
-      await stopAndRemove({ proc: spawned.proc, workspace: spawned.workspace });
-    }
-  });
-
-  beforeEach(async () => {
-    await resetServerViaAdmin(BASE_URL);
-  });
+  const wire = bindWireSuite({ port: TEST_PORT, tmpPrefix: TMP_PREFIX, clientInfo: CLIENT_INFO });
 
   const registerAndConnect = async (
     name: string,
   ): Promise<{ readonly client: McpHttpClient; readonly key: string; readonly stream: SseEventCollector }> => {
-    const client: McpHttpClient = newClient();
-    await client.initSession();
-    const reg: Record<string, unknown> = parseJsonRecord(await client.callTool("register", { name }));
-    const key: string = getStringField(reg, "agent_key");
-    const stream: SseEventCollector = await connectAgentEventsStream(BASE_URL, client.getSessionId());
-    return { client, key, stream };
+    const session = await wire.openSession(name);
+    const stream: SseEventCollector = await connectAgentEventsStream(wire.baseUrl, session.client.getSessionId());
+    return { client: session.client, key: session.key, stream };
   };
 
   it("expires a lock on the server timer with zero client action and pushes lock_expired to admin + agents", async () => {
-    const server: SpawnedServer = assertNonNullish(spawned, "spawned server");
     const holder = await registerAndConnect(HOLDER_NAME);
     const peer = await registerAndConnect(PEER_NAME);
-    const adminStream: SseEventCollector = await connectAdminEventsStream(BASE_URL, ADMIN_INFO);
+    const adminStream: SseEventCollector = await connectAdminEventsStream(wire.baseUrl, ADMIN_INFO);
 
     try {
       const acqExp = parseJsonRecord(await holder.client.callTool("lock", { action: "acquire", file_path: E2E_EXPIRED_FILE }));
@@ -270,7 +247,7 @@ describe("[LOCK-EXPIRE] E2E automatic server expiry and push (#16)", () => {
       await peer.stream.waitForEvents(INITIAL_EVENTS_COUNT, SWEEP_EVENT_TIMEOUT_MS);
 
       // Age the lock directly in the server's DB with NO client tool call or status request.
-      ageLockInDb(server.workspace, E2E_EXPIRED_FILE);
+      ageLockInDb(wire.workspace(), E2E_EXPIRED_FILE);
 
       const [adminPayload, holderPayload, peerPayload] = await Promise.all([
         waitForExpiredEvent(adminStream, "admin stream"),
@@ -283,7 +260,7 @@ describe("[LOCK-EXPIRE] E2E automatic server expiry and push (#16)", () => {
         assert.strictEqual(payload.agent_name, HOLDER_NAME, "lock_expired names former holder");
       }
 
-      const statusRes: Response = await fetch(`${BASE_URL}${ADMIN_STATUS_PATH}`);
+      const statusRes: Response = await fetch(`${wire.baseUrl}${ADMIN_STATUS_PATH}`);
       assert.strictEqual(statusRes.ok, true, "/admin/status must respond ok");
       const statusJson: Record<string, unknown> = parseJsonRecord(await statusRes.text());
       const remainingLocks = getRecordArrayField(statusJson, "locks");

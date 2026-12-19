@@ -8,7 +8,7 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert";
 
 import { postAdmin, resetServerViaAdmin } from "./support/server_process.js";
-import type { McpHttpClient } from "./support/mcp_http.js";
+import { type McpHttpClient, registerConcurrentSessions } from "./support/mcp_http.js";
 import { type SseEventCollector, extractEventType, parseJsonRecord } from "./support/sse.js";
 import { getStringField, isRecord } from "./support/json.js";
 import { firstStreamEvent, firstStreamEventJson, streamingSuite } from "./support/streaming.js";
@@ -236,12 +236,15 @@ describe("Streaming E2E - Events Over Streamable HTTP", () => {
     const stream = await connectAdminStream();
 
     // Register 5 agents concurrently (one session per agent per [SESSION-IDENTITY-BIND])
-    const regPromises = Array.from({ length: CONCURRENT_AGENT_COUNT }, async (_, i) => {
-      const peer = newMcpClient();
-      await peer.initSession();
-      return await peer.callTool("register", { name: `concurrent-${String(i)}` });
-    });
-    await Promise.all(regPromises);
+    await registerConcurrentSessions(
+      CONCURRENT_AGENT_COUNT,
+      async () => {
+        const peer = newMcpClient();
+        await peer.initSession();
+        return peer;
+      },
+      (i) => `concurrent-${String(i)}`,
+    );
 
     // MUST receive events for all 5 registrations
     const events = await waitForEvents(stream, CONCURRENT_AGENT_COUNT);

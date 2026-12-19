@@ -5,18 +5,11 @@
 /// 2. The byte size of `status` and `message get` stays flat as workspace history grows.
 /// 3. Tool responses drop null and empty fields (reason:null, error:null, lock:null, read_at:null, tags:[]).
 
-import { after, before, beforeEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert";
 
-import {
-  type SpawnedServer,
-  buildBaseUrl,
-  resetServerViaAdmin,
-  spawnServer,
-  stopAndRemove,
-  waitForServer,
-} from "./support/server_process.js";
-import { type ClientInfo, type McpHttpClient, clientFactory } from "./support/mcp_http.js";
+import type { ClientInfo } from "./support/mcp_http.js";
+import { type BoundAgentSession, bindWireSuite } from "./support/streaming.js";
 import {
   getNumberField,
   getRecordArrayField,
@@ -26,7 +19,6 @@ import {
 import { firstContentText } from "./support/integration_server.js";
 
 const TEST_PORT: number = 4070;
-const BASE_URL: string = buildBaseUrl(TEST_PORT);
 const TMP_PREFIX: string = "/tmp/tmc-minimal-output-wire-";
 const CLIENT_INFO: ClientInfo = { name: "minimal-output-wire", version: "1.0.0" };
 
@@ -41,42 +33,14 @@ const EXTRA_MSG_COUNT: number = 50;
 const STATUS_GROWTH_LIMIT_BYTES: number = 200;
 const MESSAGE_GET_MAX_BYTES: number = 200;
 
-type AgentSession = {
-  readonly name: string;
-  readonly client: McpHttpClient;
-};
-
 describe("[STATUS-SCOPED] minimal tool output wire E2E (#42)", () => {
-  let spawned: SpawnedServer | undefined;
-  const newClient = clientFactory(BASE_URL, CLIENT_INFO);
-
-  before(async () => {
-    spawned = spawnServer({ port: TEST_PORT, tmpPrefix: TMP_PREFIX });
-    await waitForServer(BASE_URL);
-  });
-
-  after(async () => {
-    if (spawned !== undefined) {
-      await stopAndRemove({ proc: spawned.proc, workspace: spawned.workspace });
-    }
-  });
-
-  beforeEach(async () => {
-    await resetServerViaAdmin(BASE_URL);
-  });
-
-  const openSession = async (name: string): Promise<AgentSession> => {
-    const client: McpHttpClient = newClient();
-    await client.initSession();
-    await client.callTool("register", { name });
-    return { name, client };
-  };
+  const wire = bindWireSuite({ port: TEST_PORT, tmpPrefix: TMP_PREFIX, clientInfo: CLIENT_INFO });
 
   it("status scopes locks and plan to caller while counting others; lock list and plan list remain full", async () => {
-    const viewer = await openSession(VIEWER_NAME);
-    const peers: AgentSession[] = [];
+    const viewer = await wire.openSession(VIEWER_NAME);
+    const peers: BoundAgentSession[] = [];
     for (let i = 0; i < PEER_COUNT; i += 1) {
-      peers.push(await openSession(`scoped-peer-${String(i)}`));
+      peers.push(await wire.openSession(`scoped-peer-${String(i)}`));
     }
 
     await viewer.client.callTool("lock", { action: "acquire", file_path: VIEWER_FILE, reason: "mine" });
@@ -129,9 +93,9 @@ describe("[STATUS-SCOPED] minimal tool output wire E2E (#42)", () => {
   });
 
   it("byte size of status and message get stays flat as workspace locks, plans, and messages grow", async () => {
-    const viewer = await openSession(VIEWER_NAME);
-    const peerA = await openSession("growth-peer-a");
-    const peerB = await openSession("growth-peer-b");
+    const viewer = await wire.openSession(VIEWER_NAME);
+    const peerA = await wire.openSession("growth-peer-a");
+    const peerB = await wire.openSession("growth-peer-b");
 
     await viewer.client.callTool("lock", { action: "acquire", file_path: VIEWER_FILE });
     await viewer.client.callTool("plan", { action: "update", goal: VIEWER_GOAL, current_task: VIEWER_TASK });
@@ -179,8 +143,8 @@ describe("[STATUS-SCOPED] minimal tool output wire E2E (#42)", () => {
   });
 
   it("tool responses drop null and empty fields", async () => {
-    const alice = await openSession("compact-alice");
-    const bob = await openSession("compact-bob");
+    const alice = await wire.openSession("compact-alice");
+    const bob = await wire.openSession("compact-bob");
 
     // Acquire without reason -> no "reason":null and no "error":null.
     const acqRaw: string = await alice.client.callTool("lock", { action: "acquire", file_path: "/compact/a.ts" });

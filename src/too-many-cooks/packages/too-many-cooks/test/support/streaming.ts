@@ -4,13 +4,14 @@
 /// opener and the spawned-server before/after lifecycle. These
 /// non-assertion helpers centralize both.
 
-import { after, before } from "node:test";
+import { after, before, beforeEach } from "node:test";
 import type { ChildProcess } from "node:child_process";
 import assert from "node:assert";
 
 import {
   type SpawnedServer,
   buildBaseUrl,
+  resetServerViaAdmin,
   spawnServer,
   stopAndRemove,
   waitForServer,
@@ -23,6 +24,7 @@ import {
   type McpHttpClient,
   clientFactory,
   initAdminEventsSession,
+  registerAgentKey,
   type ClientInfo,
 } from "./mcp_http.js";
 import { SseEventCollector, DEFAULT_EVENT_TIMEOUT_MS } from "./sse.js";
@@ -109,6 +111,64 @@ export type StreamingSuite = {
   readonly connectAdminStream: () => Promise<SseEventCollector>;
   readonly newMcpClient: () => McpHttpClient;
   readonly waitForEvents: EventWaiter;
+};
+
+/** One agent's registered MCP session over Streamable HTTP. */
+export type BoundAgentSession = {
+  readonly client: McpHttpClient;
+  readonly name: string;
+  readonly key: string;
+};
+
+/** Spawned-server lifecycle plus session opener shared by wire E2E suites ([DEDUP-DESLOP]). */
+export type WireServerSuite = {
+  readonly baseUrl: string;
+  readonly workspace: () => string;
+  readonly newClient: () => McpHttpClient;
+  readonly openSession: (name: string) => Promise<BoundAgentSession>;
+};
+
+/** Wires before/after(/beforeEach) around a spawned server for MCP wire E2E tests. */
+export const bindWireSuite = (cfg: {
+  readonly port: number;
+  readonly tmpPrefix: string;
+  readonly clientInfo: ClientInfo;
+  readonly resetEach?: boolean;
+}): WireServerSuite => {
+  const baseUrl: string = buildBaseUrl(cfg.port);
+  const newClient = clientFactory(baseUrl, cfg.clientInfo);
+  let spawned: SpawnedServer | undefined;
+  before(async () => {
+    spawned = spawnServer({ port: cfg.port, tmpPrefix: cfg.tmpPrefix });
+    await waitForServer(baseUrl);
+    if (cfg.resetEach === false) {
+      await resetServerViaAdmin(baseUrl);
+    }
+  });
+  after(async () => {
+    if (spawned !== undefined) {
+      await stopAndRemove({ proc: spawned.proc, workspace: spawned.workspace });
+    }
+  });
+  if (cfg.resetEach !== false) {
+    beforeEach(async () => {
+      await resetServerViaAdmin(baseUrl);
+    });
+  }
+  return {
+    baseUrl,
+    workspace: (): string => {
+      if (spawned === undefined) { throw new Error("server not started"); }
+      return spawned.workspace;
+    },
+    newClient,
+    openSession: async (name: string): Promise<BoundAgentSession> => {
+      const client: McpHttpClient = newClient();
+      await client.initSession();
+      const key: string = await registerAgentKey(client, name);
+      return { client, name, key };
+    },
+  };
 };
 
 /** Base URL, server lifecycle, admin stream, MCP client factory and event waiter for one suite. */

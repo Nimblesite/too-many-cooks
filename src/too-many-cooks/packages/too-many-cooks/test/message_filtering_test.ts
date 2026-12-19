@@ -4,18 +4,10 @@
 /// Bug: currently emitter.emit(eventMessageSent, ...) broadcasts to ALL
 /// agents regardless of who the message is addressed to.
 
-import { describe, it, before, after, beforeEach } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert";
-import type { ChildProcess } from "node:child_process";
 
-import {
-  type SpawnedServer,
-  buildBaseUrl,
-  resetServerViaAdmin,
-  spawnServer,
-  stopAndRemove,
-  waitForServer,
-} from "./support/server_process.js";
+import { buildBaseUrl } from "./support/server_process.js";
 import {
   type McpHttpClient,
   clientFactory,
@@ -24,6 +16,7 @@ import {
 } from "./support/mcp_http.js";
 import { type SseEventCollector, extractEventType } from "./support/sse.js";
 import {
+  bindWireSuite,
   connectAgentEventsStream,
   eventWaiter,
   firstStreamEvent,
@@ -88,24 +81,8 @@ const assertMessageSentEvent = async (
   );
 };
 
-let spawned: SpawnedServer | undefined;
-
 describe("message filtering", () => {
-  let serverProcess: ChildProcess;
-
-  before(async () => {
-    spawned = spawnServer({ port: TEST_PORT, tmpPrefix: TMP_PREFIX });
-    serverProcess = spawned.proc;
-    await waitForServer(BASE_URL);
-  });
-
-  after(async () => {
-    await stopAndRemove({ proc: serverProcess, workspace: spawned?.workspace });
-  });
-
-  beforeEach(async () => {
-    await resetServerViaAdmin(BASE_URL);
-  });
+  bindWireSuite({ port: TEST_PORT, tmpPrefix: TMP_PREFIX, clientInfo: CLIENT_INFO });
 
   it("message_sent is NOT delivered to agent that is not the recipient", async () => {
     // Three agents: sender, recipient, bystander.

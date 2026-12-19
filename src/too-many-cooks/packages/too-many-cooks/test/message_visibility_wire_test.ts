@@ -4,23 +4,15 @@
 /// readable by everyone but unread only for its recipient; a sender never gets
 /// its own broadcast back (#133).
 
-import { describe, it, before, after } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert";
 
-import {
-  type SpawnedServer,
-  buildBaseUrl,
-  resetServerViaAdmin,
-  spawnServer,
-  stopAndRemove,
-  waitForServer,
-} from "./support/server_process.js";
-import { type McpHttpClient, clientFactory, registerAgentKey } from "./support/mcp_http.js";
+import { type BoundAgentSession, bindWireSuite } from "./support/streaming.js";
 import { getNumberField, getRecordArrayField, getRecordField, getStringField, parseJsonRecord } from "./support/json.js";
 
 const TEST_PORT = 4062;
-const BASE_URL = buildBaseUrl(TEST_PORT);
 const TMP_PREFIX = "/tmp/tmc-msg-visibility-wire-";
+const CLIENT_INFO = { name: "msg-visibility-wire-test", version: "1.0" };
 const BROADCAST = "*";
 const ALICE = "wire-alice";
 const BOB = "wire-bob";
@@ -30,21 +22,8 @@ const PUBLIC_TO_BOB = "u-alice-bob";
 const PRIVATE_TO_ALICE = "p-carol-alice";
 const BOB_BROADCAST = "b-bob-all";
 
-const newClient = clientFactory(BASE_URL, { name: "msg-visibility-wire-test", version: "1.0" });
-
-/** One agent's bound MCP session. */
-type Session = { readonly name: string; readonly client: McpHttpClient };
-
-/** Opens a session and registers `name` on it. */
-const connect = async (name: string): Promise<Session> => {
-  const client = newClient();
-  await client.initSession();
-  await registerAgentKey(client, name);
-  return { name, client };
-};
-
 /** Sends `content` over MCP and asserts the server accepted it. */
-const send = async (from: Session, toAgent: string, content: string, isPublic: boolean): Promise<void> => {
+const send = async (from: BoundAgentSession, toAgent: string, content: string, isPublic: boolean): Promise<void> => {
   const reply = parseJsonRecord(
     await from.client.callTool("message", { action: "send", to_agent: toAgent, content, public: isPublic }),
   );
@@ -52,7 +31,7 @@ const send = async (from: Session, toAgent: string, content: string, isPublic: b
 };
 
 /** Sorted contents `message get` returns to `who`. */
-const get = async (who: Session, unreadOnly: boolean): Promise<readonly string[]> =>
+const get = async (who: BoundAgentSession, unreadOnly: boolean): Promise<readonly string[]> =>
   getRecordArrayField(
     parseJsonRecord(await who.client.callTool("message", { action: "get", unread_only: unreadOnly })),
     "messages",
@@ -61,7 +40,7 @@ const get = async (who: Session, unreadOnly: boolean): Promise<readonly string[]
     .sort();
 
 /** The messages block of `who`'s `status`. */
-const statusMessages = async (who: Session): Promise<Record<string, unknown>> =>
+const statusMessages = async (who: BoundAgentSession): Promise<Record<string, unknown>> =>
   getRecordField(parseJsonRecord(await who.client.callTool("status", {})), "messages");
 
 /** How many recent headers in `messages` run from `from` to `to`. */
@@ -69,30 +48,20 @@ const headersBetween = (messages: Record<string, unknown>, from: string, to: str
   getRecordArrayField(messages, "recent").filter((h) => h.from_agent === from && h.to_agent === to).length;
 
 /** Asserts `who`'s status totals and its count of unread alice → bob headers ([STATUS-BOUNDED] recent = unread). */
-const assertStatus = async (who: Session, expected: Readonly<Record<string, number>>): Promise<void> => {
+const assertStatus = async (who: BoundAgentSession, expected: Readonly<Record<string, number>>): Promise<void> => {
   const messages = await statusMessages(who);
   assert.strictEqual(getNumberField(messages, "total"), expected.total, `${who.name} status total`);
   assert.strictEqual(getNumberField(messages, "unread"), expected.unread, `${who.name} status unread`);
   assert.strictEqual(headersBetween(messages, ALICE, BOB), expected.aliceToBob, `${who.name} alice→bob headers`);
 };
 
-let spawned: SpawnedServer | undefined;
-
 describe("message visibility over the MCP wire", () => {
-  before(async () => {
-    spawned = spawnServer({ port: TEST_PORT, tmpPrefix: TMP_PREFIX });
-    await waitForServer(BASE_URL);
-    await resetServerViaAdmin(BASE_URL);
-  });
-
-  after(async () => {
-    await stopAndRemove({ proc: spawned?.proc, workspace: spawned?.workspace });
-  });
+  const wire = bindWireSuite({ port: TEST_PORT, tmpPrefix: TMP_PREFIX, clientInfo: CLIENT_INFO, resetEach: false });
 
   it("a third agent never sees a private message; public is readable by all, unread only for its recipient", async () => {
-    const alice = await connect(ALICE);
-    const bob = await connect(BOB);
-    const carol = await connect(CAROL);
+    const alice = await wire.openSession(ALICE);
+    const bob = await wire.openSession(BOB);
+    const carol = await wire.openSession(CAROL);
     await send(alice, BOB, PRIVATE_TO_BOB, false);
     await send(alice, BOB, PUBLIC_TO_BOB, true);
     await send(carol, ALICE, PRIVATE_TO_ALICE, false);

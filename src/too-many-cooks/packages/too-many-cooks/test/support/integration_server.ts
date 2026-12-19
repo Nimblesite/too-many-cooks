@@ -26,6 +26,7 @@ import {
   LEGACY_PROTOCOL_VERSION,
   MCP_PATH,
   McpHttpClient,
+  registerConcurrentSessions,
   type ClientInfo,
 } from "./mcp_http.js";
 import { getArrayField, getRecordArrayField, getStringField, parseJsonRecord } from "./json.js";
@@ -172,11 +173,11 @@ export const registerAgents = async (
   count: number,
 ): Promise<readonly Agent[]> => {
   const timestamp = Date.now();
-  const registerPromises = Array.from({ length: count }, async (_, i) => {
-    const peer = await client.cloneUnbound();
-    return await peer.callTool("register", { name: `agent${String(timestamp)}_${String(i)}` });
-  });
-  const regResults = await Promise.all(registerPromises);
+  const regResults = await registerConcurrentSessions(
+    count,
+    async () => await client.cloneUnbound(),
+    (i) => `agent${String(timestamp)}_${String(i)}`,
+  );
   return regResults.map((r) => {
     const json = parseJsonRecord(r);
     return {

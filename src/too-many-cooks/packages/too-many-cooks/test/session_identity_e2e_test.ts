@@ -4,18 +4,11 @@
 /// 2. A bound session rejects a conflicting `agent_key` across lock/message/plan/status (#9).
 /// 3. `register { action: "whoami" }` returns the bound agent name without ever leaking the key (#10).
 
-import { after, before, beforeEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert";
 
-import {
-  type SpawnedServer,
-  buildBaseUrl,
-  resetServerViaAdmin,
-  spawnServer,
-  stopAndRemove,
-  waitForServer,
-} from "./support/server_process.js";
-import { type ClientInfo, type McpHttpClient, clientFactory } from "./support/mcp_http.js";
+import type { ClientInfo, McpHttpClient } from "./support/mcp_http.js";
+import { bindWireSuite } from "./support/streaming.js";
 import { assertDefined } from "./support/assertions.js";
 import {
   getRecordArrayField,
@@ -26,7 +19,6 @@ import {
 import { firstContentText } from "./support/integration_server.js";
 
 const TEST_PORT: number = 4069;
-const BASE_URL: string = buildBaseUrl(TEST_PORT);
 const TMP_PREFIX: string = "/tmp/tmc-session-identity-e2e-";
 const CLIENT_INFO: ClientInfo = { name: "session-identity-e2e", version: "1.0.0" };
 
@@ -40,37 +32,8 @@ const PARENT_LOCK_FILE: string = "/w/parent.ts";
 const HIJACK_LOCK_FILE: string = "/w/hijack.ts";
 const OWN_LOCK_FILE: string = "/w/own.ts";
 
-type RegisteredSession = {
-  readonly client: McpHttpClient;
-  readonly name: string;
-  readonly key: string;
-};
-
 describe("[SESSION-IDENTITY-BIND] [TOOL-WHOAMI] wire E2E (#64, #9, #10)", () => {
-  let spawned: SpawnedServer | undefined;
-  const newClient = clientFactory(BASE_URL, CLIENT_INFO);
-
-  before(async () => {
-    spawned = spawnServer({ port: TEST_PORT, tmpPrefix: TMP_PREFIX });
-    await waitForServer(BASE_URL);
-  });
-
-  after(async () => {
-    if (spawned !== undefined) {
-      await stopAndRemove({ proc: spawned.proc, workspace: spawned.workspace });
-    }
-  });
-
-  beforeEach(async () => {
-    await resetServerViaAdmin(BASE_URL);
-  });
-
-  const openBoundSession = async (name: string): Promise<RegisteredSession> => {
-    const client: McpHttpClient = newClient();
-    await client.initSession();
-    const reg: Record<string, unknown> = parseJsonRecord(await client.callTool("register", { name }));
-    return { client, name, key: getStringField(reg, "agent_key") };
-  };
+  const wire = bindWireSuite({ port: TEST_PORT, tmpPrefix: TMP_PREFIX, clientInfo: CLIENT_INFO });
 
   const expectToolError = async (
     client: McpHttpClient,
@@ -84,8 +47,8 @@ describe("[SESSION-IDENTITY-BIND] [TOOL-WHOAMI] wire E2E (#64, #9, #10)", () => 
   };
 
   it("#64: bound session rejects second register and preserves parent identity", async () => {
-    const parent = await openBoundSession(PARENT_NAME);
-    const peer = await openBoundSession(PEER_NAME);
+    const parent = await wire.openSession(PARENT_NAME);
+    const peer = await wire.openSession(PEER_NAME);
 
     // Sub-agent sharing parent's MCP session tries to register as child-B -> REJECTED.
     const childErr = await expectToolError(
@@ -146,8 +109,8 @@ describe("[SESSION-IDENTITY-BIND] [TOOL-WHOAMI] wire E2E (#64, #9, #10)", () => 
   });
 
   it("#9: bound session rejects a conflicting agent_key on lock, message, plan, and status", async () => {
-    const sessionC = await openBoundSession(AGENT_C);
-    const sessionD = await openBoundSession(AGENT_D);
+    const sessionC = await wire.openSession(AGENT_C);
+    const sessionD = await wire.openSession(AGENT_D);
 
     // Session C passes D's key to lock acquire -> UNAUTHORIZED, lock NOT acquired.
     const lockErr = await expectToolError(
@@ -214,7 +177,7 @@ describe("[SESSION-IDENTITY-BIND] [TOOL-WHOAMI] wire E2E (#64, #9, #10)", () => 
 
   it("#10: register action=whoami returns bound identity and never leaks the key", async () => {
     // Unbound session -> error (not_registered).
-    const unbound = newClient();
+    const unbound = wire.newClient();
     await unbound.initSession();
     const unboundErr = await expectToolError(
       unbound,
@@ -228,7 +191,7 @@ describe("[SESSION-IDENTITY-BIND] [TOOL-WHOAMI] wire E2E (#64, #9, #10)", () => 
     );
 
     // Bound session -> returns agent_name, NEVER agent_key.
-    const sessionC = await openBoundSession(AGENT_C);
+    const sessionC = await wire.openSession(AGENT_C);
     const rawWhoami: string = await sessionC.client.callTool("register", { action: "whoami" });
     assert.strictEqual(rawWhoami.includes(sessionC.key), false, "whoami must NEVER leak the key");
     const parsedWhoami = parseJsonRecord(rawWhoami);
@@ -250,7 +213,7 @@ describe("[SESSION-IDENTITY-BIND] [TOOL-WHOAMI] wire E2E (#64, #9, #10)", () => 
     );
 
     // Fresh session that reconnects with key -> whoami returns the reconnected agent name, no key.
-    const reconnected = newClient();
+    const reconnected = wire.newClient();
     await reconnected.initSession();
     const reconJson = parseJsonRecord(
       await reconnected.callTool("register", { key: sessionC.key }),

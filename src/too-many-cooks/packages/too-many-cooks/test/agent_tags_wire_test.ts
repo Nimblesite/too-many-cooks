@@ -4,23 +4,18 @@
 /// show in `status` and `/admin/status`, and each change pushes
 /// `agent_tags_changed` to the VSIX only, never to agents (tokens).
 
-import { describe, it, before, after } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert";
 
 import {
-  type SpawnedServer,
   buildBaseUrl,
   fetchAdminStatus,
   postAdmin,
-  resetServerViaAdmin,
-  spawnServer,
-  stopAndRemove,
-  waitForServer,
 } from "./support/server_process.js";
 import { type McpHttpClient, clientFactory } from "./support/mcp_http.js";
 import { getRecordArrayField, getStringField, parseJsonRecord } from "./support/json.js";
 import { type SseEventCollector, extractEventType } from "./support/sse.js";
-import { connectAdminEventsStream, connectAgentEventsStream } from "./support/streaming.js";
+import { bindWireSuite, connectAdminEventsStream, connectAgentEventsStream } from "./support/streaming.js";
 
 const TEST_PORT = 4063;
 const BASE_URL = buildBaseUrl(TEST_PORT);
@@ -79,18 +74,8 @@ const tagEvents = async (stream: SseEventCollector, count: number): Promise<read
   return found;
 };
 
-let spawned: SpawnedServer | undefined;
-
 describe("agent tags over the wire", () => {
-  before(async () => {
-    spawned = spawnServer({ port: TEST_PORT, tmpPrefix: TMP_PREFIX });
-    await waitForServer(BASE_URL);
-    await resetServerViaAdmin(BASE_URL);
-  });
-
-  after(async () => {
-    await stopAndRemove({ proc: spawned?.proc, workspace: spawned?.workspace });
-  });
+  bindWireSuite({ port: TEST_PORT, tmpPrefix: TMP_PREFIX, clientInfo: CLIENT_INFO, resetEach: false });
 
   it("register and /admin/set-tags set, replace and clear tags; changes reach the VSIX only", async () => {
     const adminStream = await connectAdminEventsStream(BASE_URL, CLIENT_INFO);

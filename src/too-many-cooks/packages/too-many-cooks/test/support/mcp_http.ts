@@ -67,6 +67,19 @@ export const registerAgentKey = async (
 ): Promise<string> =>
   getStringField(parseJsonRecord(await client.callTool("register", { name })), "agent_key");
 
+/** Registers `count` agents concurrently on separate MCP sessions ([DEDUP-DESLOP]). */
+export const registerConcurrentSessions = async (
+  count: number,
+  openClient: () => Promise<McpHttpClient>,
+  nameFor: (index: number) => string,
+): Promise<readonly string[]> =>
+  await Promise.all(
+    Array.from({ length: count }, async (_unused, index): Promise<string> => {
+      const peer = await openClient();
+      return await peer.callTool("register", { name: nameFor(index) });
+    }),
+  );
+
 /** Initializes a session on /admin/events and returns its session ID. */
 export const initAdminEventsSession = async (
   baseUrl: string,

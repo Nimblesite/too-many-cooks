@@ -12,6 +12,7 @@ import {
   getRecordField,
   parseJsonRecord,
 } from "./support/json.js";
+import { registerConcurrentSessions } from "./support/mcp_http.js";
 import { assertArrayFieldCount } from "./support/assertions.js";
 import {
   type Agent,
@@ -90,11 +91,11 @@ describe("Too Many Cooks MCP Server Integration", () => {
 
   it("5 agents register concurrently", async () => {
     const client = suite.client();
-    const registerPromises = Array.from({ length: AGENT_COUNT }, async (_, i) => {
-      const peer = await client.cloneUnbound();
-      return await peer.callTool("register", { name: `agent${String(i)}` });
-    });
-    const regResults = await Promise.all(registerPromises);
+    const regResults = await registerConcurrentSessions(
+      AGENT_COUNT,
+      async () => await client.cloneUnbound(),
+      (i) => `agent${String(i)}`,
+    );
 
     for (const r of regResults) {
       const json = parseJsonRecord(r);
