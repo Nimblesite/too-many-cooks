@@ -23,6 +23,7 @@ import {
   expectErr,
   expectOk,
 } from "./support/assertions.js";
+import { waitPastTimestamp } from "./support/handlers.js";
 
 const TEST_DB_PATH = ".test_locks.db";
 const LOCK_TTL_MS = 60000;
@@ -215,5 +216,48 @@ describe("locks", () => {
       "force release must fail",
     );
     assert.strictEqual(error.code, ERR_NOT_FOUND);
+  });
+
+  it("concurrent acquireLock on one file grants the lock to exactly one agent", async () => {
+    const { db } = actor();
+    const CONTENDER_COUNT = 8;
+    const CONTESTED_PATH = "/race/contested.ts";
+    const contenders: RegisteredAgent[] = [];
+    for (let i = 0; i < CONTENDER_COUNT; i += 1) {
+      contenders.push(await registerAgent(db, `race-agent-${String(i)}`));
+    }
+    const outcomes = await Promise.all(
+      contenders.map(async (agent: RegisteredAgent): Promise<LockResult> =>
+        await acquireFor(db, CONTESTED_PATH, agent, "race"),
+      ),
+    );
+    const winners = outcomes.filter((outcome: LockResult): boolean => outcome.acquired);
+    const losers = outcomes.filter((outcome: LockResult): boolean => !outcome.acquired);
+    assert.strictEqual(winners.length, 1, "exactly one contender must win the lock");
+    assert.strictEqual(losers.length, CONTENDER_COUNT - 1, "all other contenders must be denied");
+    for (const loser of losers) {
+      assert.strictEqual(loser.lock, null);
+      assert.ok(assertNonNullish(loser.error, "denial error").includes("Held by"));
+    }
+    const winnerLock = assertNonNullish(winners[0]?.lock, "winner lock");
+    const stored = await requireLockOn(db, CONTESTED_PATH, "winner lock persisted");
+    assert.strictEqual(stored.agentName, winnerLock.agentName);
+  });
+
+  it("renewLock fails after lock expiry and does not resurrect the lock", async () => {
+    const { db, agentName, agentKey } = actor();
+    const EXPIRING_PATH = "/race/renew-expired.ts";
+    const TINY_TTL_MS = 5;
+    const acquired = await acquireFor(db, EXPIRING_PATH, { agentName, agentKey }, "short", TINY_TTL_MS);
+    const initialLock = assertNonNullish(acquired.lock, "initial lock");
+    await waitPastTimestamp(initialLock.expiresAt);
+
+    const renewError = expectErr(
+      await db.renewLock(EXPIRING_PATH, agentName, agentKey, LOCK_TTL_MS),
+      "renew after expiry must fail",
+    );
+    assert.strictEqual(renewError.code, ERR_NOT_FOUND);
+    const after = await queryOk(db, EXPIRING_PATH);
+    assert.strictEqual(after, null, "expired lock must not be resurrected by renewLock");
   });
 });
