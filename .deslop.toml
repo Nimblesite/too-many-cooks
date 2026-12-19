@@ -11,7 +11,7 @@
 # test "models-json.gen drift guard" fails if the copy ever diverges.
 
 [threshold]
-max_duplication_percent = 0.78
+max_duplication_percent = 0.77
 
 [defaults]
 exclude = [

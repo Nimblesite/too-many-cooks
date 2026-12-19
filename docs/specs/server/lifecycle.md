@@ -87,3 +87,11 @@ Defense in depth: even one un-guarded write to a dead pipe must not be able to s
 ### `[SERVER-CRASH-LOG]` — A stray throw or rejection is logged, not fatal to the server
 
 An `uncaughtException` or `unhandledRejection` that is not `EPIPE` is logged at `fatal` with its cause (`"error":"Error: …"`, plus the stack for exceptions) to the log file and stderr. The server keeps serving and still exits 0 on `SIGTERM`. Each fault is logged once.
+
+### `[SERVER-STARTUP-FAULTS]` — A server that cannot start says why and frees the folder
+
+If the bundled `DataProviderMigrate` is missing for this platform, the schema YAML cannot be found, the DB will not open, or the port cannot be bound for any reason other than `EADDRINUSE` (e.g. `EACCES`), the server exits 1. The cause is logged at `fatal`, and the console says `Server failed to start; see .too_many_cooks/ logs` (or names the bind error). It never logs `Server listening`, and it releases `.too_many_cooks/server.lock` on exit, so the next start is not refused.
+
+### `[SERVER-REQUEST-FAULT]` — A failed request handler answers 500, never hangs
+
+If an MCP or admin-events route handler fails before answering, the server logs `Request error` with the cause and replies `500` with a JSON-RPC `-32603 Internal error` body (the cause is never echoed). Other requests keep being served.
