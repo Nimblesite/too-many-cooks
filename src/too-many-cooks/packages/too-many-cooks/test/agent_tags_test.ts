@@ -82,7 +82,7 @@ describe("agent tags", () => {
     }
     expectOk(await db.adminDeleteAgent(dave.agentName), "delete dave");
     assert.deepStrictEqual(Object.keys(await tagsByName(db)).sort(), ["tag-erin", "tag-fred"], "dave deleted");
-    expectOk(await db.adminPrune(Date.now() + FUTURE_MS), "prune everyone idle before the cutoff");
+    expectOk(await db.adminPrune(Date.now() + FUTURE_MS, []), "prune everyone idle before the cutoff");
     assert.deepStrictEqual(await tagsByName(db), {}, "erin and fred pruned");
 
     // Re-registering each name starts with no tags: the cascade left no rows behind.

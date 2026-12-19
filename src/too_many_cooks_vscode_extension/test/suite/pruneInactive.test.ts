@@ -3,9 +3,12 @@
 // locks, plans and messages) plus every message older than the cutoff, and
 // leaves recent activity untouched. An idle agent that a newer message refers
 // to is kept with that message. Cancel, nothing-to-prune and quick-pick paths
-// must change nothing.
+// must change nothing. [ADMIN-PRUNE-CONNECTED] #126: an agent bound to an open
+// MCP session is never pruned, however quiet; the tree marks it connected.
 
 import * as vscode from 'vscode';
+import { CONNECTED_AGENT_ICON, DISCONNECTED_AGENT_ICON } from '../../src/ui/tree/agentsTreeProvider';
+import { closeMcpSession } from '../../src/services/mcpProtocol';
 import {
   type RegisteredAgent,
   acquireLock,
@@ -26,9 +29,13 @@ import {
   assertShownInformationMessage,
   assertShownWarningMessage,
   clearShownDialogMessages,
+  MCP_ENDPOINT,
+  TEST_BASE_URL,
+  directToolCall,
   dumpAllTrees,
   findChildByLabel,
   getShownWarningMessages,
+  initDirectMcpSession,
   installDialogMocks,
   mockQuickPick,
   mockWarningMessage,
@@ -36,6 +43,7 @@ import {
   resetAndDrainAgents,
   restoreDialogMocks,
   waitForAgentGone,
+  waitForAgentInTree,
   waitForCondition,
   waitForLockInTree,
 } from './testHelpers';
@@ -60,6 +68,9 @@ const OLD_MESSAGES: readonly string[] = [
 ];
 const EXPECTED_COUNTS = '2 agent(s), 4 message(s)';
 const ONE_HOUR_EMPTY = '1 hour — 0 agent(s), 0 message(s)';
+const ONE_AGENT_PRUNED = '1 agent(s), 0 message(s)';
+const CONNECTED_LOCK = '/prune/connected.ts';
+const LOCK_ACQUIRED = '"acquired":true';
 
 interface Scenario {
   readonly stale1: RegisteredAgent;
@@ -91,6 +102,24 @@ async function seedScenario(api: TestAPI): Promise<Scenario> {
   await waitForMessagesInTree(RECENT_MESSAGES);
   await waitForLockInTree(api, LIVE_LOCK);
   return { before: cutoff + 1, live, live2, quiet, stale1, stale2 };
+}
+
+function isConnected(api: TestAPI, name: string): boolean | undefined {
+  return api.getAgentDetails().find((detail) => detail.agent.agentName === name)?.connected;
+}
+
+function assertConnection(api: TestAPI, name: string, connected: boolean, label: string): void {
+  assertEqual(isConnected(api, name), connected, `${label}: ${name} connected=${String(connected)}`);
+  assertEqual(api.findAgentInTree(name)?.icon, connected ? CONNECTED_AGENT_ICON : DISCONNECTED_AGENT_ICON, `${label}: ${name} icon`);
+}
+
+/** Prune at `before`, confirming, and wait for `name` to leave the tree. */
+async function pruneConfirmed(api: TestAPI, before: number, name: string): Promise<void> {
+  clearShownDialogMessages();
+  mockWarningMessage(PRUNE_CONFIRM);
+  await vscode.commands.executeCommand(PRUNE_COMMAND, before);
+  await waitForAgentGone(api, name);
+  assertShownInformationMessage(`Pruned ${ONE_AGENT_PRUNED}`);
 }
 
 function lastActiveOf(api: TestAPI, name: string): number {
@@ -179,5 +208,47 @@ suite('Prune Inactive — command E2E', () => {
     await sendMessage(live2, '*', 'prune-post-broadcast');
     await waitForMessagesInTree(['prune-post-broadcast']);
     assertEqual(api.getMessageCount(), RECENT_MESSAGES.length + 1, 'post-prune broadcast lands');
+  });
+
+  test('a quiet agent with an open session is kept and shown connected; once its session closes it is pruned', async () => {
+    const api = await resetAndDrainAgents();
+    clearShownDialogMessages();
+    const liveName = `prune-connected-${String(Date.now())}`;
+    const liveSession = await initDirectMcpSession(TEST_BASE_URL, MCP_ENDPOINT, 'prune-connected-e2e');
+    const registered = await directToolCall(TEST_BASE_URL, liveSession, 'register', { name: liveName });
+    assertOk(registered.includes(liveName), `register on a kept session: ${registered}`);
+    const locked = await directToolCall(TEST_BASE_URL, liveSession, 'lock', { action: 'acquire', file_path: CONNECTED_LOCK });
+    assertOk(locked.includes(LOCK_ACQUIRED), `connected agent locks: ${locked}`);
+    const [gone = missingAgent('gone')] = await registerAgents(['prune-disconnected']);
+    await api.refreshStatus();
+    await waitForAgentInTree(api, liveName);
+    await waitForLockInTree(api, CONNECTED_LOCK);
+    assertConnection(api, liveName, true, 'open session');
+    assertConnection(api, gone.name, false, 'one-shot register session closed');
+
+    // Both idle past the cutoff: the modal counts only the disconnected agent.
+    const before = (await passMillisecond()) + 1;
+    mockWarningMessage(undefined);
+    await vscode.commands.executeCommand(PRUNE_COMMAND, before);
+    assertShownWarningMessage(ONE_AGENT_PRUNED);
+    await api.refreshStatus();
+    assertEqual(api.getAgentCount(), 2, 'cancel removes nothing');
+
+    // Confirm: the disconnected agent goes; the quiet, connected one keeps its identity and lock.
+    await pruneConfirmed(api, before, gone.name);
+    assertAgentsInTree(api, [liveName], true);
+    assertLocksInTree(api, [CONNECTED_LOCK], true);
+    assertConnection(api, liveName, true, 'after prune');
+    const stillWorks = await directToolCall(TEST_BASE_URL, liveSession, 'plan', { action: 'update', current_task: 'still here', goal: 'kept' });
+    assertOk(!stillWorks.includes('UNAUTHORIZED'), `kept agent still authenticates: ${stillWorks}`);
+
+    // Its session closes: shown disconnected, and the next prune removes it with its lock.
+    await closeMcpSession(TEST_BASE_URL, MCP_ENDPOINT, liveSession);
+    await api.refreshStatus();
+    await waitForCondition(() => isConnected(api, liveName) === false, `${liveName} to show disconnected`);
+    assertConnection(api, liveName, false, 'session closed');
+    await pruneConfirmed(api, (await passMillisecond()) + 1, liveName);
+    assertLocksInTree(api, [CONNECTED_LOCK], false);
+    assertEqual(api.getAgentCount(), 0, 'nothing left');
   });
 });

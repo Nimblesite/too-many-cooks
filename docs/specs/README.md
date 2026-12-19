@@ -32,6 +32,7 @@ Work still to do lives in the [plans index](../plans/README.md).
 |----|------|
 | `[ADMIN-HTTP]` | [server/admin-http.md](server/admin-http.md) |
 | `[ADMIN-PRUNE]` | [server/admin-http.md](server/admin-http.md) |
+| `[ADMIN-PRUNE-CONNECTED]` | [server/admin-http.md](server/admin-http.md) |
 | `[AGENT-TAGS]` | [tools/register.md](tools/register.md) |
 | `[ARCH-ONE-SERVER]` | [architecture.md](architecture.md) |
 | `[CONN-ACTIVE]` | [server/connections.md](server/connections.md) |

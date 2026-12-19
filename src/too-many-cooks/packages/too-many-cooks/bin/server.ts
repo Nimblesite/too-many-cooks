@@ -217,7 +217,8 @@ const registerStreamableRoutes: (
     adminHub.pushEvent(EVENT_LOCK_EXPIRED, payload);
     agentHub.pushEvent(EVENT_LOCK_EXPIRED, payload);
   };
-  registerAdminRoutes(app, db, adminHub, emitLockExpired);
+  // [ADMIN-PRUNE-CONNECTED] Agents bound to an open MCP session: listed in status, never pruned.
+  registerAdminRoutes(app, db, adminHub, emitLockExpired, (): readonly string[] => [...agentHub.sessionAgentNames.values()]);
   startLockExpirySweeper(db, emitLockExpired, log);
   const mcpCtx: McpSessionContext = { transports, db, cfg, log, adminHub, agentHub, serverInfo };
   registerSessionRoutes(

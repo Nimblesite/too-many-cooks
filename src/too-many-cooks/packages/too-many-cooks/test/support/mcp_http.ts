@@ -205,6 +205,15 @@ export class McpHttpClient {
     return getRecordField(json, "result");
   }
 
+  /** Ends the session (DELETE /mcp), as a disconnecting agent does; returns the HTTP status. */
+  public async closeSession(): Promise<number> {
+    const response = await fetch(`${this.baseUrl}${this.path}`, {
+      method: "DELETE",
+      headers: { [SESSION_ID_HEADER]: this.getSessionId() },
+    });
+    return response.status;
+  }
+
   /** POSTs a JSON-RPC body, capturing the session ID header. */
   public async post(body: string): Promise<Response> {
     const headers: Record<string, string> = {

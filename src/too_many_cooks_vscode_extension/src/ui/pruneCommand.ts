@@ -38,12 +38,13 @@ interface PruneCounts {
 }
 
 /** Mirror the server's [ADMIN-PRUNE] rule: messages older than the cutoff, plus idle
- *  agents that no newer message refers to (so pruning never loses a newer message). */
+ *  agents that no newer message refers to (so pruning never loses a newer message)
+ *  and that hold no open session ([ADMIN-PRUNE-CONNECTED]). */
 export function countPrunable(state: Readonly<AppState>, before: number): PruneCounts {
   const kept: readonly Message[] = state.messages.filter((msg: Readonly<Message>): boolean => { return msg.createdAt >= before; });
   const referenced: ReadonlySet<string> = new Set(kept.flatMap((msg: Readonly<Message>): readonly string[] => { return [msg.fromAgent, msg.toAgent]; }));
   const agents: number = state.agents.filter((agent: Readonly<AgentIdentity>): boolean => {
-    return agent.lastActive < before && !referenced.has(agent.agentName);
+    return agent.lastActive < before && !referenced.has(agent.agentName) && !state.connectedAgents.includes(agent.agentName);
   }).length;
   return { agents, messages: state.messages.length - kept.length };
 }

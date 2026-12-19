@@ -16,6 +16,6 @@ Plans are grouped by area of functionality. Each plan links its spec IDs ([specs
 | 2 | [identity-and-sessions.md](identity-and-sessions.md) | Session binding, `whoami`, key misuse | #64, #9, #10 | 🔴 open |
 | 3 | [lock-expiry.md](lock-expiry.md) | The server expires locks and pushes events | #16 | 🟢 done, awaiting release verify |
 | 4 | [minimal-tool-output.md](minimal-tool-output.md) | Token budget for tool responses | #42 | 🟡 partial |
-| 5 | [prune-and-admin.md](prune-and-admin.md) | Prune safety for connected agents | #126 | 🟡 needs decision (default recorded) |
+| 5 | [prune-and-admin.md](prune-and-admin.md) | Prune safety for connected agents | #126 | 🟢 done, awaiting release |
 | 6 | [test-coverage.md](test-coverage.md) | Coverage gaps (server) | — | 🟡 ongoing |
 | — | [cloud-integration.md](cloud-integration.md) | Cloud mode | — | ⛔ paused (`[CLOUD-PAUSE]`) |

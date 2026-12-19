@@ -46,6 +46,11 @@ const SQL_PRUNE_AGENTS: string = `DELETE FROM identity WHERE last_active < ? AND
   AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.created_at >= ?
     AND (m.from_agent = identity.agent_name OR m.to_agent = identity.agent_name))`;
 
+/** [ADMIN-PRUNE-CONNECTED] SQL_PRUNE_AGENTS sparing `keepCount` named agents (open sessions).
+ *  SQLite accepts the empty list `NOT IN ()`. */
+const pruneAgentsSql = (keepCount: number): string =>
+  `${SQL_PRUNE_AGENTS} AND agent_name NOT IN (${Array.from({ length: keepCount }, (): string => "?").join(", ")})`;
+
 /** [ADMIN-PRUNE] Delete messages older than the cutoff, whoever sent them. */
 const SQL_PRUNE_MESSAGES: string = "DELETE FROM messages WHERE created_at < ?";
 
@@ -127,13 +132,13 @@ const adminReset = (db: Database.Database, log: Logger): Result<void, DbError> =
   });
 };
 
-/** [ADMIN-PRUNE] Prune idle agents and old messages in one transaction. */
-const adminPrune = (db: Database.Database, log: Logger, before: number): Result<void, DbError> =>
+/** [ADMIN-PRUNE] Prune idle agents (except `keep`) and old messages in one transaction. */
+const adminPrune = (db: Database.Database, log: Logger, before: number, keep: readonly string[]): Result<void, DbError> =>
   attempt((): Result<void, DbError> => {
     db.transaction((): void => {
-      const agents: Database.RunResult = db.prepare(SQL_PRUNE_AGENTS).run(before, BROADCAST_RECIPIENT, before);
+      const agents: Database.RunResult = db.prepare(pruneAgentsSql(keep.length)).run(before, BROADCAST_RECIPIENT, before, ...keep);
       const messages: Database.RunResult = db.prepare(SQL_PRUNE_MESSAGES).run(before);
-      log.warn(`Admin pruned ${String(agents.changes)} agents, ${String(messages.changes)} more messages before ${String(before)}`);
+      log.warn(`Admin pruned ${String(agents.changes)} agents (kept ${String(keep.length)} connected), ${String(messages.changes)} more messages before ${String(before)}`);
     })();
     return success(undefined);
   });

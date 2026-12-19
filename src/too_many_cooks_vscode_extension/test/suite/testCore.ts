@@ -300,7 +300,7 @@ export async function acquireLockAndWait(
 
 /** Port of the suite's server; scripts/testServer.js always sets TMC_PORT. */
 export const TEST_PORT = process.env.TMC_PORT ?? '4040';
-const TEST_BASE_URL = `http://localhost:${TEST_PORT}`;
+export const TEST_BASE_URL = `http://localhost:${TEST_PORT}`;
 
 export async function resetServerState(): Promise<void> {
   console.log('[TEST HELPER] Resetting server state via /admin/reset');

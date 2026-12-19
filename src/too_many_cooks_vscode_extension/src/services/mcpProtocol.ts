@@ -2,6 +2,9 @@
 
 import { isRecord, parseStreamableHttpResponse, streamableHttpPost } from './httpClient';
 
+const SESSION_ID_HEADER: string = 'mcp-session-id';
+const DELETE_METHOD: string = 'DELETE';
+
 interface McpRequestConfig {
   readonly baseUrl: string;
   readonly method: string;
@@ -83,4 +86,9 @@ async function mcpJsonRpcRequest(config: Readonly<McpRequestConfig>): Promise<Re
   return {};
 }
 
-export { extractToolResultText, initMcpSession, mcpJsonRpcRequest };
+/** End a session (DELETE), so the server stops counting its agent as connected ([ADMIN-PRUNE-CONNECTED]). */
+async function closeMcpSession(baseUrl: string, endpoint: string, sessionId: string): Promise<void> {
+  await fetch(`${baseUrl}${endpoint}`, { headers: { [SESSION_ID_HEADER]: sessionId }, method: DELETE_METHOD });
+}
+
+export { closeMcpSession, extractToolResultText, initMcpSession, mcpJsonRpcRequest };

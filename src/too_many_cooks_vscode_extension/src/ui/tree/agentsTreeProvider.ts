@@ -12,6 +12,11 @@ import { getLockExpiresIn } from './lockTiming';
 import { selectAgentDetails } from '../../state/selectors';
 import { tagLabels } from '../tags';
 
+// [ADMIN-PRUNE-CONNECTED] Connected: green person (prune keeps it). Disconnected: unplugged.
+export const CONNECTED_AGENT_ICON: string = 'person';
+export const DISCONNECTED_AGENT_ICON: string = 'debug-disconnect';
+const CONNECTED_COLOR: string = 'testing.iconPassed';
+
 /** Agents view rows: agent tree items plus message rows under each agent's Messages node. */
 export type AgentsViewItem = AgentTreeItem | MessageTreeItem;
 
@@ -82,7 +87,9 @@ function createAgentItem(detail: Readonly<AgentDetails>): AgentTreeItem {
     label: detail.agent.agentName,
   });
   item.description = desc;
-  item.iconPath = new vscode.ThemeIcon('person');
+  item.iconPath = detail.connected
+    ? new vscode.ThemeIcon(CONNECTED_AGENT_ICON, new vscode.ThemeColor(CONNECTED_COLOR))
+    : new vscode.ThemeIcon(DISCONNECTED_AGENT_ICON);
   item.contextValue = 'deletableAgent';
   item.tooltip = createAgentTooltip(detail);
   return item;
@@ -97,6 +104,7 @@ function createAgentTooltip(detail: Readonly<AgentDetails>): vscode.MarkdownStri
   md.appendMarkdown(`**Agent:** ${agent.agentName}\n\n`);
   md.appendMarkdown(`**Registered:** ${String(regDate)}\n\n`);
   md.appendMarkdown(`**Last Active:** ${String(activeDate)}\n\n`);
+  md.appendMarkdown(`**Connected:** ${detail.connected ? 'yes' : 'no'}\n\n`);
 
   if (detail.plan !== null) {
     md.appendMarkdown('---\n\n');

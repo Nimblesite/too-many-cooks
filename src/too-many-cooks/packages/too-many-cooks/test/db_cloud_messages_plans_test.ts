@@ -187,7 +187,7 @@ describe("db-cloud plan and admin endpoint contract", () => {
     assertTransport("adminSendMessage", { content: "hello", fromAgent: "sys", toAgent: "a" });
 
     await scriptedVoid(contract, "adminReset", async () => await db.adminReset(), {});
-    await scriptedVoid(contract, "adminPrune", async () => await db.adminPrune(PRUNE_CUTOFF), { before: PRUNE_CUTOFF });
+    await scriptedVoid(contract, "adminPrune", async () => await db.adminPrune(PRUNE_CUTOFF, []), { before: PRUNE_CUTOFF });
   });
 });
 

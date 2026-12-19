@@ -5,7 +5,7 @@ import { initialState } from './types';
 
 /** Key extractors shared by the immutable list helpers below. */
 /** Actions the lock and data reducers receive. */
-type LockOrDataAction = Exclude<AppAction, { readonly type: 'AddAgent' | 'RemoveAgent' | 'ResetState' | 'SetAgents' | 'SetConnectionStatus' }>;
+type LockOrDataAction = Exclude<AppAction, { readonly type: 'AddAgent' | 'RemoveAgent' | 'ResetState' | 'SetAgents' | 'SetConnectedAgents' | 'SetConnectionStatus' }>;
 /** Actions the message and plan reducer receives. */
 type DataAction = Exclude<LockOrDataAction, { readonly type: 'RemoveLock' | 'RenewLock' | 'SetLocks' | 'UpsertLock' }>;
 
@@ -34,6 +34,7 @@ function removeAgent(state: Readonly<AppState>, agentName: string): AppState {
   return {
     ...state,
     agents: withoutKey(state.agents, agentNameKey, agentName),
+    connectedAgents: state.connectedAgents.filter((name: string): boolean => { return name !== agentName; }),
     locks: withoutKey(state.locks, agentNameKey, agentName),
     messages: state.messages.filter((message: Readonly<Message>): boolean => {
       return message.fromAgent !== agentName && message.toAgent !== agentName;
@@ -75,6 +76,7 @@ function appReducer(state: Readonly<AppState>, action: Readonly<AppAction>): App
     case 'SetConnectionStatus': return { ...state, connectionStatus: action.status };
     case 'ResetState': return initialState;
     case 'SetAgents': return { ...state, agents: action.agents };
+    case 'SetConnectedAgents': return { ...state, connectedAgents: action.names };
     case 'AddAgent': return { ...state, agents: [...state.agents, action.agent] };
     case 'RemoveAgent': return removeAgent(state, action.agentName);
     default: return reduceLocksAndData(state, action);
