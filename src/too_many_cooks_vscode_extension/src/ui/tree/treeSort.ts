@@ -20,13 +20,21 @@ function byName(left: Readonly<AgentDetails>, right: Readonly<AgentDetails>): nu
 function messageCount(detail: Readonly<AgentDetails>): number { return detail.sentMessages.length + detail.receivedMessages.length; }
 function newestFirst(left: Readonly<Message>, right: Readonly<Message>): number { return right.createdAt - left.createdAt || left.id.localeCompare(right.id); }
 function byPath(left: Readonly<FileLock>, right: Readonly<FileLock>): number { return left.filePath.localeCompare(right.filePath); }
-function isUnread(msg: Readonly<Message>): number { return msg.readAt === null ? 0 : 1; }
+function isUnread(msg: Readonly<Message>): number { return msg.readAt === null ? 1 : 0; }
+
+/** Highest `metric` first, then `tie`. */
+function mostFirst<T>(
+  metric: (item: Readonly<T>) => number,
+  tie: (left: Readonly<T>, right: Readonly<T>) => number,
+): (left: Readonly<T>, right: Readonly<T>) => number {
+  return (left: Readonly<T>, right: Readonly<T>): number => { return metric(right) - metric(left) || tie(left, right); };
+}
 
 export const AGENT_SORTS: ReadonlyArray<SortOption<AgentDetails>> = [
-  { compare: (left, right): number => { return right.agent.lastActive - left.agent.lastActive || byName(left, right); }, key: 'lastActive', label: 'Last active (newest first)' },
+  { compare: mostFirst((detail) => { return detail.agent.lastActive; }, byName), key: 'lastActive', label: 'Last active (newest first)' },
   { compare: byName, key: 'name', label: 'Name' },
-  { compare: (left, right): number => { return right.locks.length - left.locks.length || byName(left, right); }, key: 'locks', label: 'Lock count (most first)' },
-  { compare: (left, right): number => { return messageCount(right) - messageCount(left) || byName(left, right); }, key: 'messages', label: 'Message count (most first)' },
+  { compare: mostFirst((detail) => { return detail.locks.length; }, byName), key: 'locks', label: 'Lock count (most first)' },
+  { compare: mostFirst(messageCount, byName), key: 'messages', label: 'Message count (most first)' },
 ];
 
 function byField<T>(
@@ -41,7 +49,7 @@ function byField<T>(
 export const MESSAGE_SORTS: ReadonlyArray<SortOption<Message>> = [
   { compare: newestFirst, key: 'newest', label: 'Newest first' },
   { compare: (left, right): number => { return -newestFirst(left, right); }, key: 'oldest', label: 'Oldest first' },
-  { compare: (left, right): number => { return isUnread(left) - isUnread(right) || newestFirst(left, right); }, key: 'unread', label: 'Unread first' },
+  { compare: mostFirst(isUnread, newestFirst), key: 'unread', label: 'Unread first' },
   { compare: byField((m) => { return m.fromAgent; }, newestFirst), key: 'sender', label: 'Sender' },
   { compare: byField((m) => { return m.toAgent; }, newestFirst), key: 'recipient', label: 'Recipient' },
 ];

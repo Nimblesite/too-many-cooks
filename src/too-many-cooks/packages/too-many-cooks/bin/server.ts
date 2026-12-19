@@ -82,6 +82,7 @@ const installProcessHandlers: (log: Logger) => void = (log: Logger): void => {
     log.fatal("Uncaught exception", { error: String(err), stack: err.stack ?? "" });
   });
   process.on("unhandledRejection", (reason: unknown): void => {
+    if (errorCode(reason) === "EPIPE") {return;} // [SERVER-EPIPE] same rule as above
     log.fatal("Unhandled rejection", { error: String(reason) });
   });
 };

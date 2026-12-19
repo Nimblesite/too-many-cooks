@@ -61,6 +61,7 @@ Work still to do lives in the [plans index](../plans/README.md).
 | `[RELEASE-TYPES-VSCODE]` | [release.md](release.md) |
 | `[SERVER-CLI]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[SERVER-DEFAULTS]` | [server/lifecycle.md](server/lifecycle.md) |
+| `[SERVER-CRASH-LOG]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[SERVER-EPIPE]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[SERVER-LIFECYCLE]` | [server/lifecycle.md](server/lifecycle.md) |
 | `[SERVER-LOCKFILE]` | [server/lifecycle.md](server/lifecycle.md) |
