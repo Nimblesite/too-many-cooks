@@ -11,7 +11,7 @@ An MCP server that keeps AI agents editing one codebase out of each other's way,
 - 📦 `src/too-many-cooks/`: the MCP server. `packages/core` is types, tools and server; `packages/too-many-cooks` is the entrypoint and SQLite, with `schema/` as the DB source of truth.
 - 🧩 `src/too_many_cooks_vscode_extension/`: the VSIX. 🌐 `src/website/`: the docs site. 🛠️ `scripts/`: build, release and codegen.
 - 📐 `docs/specs/` (index: `README.md`) · 📋 `docs/plans/` (ranked backlog: **pick work here**).
-- 🚫 New root files.
+- 📁 Keep the root lean: a file goes there only when a tool requires it, like the agent pointers `CLAUDE.md`, `.cursorrules`, `.windsurfrules` and `opencode.json`.
 
 ## 🛑 Hard rules
 - ♻️ **Duplication = bug [DEDUP-DESLOP].** Move code, never copy; the `.deslop.toml` budget only ratchets down. See 🧹 Deslop.
