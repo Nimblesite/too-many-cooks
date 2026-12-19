@@ -68,6 +68,7 @@ export function selectAgentDetails(state: Readonly<AppState>): AgentDetails[] {
   return state.agents.map((agent: AgentIdentity): AgentDetails => {
     return {
       agent,
+      connected: state.connectedAgents.includes(agent.agentName),
       locks: state.locks.filter((lock: FileLock): boolean => {
         return lock.agentName === agent.agentName;
       }),

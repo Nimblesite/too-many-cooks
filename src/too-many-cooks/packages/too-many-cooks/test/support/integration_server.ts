@@ -29,7 +29,7 @@ import {
   registerConcurrentSessions,
   type ClientInfo,
 } from "./mcp_http.js";
-import { getArrayField, getRecordArrayField, getStringField, parseJsonRecord } from "./json.js";
+import { getRecordArrayField, getStringField, parseJsonRecord } from "./json.js";
 import { assertDefined } from "./assertions.js";
 
 const HEALTH_CHECK_ATTEMPTS = 10;
@@ -164,8 +164,8 @@ export const callToolArrayField = async (
   tool: string,
   action: string,
   field: string,
-): Promise<readonly unknown[]> =>
-  getArrayField(await callToolJson(client, tool, { action }), field);
+): Promise<ReadonlyArray<Record<string, unknown>>> =>
+  getRecordArrayField(await callToolJson(client, tool, { action }), field);
 
 /** Registers `count` agents concurrently (one session each); returns their name/key pairs. */
 export const registerAgents = async (

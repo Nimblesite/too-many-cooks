@@ -10,7 +10,7 @@ import type { ConnectionMode, ConnectionTarget } from './connectionTypes';
 import { LOCAL_BASE_URL_PREFIX, buildAuthHeaders, buildBaseUrl, dispatchStatusData, ensureStatusOk, fetchWithAuth, postJsonWithAuth } from './storeManagerHelpers';
 import { type LogFn, runDetached } from './logging';
 import { checkServerAvailable, isRecord, parseStreamableHttpResponse } from './httpClient';
-import { extractToolResultText, initMcpSession, mcpJsonRpcRequest } from './mcpProtocol';
+import { closeMcpSession, extractToolResultText, initMcpSession, mcpJsonRpcRequest } from './mcpProtocol';
 import type { AgentRegistration } from '../state/types.gen';
 import type { StatusData } from './statusParser';
 import { Store } from '../state/store';
@@ -156,7 +156,7 @@ export class StoreManager {
     const plans: ReturnType<StatusDecryptor['decryptPlans']> = this.decryptor.decryptPlans(data.plans);
     const locks: ReturnType<StatusDecryptor['decryptLocks']> = this.decryptor.decryptLocks(data.locks);
     return {
-      agents: data.agents,
+      ...data,
       locks: locks.ok && locks.value ? locks.value : data.locks,
       messages: msgs.ok && msgs.value ? msgs.value : data.messages,
       plans: plans.ok && plans.value ? plans.value : data.plans,
@@ -232,11 +232,7 @@ export class StoreManager {
   public async deleteAllAgents(): Promise<void> {
     const { agents }: { readonly agents: readonly AgentIdentity[] } = this.store.getState();
     for (const agent of agents) {
-      await postJsonWithAuth(
-        `${this.baseUrl}/admin/delete-agent`,
-        { agentName: agent.agentName },
-        this.authHeaders,
-      );
+      await postJsonWithAuth(`${this.baseUrl}/admin/delete-agent`, { agentName: agent.agentName }, this.authHeaders);
     }
     await this.refreshStatus();
   }
@@ -293,6 +289,8 @@ export class StoreManager {
       sessionId,
     });
     const text: string = extractToolResultText(result);
+    // [ADMIN-PRUNE-CONNECTED] A one-shot register session would stay open and keep the agent "connected".
+    if (name === 'register' && !(await closeMcpSession(this.baseUrl, '/mcp', sessionId))) { this.log('[StoreManager] register session close failed (server keeps it until restart)'); }
     await this.refreshStatus();
     return text;
   }

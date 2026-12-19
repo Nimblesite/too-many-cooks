@@ -131,9 +131,11 @@ describe("Admin HTTP routes", () => {
     assert.deepStrictEqual(await namesIn("messages", "content"), []);
     assertRefused(await post("/admin/delete-agent", { agentName: holder.name }), NOT_FOUND, "delete agent twice");
 
-    // PRUNE: a cutoff in the future removes the idle peer.
+    // PRUNE: a cutoff in the future keeps the idle peer: its session is still open
+    // ([ADMIN-PRUNE-CONNECTED]; prune_connected_wire_test.ts covers removal after it closes).
+    assert.deepStrictEqual(getArrayField(await adminStatus(), "connected"), [peer.name], "the deleted holder left connected");
     assertOkReply(await post("/admin/prune", { before: Date.now() + 1 }), { pruned: true });
-    assert.deepStrictEqual(await namesIn("agents", "agent_name"), []);
+    assert.deepStrictEqual(await namesIn("agents", "agent_name"), [peer.name]);
 
     // RESET: clears everything and reports it.
     assertOkReply(await post("/admin/reset", {}), { reset: true });

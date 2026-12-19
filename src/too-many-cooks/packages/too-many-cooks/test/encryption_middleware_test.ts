@@ -109,6 +109,8 @@ const createMockDb = (): {
         content: encrypt(TEST_CONTENT, TEST_WK),
         createdAt: FIXED_TIMESTAMP,
         readAt: null,
+        isPublic: false,
+        toTag: null,
       };
       return success([msg]);
     },

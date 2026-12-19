@@ -25,6 +25,9 @@ const OLD_MESSAGES: readonly string[] = ["stale-to-live", "live-to-stale", "old-
 /** Message created after the cutoff between live agents; must survive. */
 const NEW_MESSAGE: string = "new-live-chatter";
 
+/** [ADMIN-PRUNE-CONNECTED] No agent has an open session. */
+const NO_KEEP: readonly string[] = [];
+
 /** Unregistered recipient: auto-created by its first (old) admin message, never active. */
 const GHOST_PEER: string = "ghost-peer";
 
@@ -111,7 +114,7 @@ export const runPruneTests = (createTestDb: DbFactory): void => {
       assert.deepStrictEqual(await agentNames(inst), ["live", "live2", "stale"]);
       assert.deepStrictEqual(await messageContents(inst), [...OLD_MESSAGES, NEW_MESSAGE].sort());
 
-      assertOk(await inst.db.adminPrune(cutoff));
+      assertOk(await inst.db.adminPrune(cutoff, NO_KEEP));
 
       assert.deepStrictEqual(await agentNames(inst), ["live", "live2"]);
       assert.deepStrictEqual(await messageContents(inst), [NEW_MESSAGE]);
@@ -125,15 +128,30 @@ export const runPruneTests = (createTestDb: DbFactory): void => {
       const inst: DbInstance = getInst();
       const { agents, cutoff } = await seedScenario(inst);
 
-      assertOk(await inst.db.adminPrune(EPOCH_CUTOFF));
+      assertOk(await inst.db.adminPrune(EPOCH_CUTOFF, NO_KEEP));
       assert.deepStrictEqual(await agentNames(inst), ["live", "live2", "stale"]);
       assert.strictEqual((await messageContents(inst)).length, OLD_MESSAGES.length + 1);
       assert.strictEqual(unwrap(await inst.db.listLocks()).length, 1);
 
-      assertOk(await inst.db.adminPrune(cutoff));
-      assertOk(await inst.db.adminPrune(cutoff));
+      assertOk(await inst.db.adminPrune(cutoff, NO_KEEP));
+      assertOk(await inst.db.adminPrune(cutoff, NO_KEEP));
       assert.deepStrictEqual(await agentNames(inst), ["live", "live2"]);
       assert.deepStrictEqual(await messageContents(inst), [NEW_MESSAGE]);
+      await assertLiveKept(inst, agents);
+    });
+
+    it("[ADMIN-PRUNE-CONNECTED] adminPrune spares agents named in keep, however idle", async (): Promise<void> => {
+      const inst: DbInstance = getInst();
+      const { agents, cutoff } = await seedScenario(inst);
+
+      assertOk(await inst.db.adminPrune(cutoff, [agents.stale.agentName, "never-registered"]));
+      assert.deepStrictEqual(await agentNames(inst), ["live", "live2", "stale"], "the connected idle agent stays");
+      assert.deepStrictEqual(await messageContents(inst), [NEW_MESSAGE], "old messages still go");
+      assert.strictEqual(unwrap(await inst.db.listLocks()).length, 1, "its lock stays");
+
+      assertOk(await inst.db.adminPrune(cutoff, NO_KEEP));
+      assert.deepStrictEqual(await agentNames(inst), ["live", "live2"], "disconnected, it goes");
+      await assertStaleGone(inst, agents.stale);
       await assertLiveKept(inst, agents);
     });
 
@@ -147,7 +165,7 @@ export const runPruneTests = (createTestDb: DbFactory): void => {
       await send(inst, active, idle.agentName, NEW_TO_STALE);
       unwrap(await inst.db.adminSendMessage(active.agentName, GHOST_PEER, NEW_TO_GHOST));
 
-      assertOk(await inst.db.adminPrune(cutoff + 1));
+      assertOk(await inst.db.adminPrune(cutoff + 1, NO_KEEP));
 
       assert.deepStrictEqual(await messageContents(inst), [NEW_TO_GHOST, NEW_TO_STALE]);
       assertOk(await inst.db.authenticate(idle.agentName, idle.agentKey));

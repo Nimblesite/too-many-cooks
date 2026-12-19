@@ -32,13 +32,13 @@ Right-clicking an agent offers **Reset Agent Key (copy new key)…**. A modal co
 
 The Agents view title bar has a **Prune Inactive** button (`tooManyCooks.pruneInactive`). It needs no typing:
 
-1. A quick pick offers fixed idle windows (1 hour, 6 hours, 1 day, 1 week). Each option shows how many agents and messages it would remove, using the same rule as `[ADMIN-PRUNE]`. Disconnected agents are not listed in `/admin/status`, so they are removed without being counted.
+1. A quick pick offers fixed idle windows (1 hour, 6 hours, 1 day, 1 week). Each option shows how many agents and messages it would remove, using the same rules as `[ADMIN-PRUNE]` and `[ADMIN-PRUNE-CONNECTED]` (connected agents are never counted).
 2. A modal confirm repeats the counts. Cancelling either step changes nothing.
 3. On confirm the VSIX calls `/admin/prune` (`[ADMIN-PRUNE]`) with `before = now - window` and reports the result.
 
 When nothing is older than the chosen window, it shows "Nothing to prune" and skips the server call. Callers may pass an absolute `before` timestamp (ms) as the command argument to skip the quick pick.
 
-"Inactive" means no tool call since `before` (`last_active`). Connection state is not consulted, because the `identity.active` flag is not exposed in the models or `/admin/status`. A connected agent that has been quiet for longer than the window is removed and must register again. Follow-up: #126.
+"Inactive" means no tool call since `before` (`last_active`) **and** no open MCP session. A quiet agent whose session is still open is kept (`[ADMIN-PRUNE-CONNECTED]`, #126). The Agents view marks it: connected agents get a green person icon, disconnected ones an unplugged icon, and the tooltip says `Connected: yes|no`.
 
 ---
 

@@ -105,7 +105,7 @@ describe("[ADMIN-HTTP] admin_routes DB-failure 500 paths and push cleanup", () =
       { name: "dead-admin", version: "1.0.0" },
       { capabilities: { logging: {} } },
     );
-    const deadTransport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    const deadTransport = new StreamableHTTPServerTransport({});
     const sessionKey = "dead-session-1";
     hub.servers.set(sessionKey, deadServer);
     hub.transports.set(sessionKey, deadTransport);

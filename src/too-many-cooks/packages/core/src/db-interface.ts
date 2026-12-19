@@ -136,5 +136,6 @@ export type TooManyCooksDb = {
   ) => Promise<Result<string, DbError>>;
   readonly adminReset: () => Promise<Result<void, DbError>>;
   /// [ADMIN-PRUNE] Delete agents idle since before `before` (FK cascade) and messages created before it.
-  readonly adminPrune: (before: number) => Promise<Result<void, DbError>>;
+  /// [ADMIN-PRUNE-CONNECTED] Agents named in `keep` (open sessions) are never deleted.
+  readonly adminPrune: (before: number, keep: readonly string[]) => Promise<Result<void, DbError>>;
 };

@@ -143,6 +143,8 @@ const createStorageDb = (): TooManyCooksDb => {
       content,
       createdAt: FIXED_TS,
       readAt: null,
+      isPublic: false,
+      toTag: null,
     });
     return id;
   };

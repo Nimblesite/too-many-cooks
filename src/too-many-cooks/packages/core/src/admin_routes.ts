@@ -32,6 +32,17 @@ const PRUNE_PATH: string = "/admin/prune";
 const PRUNE_BEFORE_FIELD: string = "before";
 const PRUNE_EVENT: string = "state_pruned";
 
+/** [ADMIN-PRUNE-CONNECTED] Names of agents bound to an open MCP session (one per session). */
+export type ConnectedAgents = () => readonly string[];
+const NO_CONNECTED_AGENTS: ConnectedAgents = (): readonly string[] => [];
+/** Sorted, de-duplicated: an agent can hold several sessions. */
+const connectedNames = (connected: ConnectedAgents): readonly string[] => [...new Set(connected())].sort();
+/** Connected names that are still registered (an admin-deleted agent's session may linger). */
+const registeredConnected = (connected: ConnectedAgents, agents: readonly AgentIdentity[]): readonly string[] => {
+  const registered: ReadonlySet<string> = new Set(agents.map((agent: AgentIdentity): string => agent.agentName));
+  return connectedNames(connected).filter((name: string): boolean => registered.has(name));
+};
+
 /** [AGENT-TAGS] Route and body fields for setting an agent's tags. */
 const SET_TAGS_PATH: string = "/admin/set-tags";
 const AGENT_NAME_FIELD: string = "agentName";
@@ -138,13 +149,13 @@ const registerStatusRoute = (
   app: Express,
   db: TooManyCooksDb,
   onLockExpired: (lock: FileLock) => void,
+  connected: ConnectedAgents,
 ): void => {
   app.get("/admin/status", async (_req: Request, res: Response) => {
     await sweepExpiredLocks(db, onLockExpired);
     const agentsResult: Result<readonly AgentIdentity[], DbError> = await db.listAgents();
-    const agents: Array<Record<string, unknown>> = agentsResult.ok
-      ? agentsResult.value.map(agentIdentityToJson)
-      : [];
+    const identities: readonly AgentIdentity[] = agentsResult.ok ? agentsResult.value : [];
+    const agents: Array<Record<string, unknown>> = identities.map(agentIdentityToJson);
     const locksResult: Result<readonly FileLock[], DbError> = await db.listLocks();
     const locks: Array<Record<string, unknown>> = locksResult.ok
       ? locksResult.value.map(fileLockToJson)
@@ -157,9 +168,7 @@ const registerStatusRoute = (
     const messages: Array<Record<string, unknown>> = messagesResult.ok
       ? messagesResult.value.map(messageToJson)
       : [];
-    res
-      .set("Content-Type", "application/json")
-      .send(JSON.stringify({ agents, locks, plans, messages }));
+    res.json({ agents, connected: registeredConnected(connected, identities), locks, messages, plans });
   });
 };
 
@@ -266,14 +275,14 @@ const registerResetRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventHub
 };
 
 /** [ADMIN-PRUNE] Register POST /admin/prune route. */
-const registerPruneRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventHub): void => {
+const registerPruneRoute = (app: Express, db: TooManyCooksDb, hub: AdminEventHub, connected: ConnectedAgents): void => {
   app.post(PRUNE_PATH, async (req: Request, res: Response) => {
     const before: unknown = extractBody(req)[PRUNE_BEFORE_FIELD];
     if (typeof before !== "number" || !Number.isFinite(before)) {
       sendError(res, HTTP_BAD_REQUEST, `${PRUNE_BEFORE_FIELD} required`);
       return;
     }
-    const result: Result<void, DbError> = await db.adminPrune(before);
+    const result: Result<void, DbError> = await db.adminPrune(before, connectedNames(connected));
     if (!result.ok) {
       sendDbError(res, HTTP_SERVER_ERROR, result.error);
       return;
@@ -306,6 +315,7 @@ export const registerAdminRoutes = (
   db: TooManyCooksDb,
   hub: AdminEventHub,
   onLockExpired?: (lock: FileLock) => void,
+  connected: ConnectedAgents = NO_CONNECTED_AGENTS,
 ): void => {
   app.use(express.json());
   const emitExpired: (lock: FileLock) => void =
@@ -313,12 +323,12 @@ export const registerAdminRoutes = (
     ((lock: FileLock): void => {
       hub.pushEvent(EVENT_LOCK_EXPIRED, lockExpiredPayload(lock));
     });
-  registerStatusRoute(app, db, emitExpired);
+  registerStatusRoute(app, db, emitExpired, connected);
   registerDeleteLockRoute(app, db, hub);
   registerDeleteAgentRoute(app, db, hub);
   registerResetKeyRoute(app, db);
   registerSendMessageRoute(app, db, hub);
   registerResetRoute(app, db, hub);
-  registerPruneRoute(app, db, hub);
+  registerPruneRoute(app, db, hub, connected);
   registerSetTagsRoute(app, db, hub);
 };

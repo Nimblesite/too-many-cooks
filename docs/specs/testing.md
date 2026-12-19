@@ -34,7 +34,7 @@ Black-box, end-to-end tests. Interact via MCP protocol (HTTP) or VSCode UI, veri
 | Tree-view sort order `[VSIX-SORT]` | `src/too_many_cooks_vscode_extension/test/suite/agentsTreeSort.test.ts` |
 | Connection picker cloud prompts `[VSIX-CONNECTION-SWITCHER]` | `src/too_many_cooks_vscode_extension/test/suite/connectionPickerCloud.test.ts` |
 | Admin REST routes `[ADMIN-HTTP]` | `src/too-many-cooks/packages/too-many-cooks/test/admin_http_e2e_test.ts` |
-| Prune inactive `[ADMIN-PRUNE]` / `[VSIX-PRUNE]` | `src/too-many-cooks/packages/core/src/db-contract/prune.test.ts`, `src/too_many_cooks_vscode_extension/test/suite/pruneInactive.test.ts` |
+| Prune inactive `[ADMIN-PRUNE]` / `[ADMIN-PRUNE-CONNECTED]` / `[VSIX-PRUNE]` | `src/too-many-cooks/packages/core/src/db-contract/prune.test.ts`, `src/too-many-cooks/packages/too-many-cooks/test/prune_connected_wire_test.ts`, `src/too_many_cooks_vscode_extension/test/suite/pruneInactive.test.ts` |
 | Agent Messages node `[VSIX-AGENT-MESSAGES]` | `src/too_many_cooks_vscode_extension/test/suite/agentMessagesNode.test.ts` |
 | Locks tree sort `[VSIX-SORT]` | `src/too_many_cooks_vscode_extension/test/suite/locksTreeSort.test.ts` |
 | Selectable sort `[VSIX-SORT]` | `src/too_many_cooks_vscode_extension/test/suite/sortCommands.test.ts` |

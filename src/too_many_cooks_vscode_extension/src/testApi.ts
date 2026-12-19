@@ -71,6 +71,11 @@ interface ProviderWithChildren<TItem> {
   readonly getChildren: (element?: TItem) => TItem[];
 }
 
+/** The row's ThemeIcon id, when it has one (agents: connected or not; messages: read state). */
+function iconOf(item: Readonly<vscode.TreeItem>): Record<string, string> {
+  return item.iconPath instanceof vscode.ThemeIcon ? { icon: item.iconPath.id } : {};
+}
+
 function toSnapshot<TItem extends vscode.TreeItem>(
   item: TItem,
   provider: Readonly<ProviderWithChildren<TItem>>,
@@ -78,21 +83,16 @@ function toSnapshot<TItem extends vscode.TreeItem>(
   const label: string = extractStringField(item, 'label');
   const desc: string = extractStringField(item, 'description');
   const children: TItem[] = provider.getChildren(item);
-  if (children.length === 0) {
-    return desc.length > 0 ? { description: desc, label } : { label };
-  }
-  const mapped: TreeItemSnapshot[] = children.map(
-    (child: TItem): TreeItemSnapshot => { return toSnapshot(child, provider); },
-  );
-  return desc.length > 0 ? { children: mapped, description: desc, label } : { children: mapped, label };
+  const base: TreeItemSnapshot = desc.length > 0 ? { description: desc, label, ...iconOf(item) } : { label, ...iconOf(item) };
+  if (children.length === 0) { return base; }
+  return { ...base, children: children.map((child: TItem): TreeItemSnapshot => { return toSnapshot(child, provider); }) };
 }
 
  
 function toMessageSnapshot(item: MessageTreeItem): TreeItemSnapshot {
   const label: string = extractStringField(item, 'label');
   const desc: string = extractStringField(item, 'description');
-  const icon: Record<string, string> = item.iconPath instanceof vscode.ThemeIcon ? { icon: item.iconPath.id } : {};
-  return desc.length > 0 ? { description: desc, label, ...icon } : { label, ...icon };
+  return desc.length > 0 ? { description: desc, label, ...iconOf(item) } : { label, ...iconOf(item) };
 }
 
 function findByLabel(snapshots: readonly TreeItemSnapshot[], name: string): TreeItemSnapshot | null {

@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import type http from 'node:http';
-import { initMcpSession, mcpJsonRpcRequest } from '../../src/services/mcpProtocol';
+import { closeMcpSession, initMcpSession, mcpJsonRpcRequest } from '../../src/services/mcpProtocol';
 import { CONTENT_TYPE_JSON, HTTP_NOT_FOUND, HTTP_OK, MCP_SESSION_HEADER, requireRecord, useHttpTestServer } from './testSupport';
 
 const TEST_PORT: number = 19877;
@@ -15,6 +15,9 @@ const NOT_FOUND_BODY = 'Not found';
 const NON_RECORD_RESULT = 'not-a-record';
 const INVALID_REQUEST_CODE = -32600;
 const INVALID_REQUEST_MESSAGE = 'Invalid request';
+const CLOSE_PATH = '/mcp-close';
+/** Nothing listens here: the close fails at the network layer. */
+const UNREACHABLE_URL = 'http://localhost:1';
 
 /** Write a JSON-RPC response body. */
 function sendJson(res: http.ServerResponse, payload: unknown): void {
@@ -79,6 +82,14 @@ function handleRequest(req: http.IncomingMessage, body: string, res: http.Server
     return;
   }
 
+  // [ADMIN-PRUNE-CONNECTED] DELETE ends only the session named in the header.
+  if (url === CLOSE_PATH) {
+    const matches: boolean = req.method === 'DELETE' && req.headers[MCP_SESSION_HEADER] === SESSION_ID;
+    res.writeHead(matches ? HTTP_OK : HTTP_NOT_FOUND);
+    res.end();
+    return;
+  }
+
   if (url === '/mcp-no-session') {
     sendJson(res, { id: 1, jsonrpc: JSON_RPC_VERSION, result: {} });
     return;
@@ -129,6 +140,13 @@ describe('mcpProtocol async', () => {
       sessionId: ANONYMOUS_SESSION_ID,
     });
     assert.deepStrictEqual(result, {});
+  });
+
+  it('closeMcpSession reports success, refusal and network failure without throwing', async () => {
+    assert.strictEqual(await closeMcpSession(BASE_URL, CLOSE_PATH, SESSION_ID), true, 'known session closes');
+    assert.strictEqual(await closeMcpSession(BASE_URL, CLOSE_PATH, ANONYMOUS_SESSION_ID), false, 'unknown session refused');
+    assert.strictEqual(await closeMcpSession(BASE_URL, '/missing', SESSION_ID), false, '404 path');
+    assert.strictEqual(await closeMcpSession(UNREACHABLE_URL, CLOSE_PATH, SESSION_ID), false, 'network failure is false, not a throw');
   });
 
   for (const errorCase of ERROR_CASES) {

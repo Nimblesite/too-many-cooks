@@ -101,6 +101,7 @@ export function dispatchStatusData(
     `${String(decrypted.plans.length)} plans`,
   );
   store.dispatch({ agents: decrypted.agents, type: 'SetAgents' });
+  store.dispatch({ names: decrypted.connected, type: 'SetConnectedAgents' });
   store.dispatch({ locks: decrypted.locks, type: 'SetLocks' });
   store.dispatch({ messages: decrypted.messages, type: 'SetMessages' });
   store.dispatch({ plans: decrypted.plans, type: 'SetPlans' });
