@@ -7,7 +7,17 @@ import { createServer } from 'node:net';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
-const run: (file: string, args: readonly string[]) => Promise<{ readonly stdout: string }> = promisify(execFile);
+/** Runs a command and resolves its stdout. */
+export type CommandRunner = (file: string, args: readonly string[]) => Promise<{ readonly stdout: string }>;
+
+/** Where occupant discovery runs: the OS and how commands execute. Injectable
+ *  so each platform's discovery is exercised on any CI host. */
+export interface OccupantHost {
+  readonly platform: NodeJS.Platform;
+  readonly run: CommandRunner;
+}
+
+const THIS_HOST: OccupantHost = { platform: process.platform, run: promisify(execFile) };
 
 const WIN32: NodeJS.Platform = 'win32';
 const LSOF: string = 'lsof';
@@ -47,7 +57,7 @@ function parseLsof(stdout: string): Occupant | null {
   return pid === null ? null : { command, pid };
 }
 
-async function findPosixOccupant(port: number): Promise<Occupant | null> {
+async function findPosixOccupant(port: number, run: CommandRunner): Promise<Occupant | null> {
   const { stdout } = await run(LSOF, ['-nP', `-iTCP:${String(port)}`, '-sTCP:LISTEN', '-Fpc']);
   return parseLsof(stdout);
 }
@@ -63,7 +73,7 @@ function parseNetstatPid(stdout: string, port: number): string | null {
   return row?.[NETSTAT_PID_COLUMN] ?? null;
 }
 
-async function findWindowsOccupant(port: number): Promise<Occupant | null> {
+async function findWindowsOccupant(port: number, run: CommandRunner): Promise<Occupant | null> {
   const pid: string | null = parseNetstatPid((await run(NETSTAT, ['-ano', '-p', 'TCP'])).stdout, port);
   if (pid === null) { return null; }
   const { stdout } = await run(TASKLIST, ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH']);
@@ -71,9 +81,9 @@ async function findWindowsOccupant(port: number): Promise<Occupant | null> {
 }
 
 /** Describe the process holding the port, e.g. `node (PID 123)`. */
-export async function describeOccupant(port: number): Promise<string> {
+export async function describeOccupant(port: number, host: OccupantHost = THIS_HOST): Promise<string> {
   try {
-    const occupant: Occupant | null = process.platform === WIN32 ? await findWindowsOccupant(port) : await findPosixOccupant(port);
+    const occupant: Occupant | null = host.platform === WIN32 ? await findWindowsOccupant(port, host.run) : await findPosixOccupant(port, host.run);
     return occupant === null ? UNKNOWN_PROCESS : `${occupant.command} (PID ${occupant.pid})`;
   } catch {
     return UNKNOWN_PROCESS;

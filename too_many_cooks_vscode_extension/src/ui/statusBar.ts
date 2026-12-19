@@ -46,10 +46,8 @@ export class StatusBarManager {
         this.statusBarItem.tooltip = 'Connecting to Too Many Cooks server';
         background = new vscode.ThemeColor('statusBarItem.warningBackground');
         break;
-      case 'connected':
-        this.updateConnected(storeManager);
-        break;
       default:
+        this.updateConnected(storeManager);
         break;
     }
 

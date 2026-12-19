@@ -10,6 +10,15 @@ import type { AppState } from '../../src/state/types';
 import type { AgentIdentity, AgentPlan, AppAction, FileLock, Message } from '../../src/state/types';
 import type { CloudTarget, LocalTarget } from '../../src/services/connectionTypes';
 
+/** HTTP vocabulary for the stub servers pure suites run (one definition). */
+export const HTTP_OK: number = 200;
+export const HTTP_NOT_FOUND: number = 404;
+export const HTTP_SERVER_ERROR: number = 500;
+export const HTTP_UNAVAILABLE: number = 503;
+export const CONTENT_TYPE_JSON: string = 'application/json';
+export const CONTENT_TYPE_SSE: string = 'text/event-stream';
+export const MCP_SESSION_HEADER: string = 'mcp-session-id';
+
 const RM_MAX_RETRIES = 5;
 const RM_RETRY_DELAY_MS = 50;
 

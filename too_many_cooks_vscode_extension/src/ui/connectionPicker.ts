@@ -181,10 +181,9 @@ export async function showConnectionPicker(deps: ConnectionPickerDeps): Promise<
       case LABEL_CLOUD:
         await handleCloudConnection(deps);
         break;
-      case LABEL_DISCONNECT:
-        await handleDisconnect(deps);
-        break;
       default:
+        // The picker offers exactly three items; the third is Disconnect.
+        await handleDisconnect(deps);
         break;
     }
   } catch (err: unknown) {

@@ -8,11 +8,12 @@ import {
   acquireLockAndWait,
   assertAgentsInTree,
   assertLocksInTree,
+  assertEqual,
   assertMessagesInTree,
   assertOk,
-  callToolString,
+  assertShownErrorMessage,
+  clearShownDialogMessages,
   ensureServerReady,
-  extractKeyFromResult,
   getTestAPI,
   installDialogMocks,
   mockInputBox,
@@ -187,14 +188,19 @@ suite('Command Integration - Dialog Mocking', () => {
 
   /** Run one cancelled sendMessage invocation and prove nothing was sent. */
   async function runSendCancelled(cancelledCase: SendCancelledCase): Promise<void> {
-    await registerAll(cancelledCase.registrations);
+    const api = await registerAll(cancelledCase.registrations);
+    const before = api.getMessageCount();
     for (const pick of cancelledCase.picks) {
       mockQuickPick(pick);
     }
     mockInputBox(cancelledCase.input);
 
     await vscode.commands.executeCommand(SEND_MESSAGE_COMMAND);
-    assertOk(true, cancelledCase.assertion);
+    await api.refreshStatus();
+    assertEqual(api.getMessageCount(), before, cancelledCase.assertion);
+    if (cancelledCase.input !== undefined && cancelledCase.input !== '') {
+      assertMessagesInTree(api, [cancelledCase.input], false);
+    }
   }
 
   suiteSetup(async () => {
@@ -233,8 +239,12 @@ suite('Command Integration - Dialog Mocking', () => {
       lock: null,
     });
 
+    const api = getTestAPI();
+    const before = api.getLockCount();
+    clearShownDialogMessages();
     await vscode.commands.executeCommand(DELETE_LOCK_COMMAND, emptyItem);
-    assertOk(true, 'Command handled empty filePath gracefully');
+    assertShownErrorMessage('No lock selected');
+    assertEqual(api.getLockCount(), before, 'no lock removed without a filePath');
   });
 
   test('deleteLock command - cancelled does nothing', async () => {
@@ -263,8 +273,7 @@ suite('Command Integration - Dialog Mocking', () => {
     const api = getTestAPI();
 
     const targetName = `delete-target-${testId}`;
-    const result = await callToolString(api, 'register', { name: targetName });
-    const targetKey = extractKeyFromResult(result);
+    const targetKey = await registerAgent(api, targetName);
 
     await api.callTool('lock', {
       action: 'acquire',
@@ -291,8 +300,12 @@ suite('Command Integration - Dialog Mocking', () => {
       label: 'No agent',
     });
 
+    const api = getTestAPI();
+    const before = api.getAgentCount();
+    clearShownDialogMessages();
     await vscode.commands.executeCommand(DELETE_AGENT_COMMAND, emptyItem);
-    assertOk(true, 'Command handled empty agentName gracefully');
+    assertShownErrorMessage('No agent selected');
+    assertEqual(api.getAgentCount(), before, 'no agent removed without a name');
   });
 
   test('deleteAgent command - cancelled does nothing', async () => {

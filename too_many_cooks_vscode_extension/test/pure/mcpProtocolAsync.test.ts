@@ -4,15 +4,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import type http from 'node:http';
 import { initMcpSession, mcpJsonRpcRequest } from '../../src/services/mcpProtocol';
-import { requireRecord, useHttpTestServer } from './testSupport';
+import { CONTENT_TYPE_JSON, HTTP_NOT_FOUND, HTTP_OK, MCP_SESSION_HEADER, requireRecord, useHttpTestServer } from './testSupport';
 
 const TEST_PORT: number = 19877;
 const BASE_URL: string = `http://localhost:${String(TEST_PORT)}`;
-const HTTP_OK = 200;
-const HTTP_NOT_FOUND = 404;
-const CONTENT_TYPE_JSON = 'application/json';
 const JSON_RPC_VERSION = '2.0';
-const SESSION_HEADER = 'mcp-session-id';
 const SESSION_ID = 'session-abc-123';
 const ANONYMOUS_SESSION_ID = 'test';
 const NOT_FOUND_BODY = 'Not found';
@@ -28,7 +24,7 @@ function sendJson(res: http.ServerResponse, payload: unknown): void {
 
 /** Write a JSON-RPC response body with a session header. */
 function sendJsonWithSession(res: http.ServerResponse, payload: unknown): void {
-  res.writeHead(HTTP_OK, { 'content-type': CONTENT_TYPE_JSON, [SESSION_HEADER]: SESSION_ID });
+  res.writeHead(HTTP_OK, { 'content-type': CONTENT_TYPE_JSON, [MCP_SESSION_HEADER]: SESSION_ID });
   res.end(JSON.stringify(payload));
 }
 

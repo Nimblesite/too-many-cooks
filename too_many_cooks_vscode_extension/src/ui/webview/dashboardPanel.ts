@@ -2,6 +2,7 @@
 
 import * as vscode from 'vscode';
 import type { AgentIdentity, AgentPlan, AppState, FileLock, Message } from '../../state/types';
+import { type LogFn, runDetached } from '../../services/logging';
 import { selectAgents, selectLocks, selectMessages, selectPlans } from '../../state/selectors';
 import type { StoreManager } from '../../services/storeManager';
 import { getDashboardHtml } from './dashboardHtml';
@@ -15,17 +16,18 @@ export class DashboardPanel {
   private constructor(
     panel: vscode.WebviewPanel,
     storeManager: Readonly<StoreManager>,
+    log: LogFn,
   ) {
     this.panel = panel;
     this.panel.onDidDispose((): void => { this.dispose(); });
     this.panel.webview.html = getDashboardHtml();
 
     this.unsubscribe = storeManager.subscribe((): void => {
-      this.updateWebview(storeManager);
+      runDetached(this.panel.webview.postMessage({ data: buildWebviewData(storeManager.state), type: 'update' }), log, 'Dashboard update failed');
     });
   }
 
-  public static createOrShow(storeManager: Readonly<StoreManager>): void {
+  public static createOrShow(storeManager: Readonly<StoreManager>, log: LogFn): void {
     const column: vscode.ViewColumn | undefined = vscode.window.activeTextEditor?.viewColumn;
 
     if (DashboardPanel.currentPanel !== null) {
@@ -41,20 +43,7 @@ export class DashboardPanel {
       { enableScripts: true, retainContextWhenHidden: true },
     );
 
-    DashboardPanel.currentPanel = new DashboardPanel(panel, storeManager);
-  }
-
-  private updateWebview(storeManager: Readonly<StoreManager>): void {
-    const { state }: { readonly state: AppState } = storeManager;
-    const data: Record<string, unknown> = buildWebviewData(state);
-    this.panel.webview.postMessage({ data, type: 'update' }).then(
-      (): void => {
-        // Sent successfully
-      },
-      (): void => {
-        // Post message failed
-      },
-    );
+    DashboardPanel.currentPanel = new DashboardPanel(panel, storeManager, log);
   }
 
   public dispose(): void {

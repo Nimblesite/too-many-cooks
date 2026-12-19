@@ -65,10 +65,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 export function parseStreamableHttpResponse(text: string): Record<string, unknown> {
   if (text.trimStart().startsWith('{')) {
     const parsed: unknown = JSON.parse(text);
-    if (isRecord(parsed)) {
-      return parsed;
-    }
-    throw new Error('Invalid JSON response');
+    if (isRecord(parsed)) { return parsed; }
   }
 
   for (const line of text.split('\n')) {

@@ -10,12 +10,10 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createConnectionManager } from '../../src/services/connectionManager';
 import type { ConnectionManager, LocalLaunchSpec } from '../../src/services/connectionManager';
-import { createLogCollector } from './testSupport';
+import { HTTP_NOT_FOUND, HTTP_OK, createLogCollector } from './testSupport';
 
 const OCCUPIED_PORT: number = 4097;
 const STATUS_PATH: string = '/admin/status';
-const HTTP_OK: number = 200;
-const HTTP_NOT_FOUND: number = 404;
 const NEVER_SPAWNED: LocalLaunchSpec = { args: [], command: '/nonexistent/tmc-must-not-be-spawned' };
 const GENERIC_TIMEOUT_FRAGMENT: string = 'did not start within';
 const SPAWN_LOG_FRAGMENT: string = 'Spawning local server';

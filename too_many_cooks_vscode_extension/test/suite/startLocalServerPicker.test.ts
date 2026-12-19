@@ -8,6 +8,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { setGlobalSetting } from './settings';
 import { isRecord } from '../../src/services/httpClient';
 import {
   assertEqual,
@@ -17,12 +18,12 @@ import {
   safeDisconnect,
   waitForExtensionActivation,
 } from './testHelpers';
+import { getServerEntry, readMcpServers } from './mcpConfigFiles';
 import { runAndAcceptFirst } from './quickPick';
 
 /** A port of its own, clear of the suite's shared 4040 server. */
 const PICKER_PORT: number = 4143;
 const STATUS_URL: string = `http://localhost:${String(PICKER_PORT)}/admin/status`;
-const SECTION: string = 'tooManyCooks';
 const PORT_SETTING: string = 'port';
 const COMMAND: string = 'tooManyCooks.chooseConnection';
 const STATUS_KEYS: readonly string[] = ['agents', 'locks', 'plans', 'messages'];
@@ -70,12 +71,12 @@ suite('Start Local Server from the connection picker', () => {
     await safeDisconnect();
     // Claude Code is detected by its folder, so the picker writes its config.
     fs.mkdirSync(marker, { recursive: true });
-    await vscode.workspace.getConfiguration(SECTION).update(PORT_SETTING, PICKER_PORT, vscode.ConfigurationTarget.Global);
+    await setGlobalSetting(PORT_SETTING, PICKER_PORT);
   });
 
   suiteTeardown(async function tearDown (): Promise<void> {
     this.timeout(TIMEOUT_MS);
-    await vscode.workspace.getConfiguration(SECTION).update(PORT_SETTING, undefined, vscode.ConfigurationTarget.Global);
+    await setGlobalSetting(PORT_SETTING, undefined);
     if (!hadMarker) { fs.rmSync(marker, { recursive: true, force: true }); }
     if (!hadConfig) { fs.rmSync(config, { force: true }); }
     // A full disconnect first: switching targets while connected would let the next suite
@@ -97,10 +98,7 @@ suite('Start Local Server from the connection picker', () => {
     assertOk(api.isConnected(), 'the extension connected to the server it spawned');
     assertEqual(api.getConnectionStatus(), 'connected', 'connection status');
 
-    const written: unknown = JSON.parse(fs.readFileSync(config, 'utf-8'));
-    const servers: unknown = isRecord(written) ? written['mcpServers'] : null;
-    const entry: unknown = isRecord(servers) ? servers[SERVER_NAME] : null;
-    assertOk(isRecord(entry), '.mcp.json names the too-many-cooks server');
+    const entry: Record<string, unknown> = getServerEntry(readMcpServers(config), SERVER_NAME);
     assertOk(JSON.stringify(entry).includes(`localhost:${String(PICKER_PORT)}/mcp`), '.mcp.json points at the spawned server');
     assertOk(api.getLogMessages().some((line: string): boolean => line.includes('Database created')), 'the spawned server created its database');
   });

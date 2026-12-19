@@ -22,6 +22,7 @@ import {
   TEST_PORT,
 } from './testHelpers';
 
+import { getServerEntry, readMcpServers } from './mcpConfigFiles';
 import { isRecord } from '../../src/services/httpClient';
 
 import * as fs from 'fs';
@@ -52,28 +53,6 @@ async function registerAgent(name: string): Promise<string> {
   const api = getTestAPI();
   const result: string = await callToolString(api, 'register', { name });
   return extractKeyFromResult(result);
-}
-
-/** Read an MCP config file and return its mcpServers object. */
-function readMcpServers(filePath: string): Record<string, unknown> {
-  const parsed: unknown = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-  if (!isRecord(parsed)) {
-    throw new Error(`MCP config is not an object: ${filePath}`);
-  }
-  const servers = parsed['mcpServers'];
-  if (!isRecord(servers)) {
-    throw new Error(`MCP config mcpServers is not an object: ${filePath}`);
-  }
-  return servers;
-}
-
-/** Return a named MCP server entry, throwing when it is not an object. */
-function getServerEntry(servers: Record<string, unknown>, name: string): Record<string, unknown> {
-  const entry = servers[name];
-  if (!isRecord(entry)) {
-    throw new Error(`MCP server "${name}" is not an object`);
-  }
-  return entry;
 }
 
 /** Return the env object of an MCP server entry, throwing when missing. */

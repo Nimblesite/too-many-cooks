@@ -44,11 +44,12 @@ async function waitUntilUp(child) {
   throw new Error(`MCP server not ready on ${STATUS_URL}`);
 }
 
-/** Ensure a server is listening; returns a stop() that only stops what we spawned. */
+/** Ensure a server is listening; returns a stop() that only stops what we spawned,
+ *  and the spawned server's workspace (null when an existing server is reused). */
 async function ensureServer(log) {
   if (await isUp()) {
     log('INFO', `Reusing MCP server already running on port ${PORT}`);
-    return { stop: async () => undefined };
+    return { stop: async () => undefined, workspace: null };
   }
   if (!fs.existsSync(SERVER_ENTRY)) {
     throw new Error(`MCP server not built: ${SERVER_ENTRY} (run 'npm run build' in too-many-cooks)`);
@@ -61,6 +62,7 @@ async function ensureServer(log) {
   await waitUntilUp(child);
   log('INFO', `Started MCP server (pid ${child.pid}) on port ${PORT}, workspace ${workspace}`);
   return {
+    workspace,
     // Wait for the server to exit before deleting its workspace: its shutdown
     // log line writes into <workspace>/.too_many_cooks/logs.
     stop: async () => {
