@@ -27,7 +27,8 @@ describe("createTooManyCooksServer", () => {
   it("fails with invalid db path", () => {
     const captured: string = captureStdio((): void => {
       const config = {
-        dbPath: "/nonexistent/path/that/does/not/exist/db.sqlite",
+        // Below a regular file, so no user, root included, can create it.
+        dbPath: `${process.execPath}/nested/db.sqlite`,
         lockTimeoutMs: 5000,
         maxMessageLength: 100,
         maxPlanLength: 50,

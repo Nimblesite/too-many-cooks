@@ -41,7 +41,20 @@ browser_ready() {
     process.exit(require("node:fs").existsSync(chromium.executablePath()) ? 0 : 1);') 2>/dev/null
 }
 
+# The website tests read the films, and a cloud clone holds only Git LFS pointers.
+# git-lfs lists a file it has not downloaded with "-".
+pull_media() {
+  if ! command -v git-lfs >/dev/null; then
+    as_root apt-get update -qq
+    as_root apt-get install -y -qq --no-install-recommends git-lfs >/dev/null
+  fi
+  git lfs ls-files | grep -q '^[0-9a-f]* - ' || return 0
+  git lfs install --local --skip-repo
+  git lfs pull
+}
+
 install_node
+pull_media
 npm_target src/too-many-cooks _setup_mcp
 npm_target src/too_many_cooks_vscode_extension _setup_vsix
 npm_target src/website _setup_website

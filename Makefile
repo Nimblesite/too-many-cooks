@@ -22,6 +22,10 @@ ifeq ($(OS),Windows_NT)
 else
   RM = rm -rf
   MKDIR = mkdir -p
+  # Cloud sessions run as root, which may write to read-only folders. The MCP
+  # tests check that such a write fails, so there they run without that right.
+  ROOT_RIGHTS := -dac_override,-dac_read_search
+  DROP_ROOT_RIGHTS := $(shell [ "$$(id -u)" != 0 ] || ! command -v setpriv >/dev/null || echo setpriv --bounding-set=$(ROOT_RIGHTS) --inh-caps=$(ROOT_RIGHTS))
 endif
 
 # ---------------------------------------------------------------------------
@@ -136,7 +140,7 @@ _setup_browsers:
 
 _test_mcp:
 	@echo "==> Testing MCP server (fail-fast + coverage)..."
-	cd $(MCP_DIR) && npm run test:coverage -w packages/too-many-cooks
+	cd $(MCP_DIR) && $(DROP_ROOT_RIGHTS) npm run test:coverage -w packages/too-many-cooks
 _test_vsix:
 	@echo "==> Testing VS Code extension (E2E + coverage)..."
 	cd $(EXT_DIR) && npm run test:coverage:integration
