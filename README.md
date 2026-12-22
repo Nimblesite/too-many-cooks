@@ -68,6 +68,8 @@ Install it with `code --install-extension Nimblesite.too-many-cooks`, or search 
 
 Build and test with `make build`, `make test` and `make lint`. Contributors and agents should read [AGENTS.md](AGENTS.md).
 
+To work on it from your phone with Claude Code, Codex or Google Antigravity, see [CLOUD-SETUP.md](CLOUD-SETUP.md).
+
 ## License
 
 MIT
