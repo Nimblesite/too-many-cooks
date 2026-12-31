@@ -2,6 +2,8 @@
 
 Plans are grouped by area of functionality. Each plan links its spec IDs ([specs index](../specs/README.md)) and GitHub issues, and has a checklist. **Tick items as they land.**
 
+Delete plans after completion and update this doc when the plans change
+
 ## How to pick work
 1. Take the first plan below that has unticked items and is not ⛔ paused.
 2. Claim it on Too Many Cooks: `lock acquire plan:<file>`, then tell the captain.
