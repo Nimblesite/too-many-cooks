@@ -86,3 +86,5 @@ src/too_many_cooks_vscode_extension/shipwright.json
 
 # Factory run state (deadline, log)
 .factory/
+
+.agent_state-*/
